@@ -106,7 +106,7 @@ static int checks,guard_checks;
 #define GUARD(test) do {guard_checks++;if (!(test)) {fprintf(stderr,"FAIL protected byte line%d\n",__LINE__);exit(1);}} while(0)
 static u8 snapshot[32768],*ram;
 static void fresh(void) {
-    memset(ram,0xA7,32768);memset(&gPl,0,sizeof(gPl));memset(&gHandoffState,0,sizeof(gHandoffState));
+    memset(ram,0xA7,32768);memset(&gPl,0,sizeof(gPl));memset(&gLegacyInventory,0,sizeof(gLegacyInventory));memset(&gHandoffState,0,sizeof(gHandoffState));
     memset(known_owned,0,sizeof(known_owned));memset(known_seen,0,sizeof(known_seen));
     journal_init();
 }
@@ -237,6 +237,10 @@ int main(void) {
     CHECK(!journal_item_seen(-1)&&!journal_item_seen(JI_COUNT)&&!journal_enemy_seen(-1)&&!journal_enemy_seen(JOURNAL_ENEMY_COUNT));
     fresh();journal_note_gold_half(3);CHECK(journal_item_seen(JI_GOLD_RIGHT)&&journal_items_found()==1);
     fresh();gHandoffState.gold_owned=15;journal_note_owned();CHECK(journal_items_found()==4&&journal_item_seen(JI_GOLD_MIDDLE));
+    fresh();gLegacyInventory.bottles[0]=LI_BOTTLE_WATER;gLegacyInventory.bottles[2]=LI_BOTTLE_HALF_MILK;
+    journal_note_owned();
+    CHECK(journal_item_seen(JI_LEGACY_BASE+LI_BOTTLE_WATER)&&journal_item_seen(JI_LEGACY_BASE+LI_BOTTLE_HALF_MILK));
+    CHECK(journal_items_found()==2&&!journal_item_seen(JI_LEGACY_BASE+LI_BOTTLE_MILK));
     fresh();gPl.items=0x7F;gPl.items2=0x1F;gPl.keys=1;gPl.gilt=12;gPl.bombs=30;gPl.arrows=50;gPl.hearts_pieces=2;
     known_owned[LI_GUST_JAR]=1;known_seen[LI_PACCI_CANE]=1;journal_note_owned();
     CHECK(journal_items_found()==18&&journal_item_seen(JI_LEGACY_BASE+LI_GUST_JAR)&&journal_item_seen(JI_LEGACY_BASE+LI_PACCI_CANE));

@@ -215,7 +215,7 @@ These seven slots remain in the saved raw journal range but are excluded from 13
 
 ## Available effects and variants outside the 139 count
 
-- **Fleet / Golden Croissant (`HANDOFF_FLEET=0x104`)** is a real additional run blessing. Completing five field waves awards it; it provides brief protection on later room entry. It is represented by an effect bit, not a separate visible journal item. See [src/handoff_field.inc](../../src/handoff_field.inc#L348).
+- **Fleet / Golden Croissant (`HANDOFF_FLEET=0x104`)** is a real additional run blessing. Completing five field waves awards it; it provides brief protection on later room entry. It is represented by an effect bit, not a separate visible journal item. See [src/handoff_field.inc](../../src/handoff_field.inc#L358).
 - **Trading Cards** have their own inventory and inspection screen. The old shaped-half counters and journal IDs remain readable in earlier saves. The four quest-specific gold halves are counted in this journal.
 - Legacy codes **0xFC/0xFD/0xFE** update shaped-half counters. **0xFF** spawns a beetle.
 - Bushes, rocks, boulders, pots and liftable enemies are temporary carried world objects, not extra item-catalogue possessions.
@@ -234,4 +234,4 @@ These seven slots remain in the saved raw journal range but are excluded from 13
 
 Run `python3 tools/player_item_catalog.py` from `bartgame/`. It parses the actual enum, metadata and reward pool, then applies the explicitly audited direct-path annotations. The generator asserts that the no-route set agrees with the current pool/direct-route coverage. Re-audit annotations when gameplay acquisition changes.
 
-Primary sources: [src/journal.h](../../src/journal.h#L8), [src/journal.c](../../src/journal.c#L285), [src/legacy_items.h](../../src/legacy_items.h#L8), [src/legacy_items_metadata.inc](../../src/legacy_items_metadata.inc#L2), [src/legacy_items.c](../../src/legacy_items.c#L141), [src/handoff_events.c](../../src/handoff_events.c#L112), [src/handoff_events.c](../../src/handoff_events.c#L136), [src/handoff_field.inc](../../src/handoff_field.inc#L348).
+Primary sources: [src/journal.h](../../src/journal.h#L8), [src/journal.c](../../src/journal.c#L285), [src/legacy_items.h](../../src/legacy_items.h#L8), [src/legacy_items_metadata.inc](../../src/legacy_items_metadata.inc#L2), [src/legacy_items.c](../../src/legacy_items.c#L141), [src/handoff_events.c](../../src/handoff_events.c#L112), [src/handoff_events.c](../../src/handoff_events.c#L136), [src/handoff_field.inc](../../src/handoff_field.inc#L358).

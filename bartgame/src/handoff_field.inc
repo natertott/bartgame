@@ -232,12 +232,25 @@ static bool8 regional_interact(void){
   gHandoffState.score+=30;refresh_rank();give(random_reward(1));sfx_play(SFX_CHEST);
   handoff_notify(HN_QUEST,q->origin_area,q->origin_cell,0);say("Parcel delivered. Reward received.");return TRUE;
  }
+ /* A thrown pot or its receiver can overlap an entrance's interaction
+    radius. Finish the interaction with the carried object first. */
+ if(in_field && regional_quest_local() && q->state==2 && q->kind==HQ_CARRY) {
+  if(q->cargo_ground && !gPl.carry && near(q->cargo_x,q->cargo_y,22)) {
+   q->cargo_ground=0; q->cargo_held=1;
+   gPl.carry=CARRY_POT; gPlayer->state=PS_LIFT; gPlayer->timer=0;
+   sfx_play(SFX_ITEM); return TRUE;
+  }
+  if(q->cargo_held && near(q->receiver_x,q->receiver_y,24)) {
+   if(q->wave<2 || q->count || field_alive()) {
+    say("Two ambushes stand between this pot and rest."); return TRUE;
+   }
+   q->cargo_held=0; gPl.carry=CARRY_NONE; gPlayer->state=PS_NORMAL;
+   field_quest_win(); say("Not a crack. A careful field delivery."); return TRUE;
+  }
+ }
  if(field_door(FALSE))return TRUE;
  if(handoff_mobility_interact())return TRUE;
  if(!in_field)return FALSE;
- /* A recovered pot takes priority over its giver's reminder. This also
-    handles a throw that lands inside the NPC's interaction radius. */
- if(regional_quest_local()&&q->state==2&&q->kind==HQ_CARRY&&q->cargo_ground&&!gPl.carry&&near(q->cargo_x,q->cargo_y,22)){q->cargo_ground=0;q->cargo_held=1;gPl.carry=CARRY_POT;gPlayer->state=PS_LIFT;gPlayer->timer=0;sfx_play(SFX_ITEM);return TRUE;}
  if(gRegionalSpots.has_npc&&near(sx(r.giver.x),sy(r.giver.y),24)){
   if(r.plan.fusion_color!=RC_NONE){card_traders_explain(CARD_TRADER_GREEN+r.plan.fusion_color);return TRUE;}
   if(r.plan.quest_kind&&r.plan.quest_kind!=RC_NONE){
@@ -252,9 +265,6 @@ static bool8 regional_interact(void){
  }
  if(regional_quest_local()&&q->state==2){
   if(q->kind==HQ_POT)for(int i=0;i<r.point_count;i++)if(!(s.clean&(1u<<i))&&near(sx(r.points[i].x),sy(r.points[i].y),18)){s.clean|=1u<<i;q->count=s.clean;sfx_play(SFX_HIT);if(i==s.count)field_quest_win();return TRUE;}
-  if(q->kind==HQ_CARRY){
-   if(q->cargo_held&&near(q->receiver_x,q->receiver_y,24)){if(q->wave<2||q->count||field_alive()){say("Two ambushes stand between this pot and rest.");return TRUE;}q->cargo_held=0;gPl.carry=CARRY_NONE;gPlayer->state=PS_NORMAL;field_quest_win();say("Not a crack. A careful field delivery.");return TRUE;}
-  }
   if(q->kind==HQ_BLOCKS&&r.board){if(near(sx(BOARD_X+2),sy(BOARD_Y+5),22)){handoff_board_reset();return TRUE;}if(handoff_board_push(gPlayer->facing))return TRUE;}
  }
  return FALSE;
