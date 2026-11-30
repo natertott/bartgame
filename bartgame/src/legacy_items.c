@@ -86,6 +86,15 @@ bool8 legacy_item_seen(int item) {return valid(item)&&BIT_HAS(gLegacyInventory.s
 int legacy_bomb_capacity(void) {static const u8 caps[]={30,50,70,99};return caps[MIN(3,gLegacyInventory.bomb_bag)];}
 int legacy_arrow_capacity(void) {static const u8 caps[]={50,65,80,99};return caps[MIN(3,gLegacyInventory.quiver)];}
 
+void legacy_add_bombs(int count) {
+    int room = legacy_bomb_capacity() - gPl.bombs;
+    if (room > 0 && count > 0) gPl.bombs += MIN(count, room);
+}
+void legacy_add_arrows(int count) {
+    int room = legacy_arrow_capacity() - gPl.arrows;
+    if (room > 0 && count > 0) gPl.arrows += MIN(count, room);
+}
+
 bool8 legacy_item_owned(int item) {
     if(!valid(item))return FALSE;
     switch(item) {
@@ -152,8 +161,8 @@ void legacy_item_grant(int item,int amount) {
       case LI_RED_SWORD:gPl.items|=ITEM_SWORD;gLegacyInventory.sword_level=MAX(2,gLegacyInventory.sword_level);break;
       case LI_BLUE_SWORD:gPl.items|=ITEM_SWORD;gLegacyInventory.sword_level=MAX(3,gLegacyInventory.sword_level);break;
       case LI_FOURSWORD:gPl.items|=ITEM_SWORD;gLegacyInventory.sword_level=4;gLegacyInventory.skills|=SKILL_FOUR;break;
-      case LI_BOMBS:case LI_REMOTE_BOMBS:gPl.items|=ITEM_BOMBS;gPl.bombs=MIN(legacy_bomb_capacity(),gPl.bombs+10*amount);break;
-      case LI_BOW:case LI_LIGHT_ARROW:gPl.items2|=ITEM2_BOW;gPl.arrows=MIN(legacy_arrow_capacity(),gPl.arrows+10*amount);break;
+      case LI_BOMBS:case LI_REMOTE_BOMBS:gPl.items|=ITEM_BOMBS;legacy_add_bombs(10*amount);break;
+      case LI_BOW:case LI_LIGHT_ARROW:gPl.items2|=ITEM2_BOW;legacy_add_arrows(10*amount);break;
       case LI_SHIELD:gPl.items|=ITEM_SHIELD;break;
       case LI_MIRROR_SHIELD:gPl.items|=ITEM_SHIELD;gPl.items2|=ITEM2_SHIELD_UPGRADE;break;
       case LI_LANTERN_OFF:case LI_LANTERN_ON:gPl.items|=ITEM_LAMP;break;
@@ -169,9 +178,9 @@ void legacy_item_grant(int item,int amount) {
       case LI_RUPEE1:case LI_RUPEE5:case LI_RUPEE20:case LI_RUPEE50:case LI_RUPEE100:case LI_RUPEE200: {
         static const u16 value[]={1,5,20,50,100,200};gPl.gilt=MIN(999,gPl.gilt+value[item-LI_RUPEE1]*amount);break;}
       case LI_BOMBS5:case LI_BOMBS10:case LI_BOMBS30: {
-        int n=item==LI_BOMBS5?5:item==LI_BOMBS10?10:30;gPl.bombs=MIN(legacy_bomb_capacity(),gPl.bombs+n*amount);break;}
+        int n=item==LI_BOMBS5?5:item==LI_BOMBS10?10:30;legacy_add_bombs(n*amount);break;}
       case LI_ARROWS5:case LI_ARROWS10:case LI_ARROWS30: {
-        int n=item==LI_ARROWS5?5:item==LI_ARROWS10?10:30;gPl.arrows=MIN(legacy_arrow_capacity(),gPl.arrows+n*amount);break;}
+        int n=item==LI_ARROWS5?5:item==LI_ARROWS10?10:30;legacy_add_arrows(n*amount);break;}
       case LI_BOMBBAG:gLegacyInventory.bomb_bag=MIN(3,gLegacyInventory.bomb_bag+amount);break;
       case LI_LARGE_QUIVER:gLegacyInventory.quiver=MIN(3,gLegacyInventory.quiver+amount);break;
       case LI_DIG_BUTTERFLY:gLegacyInventory.dig_upgrade=1;break;
@@ -492,10 +501,10 @@ static bool8 use_bottle(int slot) {
     if(!content) {
         int i;front_center(12,&x,&y);
         for(i=1;i<ACTOR_MAX;i++)if(gActors[i].kind==AK_OBJECT&&gActors[i].type==OBJ_LEGACY_PICKUP&&gActors[i].v[0]==LI_FAIRY&&actor_dist2(gPlayer,&gActors[i])<24*24) {
-            actor_free(&gActors[i]);gLegacyInventory.bottles[slot]=LI_BOTTLE_FAIRY;sfx_play(SFX_ITEM);return TRUE;
+            actor_free(&gActors[i]);gLegacyInventory.bottles[slot]=LI_BOTTLE_FAIRY;journal_note_legacy_item(LI_BOTTLE_FAIRY);sfx_play(SFX_ITEM);return TRUE;
         }
         if(room_type_px(x,y)==TT_WATER||legacy_surface_at(x,y)==LS_SHALLOW) {
-            gLegacyInventory.bottles[slot]=LI_BOTTLE_WATER;sfx_play(SFX_ITEM);return TRUE;
+            gLegacyInventory.bottles[slot]=LI_BOTTLE_WATER;journal_note_legacy_item(LI_BOTTLE_WATER);sfx_play(SFX_ITEM);return TRUE;
         }
         return FALSE;
     }
@@ -515,6 +524,7 @@ static bool8 use_bottle(int slot) {
     else if(content==LI_BOTTLE_BUTTER)player_heal(8);
     else handoff_apply_item_effect(content,1);
     gLegacyInventory.bottles[slot]=content==LI_BOTTLE_MILK?LI_BOTTLE_HALF_MILK:0;
+    if (content==LI_BOTTLE_MILK) journal_note_legacy_item(LI_BOTTLE_HALF_MILK);
     player_item_pose(EQ_BOTTLE1+slot);sfx_play(SFX_ITEM);return TRUE;
 }
 static void gust_action(void) {

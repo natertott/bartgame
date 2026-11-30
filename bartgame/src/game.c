@@ -78,13 +78,15 @@ static u8 sCreamNextFacing;
 static u8 sDropOriginCell,sDropStep,sDropFrame;
 static struct {u8 area,cell,node; s16 x,y;u8 facing;} sAnnexReturn;
 static u8 sNewDoorLatched;
+static u8 sRouteCueFrames;
+enum { ROUTE_CUE_FRAMES = 150 };
 enum { SIDE_REGIONAL_RETURN=5 };
 
 static const char* const sKeyItemText[4] = {
     "",
-    "You found the " INK_HIGH "Blightseeds" INK_BASE "!|Hold the button to aim farther; release to throw. They burst on landing. Tap to drop one at your feet.",
-    "You found the " INK_HIGH "Grail Lamp" INK_BASE "!|A flame that is not of this wood. Equip it to burn webs and brush, and to light censers.",
-    "You found the " INK_HIGH "Petal Cloak" INK_BASE "!|Equip it to leap. A chasm is only a breath wide; look for treasure beyond broken ground.",
+    INK_HIGH "Blightseeds" INK_BASE " break cracked walls.\nTap to drop one at your feet.\nHold and release to throw it farther.",
+    INK_HIGH "Grail Lamp" INK_BASE " burns webs and brush.\nAssign it in Start.\nUse it to light censers.",
+    INK_HIGH "Petal Cloak" INK_BASE " lets you leap gaps.\nAssign it in Start.\nHold a direction and use the Cloak.",
 };
 
 /* --------------------------------------------------------- darkness -- */
@@ -156,8 +158,13 @@ static void spawn_cell_objects(void) {
         int type = enemy_pick_type(c->theme, c->stage, hash32(gWorld.seed, gGame.cell * 31 + i));
         enemy_spawn(type, point.x * 16 + 8, point.y * 16 + 14);
     }
-    if (gSpots.has_boss && !(c->flags & CF_CLEARED))
-        boss_spawn(gSpots.boss.x * 16 + 16, gSpots.boss.y * 16 + 16);
+    if (gSpots.has_boss) {
+        int x = gSpots.boss.x * 16 + 16, y = gSpots.boss.y * 16 + 16;
+        if (c->flags & CF_CLEARED)
+            pickup_spawn(PK_GRAIL, x, y + 8);
+        else
+            boss_spawn(x, y);
+    }
     if (gSpots.has_npc) {
         int type = c->role == ROLE_NPC_HUNT ? NPC_HERMIT : c->role == ROLE_NPC_FETCH ? NPC_NUN : NPC_GARDENER;
         npc_spawn(type, gSpots.npc.x * 16 + 8, gSpots.npc.y * 16 + 14);
@@ -223,6 +230,7 @@ static void load_sewer(int at_drain) {
 static void load_forest(int cell, int from_side) {
     int px, py;
     gGame.area = AREA_FOREST;
+    sRouteCueFrames = ROUTE_CUE_FRAMES;
     gGame.cell = cell;
     gWorld.cells[cell].flags |= CF_VISITED;
     tiles_load(TS_FOREST);
@@ -282,6 +290,7 @@ static void load_myst(int cell) {
 
 static void load_cream(int node,int px,int py,int facing) {
     gGame.area=AREA_CREAM;gGame.cell=cream_cell(node);
+    sRouteCueFrames=ROUTE_CUE_FRAMES;
     tiles_load(TS_CREAM);legacy_surface_clear();memset(&gSpots,0,sizeof(gSpots));
     cream_runtime_build(node);actors_clear();sprites_reset();objects_room_reset();npc_room_reset();enemy_load_sheets_for_theme(gCreamWorld.corruption[gGame.cell]);
     if(px<0||py<0){
@@ -310,6 +319,7 @@ static void load_handoff(int site,int kind) {
 
 static void begin_transition(int area, int cell, int side) {
     bomb_charge_cancel();
+    handoff_cargo_depart();
     sNextArea = area;
     sNextCell = cell;
     sNextSide = side;
@@ -322,6 +332,7 @@ void game_travel_cream(int node,int px,int py,int facing,int drop_rows) {
     if(node<0||node>=CC_NODES)return;
     sCreamNextNode=node;sCreamNextX=px;sCreamNextY=py;sCreamNextFacing=facing;sCreamDropRows=CLAMP(drop_rows,0,4);
     if(sCreamDropRows && gGame.area==AREA_CREAM && cream_cell(node)>gGame.cell) {
+        handoff_cargo_depart();
         handoff_suspend_region();regional_content_clear();
         /* Preserve the committed fall across every intervening room. The
            skipped terraces are scenery during this travel, never landings. */
@@ -375,7 +386,7 @@ void game_give_key_item(int cell) {
         return;
     bit = item == 1 ? ITEM_BOMBS : item == 2 ? ITEM_LAMP : ITEM_CLOAK;
     if (item == 1)
-        gPl.bombs = 10;
+        gPl.bombs = MAX(10, gPl.bombs);
     c->flags |= CF_CHEST_OPEN | CF_ITEM_TAKEN;
     player_item_get(bit, item == 1 ? F_ICON32_BOMBS : item == 2 ? F_ICON32_LAMP : F_ICON32_CLOAK);
     trading_card_reward(CARD_REWARD_CHEST, AREA_FOREST, cell);
@@ -409,15 +420,13 @@ static void give_chest(Cell* c) {
                     }
                     break;
                 case CHEST_BOMBS:
-                    gPl.bombs += 8;
-                    if (gPl.bombs > 30)
-                        gPl.bombs = 30;
+                    legacy_add_bombs(8);
                     player_item_get(0, F_ICON32_BOMBS);
                     textbox_open("Eight " INK_HIGH "blightseeds" INK_BASE ", still warm.");
                     break;
                 case CHEST_BOW:
                     gPl.items2 |= ITEM2_BOW;
-                    gPl.arrows = 20;
+                    gPl.arrows = MAX(20, gPl.arrows);
                     player_item_get(0, F_ICON32_BOW);
                     player_auto_equip(EQ_BOW);
                     textbox_open("You found the " INK_HIGH "Thorn Bow" INK_BASE "!|Twenty arrows with it. Loose one with its button. The dead drop more; the Peddler sells them.");
@@ -548,7 +557,7 @@ static void check_exits(void) {
         return;
     if(!world_trial_gate_ready(cell,side)) {
         int x,y;roomgen_door_pos(side,&x,&y);player_set_pos(x,y);gPlayer->state=PS_NORMAL;gPlayer->z=gPlayer->zvel=0;
-        textbox_open("This crossing still bears a trial seal.|Complete this wood's required task and claim its reward. Tools found elsewhere cannot break that oath.");return;
+        room_trial_seal_notice(side);return;
     }
     int n = cell_neighbor(cell, side);
     if (n < 0 || gWorld.cells[cell].gate[side] == GATE_WALL) {
@@ -573,8 +582,26 @@ static Canvas sOptionsHeader, sOptionsStyle, sOptionsColors, sOptionsPreview, sO
 #define TITLE_TEXT_TILE OBJ_TILE_HUD_ICONS
 static u32 sTitleTextPixels[8 * 4 * 8] ALIGN4;
 
-static void title_line(Canvas* c, int y, const char* s, int ink) {
-    vwf_text_fx(c, (c->tw * 8 - vwf_width(s)) / 2, y, s, ink, UI_INK_DARK, FX_OUTLINE);
+static void title_line(int row, const char* text) {
+    Canvas* canvas = &sTitleMenu;
+    int y = row * 11;
+    int bottom = MIN(10, 31 - y);
+    bool8 selected = row == sTitleCursor;
+    int fill = selected ? UI_INK_GOLD : UI_INK_DARK;
+    int rim = selected ? UI_INK_PALE : UI_INK_GOLD_DARK;
+    for (int dy = 0; dy <= bottom; dy++) {
+        int edge = MIN(dy, bottom - dy);
+        int inset = MAX(0, 2 - edge);
+        for (int x = inset; x < 64 - inset; x++)
+            vwf_pixel(canvas, x, y + dy, !edge || x == inset || x == 63 - inset ? rim : fill);
+    }
+    if (selected) {
+        for (int dy = 2; dy <= 8; dy++) {
+            for (int x = 4; x < 8 - ABS(dy - 5); x++) vwf_pixel(canvas, x, y + dy, UI_INK_DARK);
+        }
+    }
+    vwf_text(canvas, (64 - vwf_width(text)) / 2 + 2, y + 1,
+             text, selected ? UI_INK_DARK : UI_INK_CREAM);
 }
 
 static void title_text_draw(int y) {
@@ -586,17 +613,12 @@ static void title_text_draw(int y) {
     o->attr2 = ATTR2_TILE(TITLE_TEXT_TILE) | ATTR2_PRIO(0) | ATTR2_PAL(PAL_OBJ_UIKIT);
 }
 
-/* Floating title words always use a light ink over the dark bitmap.
-   The animated picker identifies the selected save/new-run choice. */
 static void title_menu(void) {
     int row = 0;
     vwf_clear(&sTitleMenu, 0);
-    if (sTitleHasSave) {
-        title_line(&sTitleMenu, row * 10 + 2, "Continue", UI_INK_PALE);
-        row++;
-    }
-    title_line(&sTitleMenu, row++ * 10 + 2, "New Game", UI_INK_PALE);
-    title_line(&sTitleMenu, row * 10 + 2, "Options", UI_INK_PALE);
+    if (sTitleHasSave) title_line(row++, "Continue");
+    title_line(row++, "New Game");
+    title_line(row, "Options");
     vwf_flush(&sTitleMenu, FALSE);
 }
 
@@ -643,35 +665,38 @@ static void options_draw(void) {
     bg0_pool_reset_full();
     ui_backdrop_open();
     ui_frame(gBg3, UI_BG3, 0, 0, 30, 20, FR_PANEL);
-    ui_frame(gBg3, UI_BG3, 1, 4, 28, 3, sOptionsCursor == 0 ? FR_SEL : FR_SLOT);
-    ui_frame(gBg3, UI_BG3, 1, 8, 28, 3, sOptionsCursor == 1 ? FR_SEL : FR_SLOT);
-    ui_frame(gBg3, UI_BG3, 1, 12, 28, 6, FR_PANEL);
+    ui_frame(gBg3, UI_BG3, 1, 3, 28, 3, sOptionsCursor == 0 ? FR_SEL : FR_SLOT);
+    ui_frame(gBg3, UI_BG3, 1, 7, 28, 3, sOptionsCursor == 1 ? FR_SEL : FR_SLOT);
+    ui_frame(gBg3, UI_BG3, 1, 11, 7, 7, FR_PANEL);
+    ui_frame(gBg3, UI_BG3, 10, 11, 19, 7, FR_BUB);
+    ui_tile(gBg3, UI_BG3, 9, 14, UI_BUB_TAIL, 0);
+    ui_tile(gBg3, UI_BG3, 10, 14, UI_BUB_JOIN, 0);
     gBg3Dirty = 1;
 
     bg0_canvas(&sOptionsHeader, 7, 1, 16, 2);
     vwf_text(&sOptionsHeader, (128 - vwf_width("Options")) / 2, 2, "Options", UI_INK_HIGH);
     vwf_flush(&sOptionsHeader, TRUE);
-    bg0_canvas(&sOptionsStyle, 2, 5, 26, 2);
+    bg0_canvas(&sOptionsStyle, 2, 4, 26, 2);
     ink = sOptionsCursor == 0 ? UI_INK_HIGH : UI_INK_CREAM;
-    vwf_text(&sOptionsStyle, 2, 2, "Style", UI_INK_GOLD);
-    vwf_text(&sOptionsStyle, 47, 2, "<", ink);
+    vwf_text(&sOptionsStyle, 2, 2, "Frame", sOptionsCursor == 0 ? UI_INK_HIGH : UI_INK_DIM);
+    if (sOptionsCursor == 0) vwf_text(&sOptionsStyle, 47, 2, "<", ink);
     vwf_text(&sOptionsStyle, 59, 2, gAppearanceStyleNames[appearance_style()], ink);
-    vwf_text(&sOptionsStyle, 199, 2, ">", ink);
+    if (sOptionsCursor == 0) vwf_text(&sOptionsStyle, 199, 2, ">", ink);
     vwf_flush(&sOptionsStyle, TRUE);
-    bg0_canvas(&sOptionsColors, 2, 9, 26, 2);
+    bg0_canvas(&sOptionsColors, 2, 8, 26, 2);
     ink = sOptionsCursor == 1 ? UI_INK_HIGH : UI_INK_CREAM;
-    vwf_text(&sOptionsColors, 2, 2, "Colors", UI_INK_GOLD);
-    vwf_text(&sOptionsColors, 47, 2, "<", ink);
+    vwf_text(&sOptionsColors, 2, 2, "Colors", sOptionsCursor == 1 ? UI_INK_HIGH : UI_INK_DIM);
+    if (sOptionsCursor == 1) vwf_text(&sOptionsColors, 47, 2, "<", ink);
     vwf_text(&sOptionsColors, 59, 2, gAppearancePaletteNames[appearance_palette()], ink);
-    vwf_text(&sOptionsColors, 199, 2, ">", ink);
+    if (sOptionsCursor == 1) vwf_text(&sOptionsColors, 199, 2, ">", ink);
     vwf_flush(&sOptionsColors, TRUE);
-    bg0_canvas(&sOptionsPreview, 2, 12, 26, 5);
-    vwf_text(&sOptionsPreview, 4, 5, "The Bloom", UI_INK_GOLD);
-    vwf_text(&sOptionsPreview, 4, 19, "Filth below. Glitter above.", UI_INK_CREAM);
-    vwf_text(&sOptionsPreview, 4, 31, "A little glory in the muck.", UI_INK_CREAM);
+    bg0_canvas(&sOptionsPreview, 11, 12, 17, 5);
+    vwf_text(&sOptionsPreview, 6, 1, "Billious Peddler", UI_INK_BROWN);
+    vwf_text(&sOptionsPreview, 6, 15, "Fine goods for foul places.", UI_INK_BROWN);
+    vwf_text(&sOptionsPreview, 6, 26, "Bring cards to my counter.", UI_INK_BROWN);
     vwf_flush(&sOptionsPreview, TRUE);
     bg0_canvas(&sOptionsHelp, 2, 18, 26, 2);
-    vwf_text(&sOptionsHelp, 4, 3, "D-pad change   A/B done", UI_INK_CREAM);
+    vwf_text(&sOptionsHelp, 4, 3, "Up/Down choose   Left/Right change   B done", UI_INK_CREAM);
     vwf_flush(&sOptionsHelp, TRUE);
     ui_backdrop_flush();
 }
@@ -688,6 +713,9 @@ static void options_open(void) {
     gBgScroll[3][0] = gBgScroll[3][1] = 0;
     tiles_init();
     options_draw();
+    oam_clear();
+    face_load(F_FACE_PEDDLER);
+    face_draw(12, 92, 0);
     video_show(DCNT_BG0 | DCNT_BG3 | DCNT_OBJ);
 }
 
@@ -697,6 +725,7 @@ static void options_update(void) {
         appearance_save();
         title_show();
         sTitleCursor = sTitleHasSave ? 2 : 1;
+        title_menu();
         sfx_play(SFX_MENU);
         return;
     }
@@ -715,6 +744,7 @@ static void options_update(void) {
         options_draw();
         sfx_play(SFX_MENU);
     }
+    face_draw(12, 92, 0);
 }
 
 static void title_restore_world(void) {
@@ -730,7 +760,7 @@ static void start_run(u32 seed) {
     gGame.run_frames = 0;
     gGame.deaths = 0;
     gGame.kills = 0;
-    world_generate(seed);
+    world_generate_tuned(seed, &world_profiles[WORLD_FOCUSED]);
     player_new_game();
     legacy_items_new_run();legacy_items_seed_owned();handoff_new_run(seed);cream_runtime_new_run(seed);regional_content_new_run();handoff_resume_regional(FALSE);run_profile_write();
     gStartingDraft=1;
@@ -758,7 +788,7 @@ static void start_run(u32 seed) {
     textbox_open("Enemy prototype lab.|Select: next encounter. B: sword. L: shield. A: bombs. Start: change tools.|Work in progress: charge, burrow, armor, then mixed.");
 #else
     bgm_play(BGM_SEWER);
-    textbox_open("You wake in the drain. The stalk you grew on is your spine now.|Two ladders rise above the sludge. Left: the wood. Right: the Curdled Cream.");
+    textbox_open("Left ladder leads to the Forest.\nRight ladder leads to Curdled Cream.\nB sword   R roll   Start gear");
 #endif
 }
 
@@ -788,7 +818,6 @@ static void continue_run(void) {
 
 static void update_title(void) {
     int choices = sTitleHasSave ? 3 : 2;
-    static const u8 nudge[4] = { 0, 1, 2, 1 };
     if (gTitleOptions) {
         options_update();
         return;
@@ -796,10 +825,10 @@ static void update_title(void) {
     sTitleSeed = sTitleSeed * 1103515245u + 12345u + gFrame;
     if (sTitlePhase == 0 && (gKeysDown & (KEY_UP | KEY_DOWN))) {
         sTitleCursor = (sTitleCursor + ((gKeysDown & KEY_DOWN) ? 1 : choices - 1)) % choices;
+        title_menu();
         sfx_play(SFX_MENU);
     }
-    title_text_draw(120);
-    draw_sprite(78 + nudge[(gFrame >> 3) & 3], 122 + sTitleCursor * 10, SHEET_UIMARKS, OBJ_TILE_UI, F_UIMARKS_PICK, 0, 0, PAL_OBJ_UI);
+    title_text_draw(118);
     if (sTitlePhase == 0 && (gKeysDown & (KEY_START | KEY_A))) {
         if (sTitleCursor == choices - 1) {
             options_open();
@@ -886,7 +915,8 @@ static void update_win(void) {
         vwf_text(&stats, 84, 16, "Slain", UI_INK_DIM);
         vwf_text(&stats, 120, 16, vwf_num(buf, gGame.kills, 0), UI_INK_GOLD);
         bg0_canvas(&press, 11, 17, 8, 2);
-        title_line(&press, 3, "Press Start", UI_INK_PALE);
+        vwf_text_fx(&press, (press.tw * 8 - vwf_width("Press Start")) / 2, 3,
+                    "Press Start", UI_INK_PALE, UI_INK_DARK, FX_OUTLINE);
         vwf_flush(&plate, TRUE);
         vwf_flush(&body, TRUE);
         vwf_flush(&stats, TRUE);
@@ -906,12 +936,77 @@ void game_init(void) {
     title_show();
 }
 
+/* Reuse the current UI's directional marks. Offscreen markers point back
+   toward their actual approach, leaving the clear middle of the field alone. */
+static void route_cue(int world_x,int world_y,int facing) {
+    int x=world_x-gCamX,y=world_y-gCamY;
+    if(x<10)facing=FACE_W;
+    else if(x>228)facing=FACE_E;
+    else if(y<30)facing=FACE_N;
+    else if(y>140)facing=FACE_S;
+    bool8 vertical=facing==FACE_N||facing==FACE_S;
+    int before=gOamCount;
+    draw_sprite(CLAMP(x,10,vertical?202:228)-4,CLAMP(y,vertical?28:40,vertical?144:122)-4,
+                SHEET_UIMARKS,OBJ_TILE_UI,vertical?F_UIMARKS_NEXT:F_UIMARKS_PICK,
+                facing==FACE_W,0,PAL_OBJ_UI);
+    if(facing==FACE_N&&gOamCount>before)gOam[gOamCount-1].attr1|=ATTR1_VFLIP;
+}
+
+static void draw_route_cues(void) {
+    if(gGame.state!=GS_PLAY||!sRouteCueFrames||textbox_active())return;
+    if(gGame.area==AREA_FOREST) {
+        const Cell* cell=&gWorld.cells[gGame.cell];
+        for(int side=0;side<4;side++) {
+            int gate=cell->gate[side];
+            int x,y;
+            if(gate==GATE_WALL||gate==GATE_EXIT||
+               (gate!=GATE_OPEN&&gate!=GATE_THORN&&!world_gate_open(gGame.cell,side)))continue;
+            roomgen_door_pos(side,&x,&y);
+            route_cue(x,y-9,side);
+        }
+        if(cell->role==ROLE_KEYITEM&&!(cell->flags&CF_ITEM_TAKEN)&&gSpots.has_mouth)
+            route_cue(gSpots.mouth.x*16+8,gSpots.mouth.y*16+16,FACE_N);
+    }
+    if(gGame.area==AREA_CREAM) {
+        int node=gCreamNode,cell=cream_cell(node),t=cream_terrace(node),cx=gCreamRoom.climb_x;
+        bool8 cave_marked=FALSE;
+        for(int i=0;i<cream_edge_count(node);i++) {
+            const CreamEdge* e=cream_edge(node,i);
+            int target=cream_cell(e->target),x,y;
+            if(e->require && (e->require==CC_TOKEN_CAPE_PACCI?
+               !cream_edge_open(e,cream_runtime_tokens()):!(gCreamOpenEdges[node]&(1u<<i))))continue;
+            if(e->kind==CC_WALK) {
+                int west=target%CC_WIDTH<cell%CC_WIDTH;
+#if BART_CREAM_VARIANT == 12
+                cream_room_walk_pos(node,i,&x,&y);
+#else
+                x=west?24:CREAM_ROOM_W*16-24;
+                y=(t==CC_UPPER?6:19)*16+14;
+#endif
+                route_cue(x,y-9,west?FACE_W:FACE_E);
+            } else if(e->kind==CC_CLIMB) {
+                x=(cx+1)*16;
+                y=target==cell?(gCreamRoom.lower_top[cx]+1)*16:20;
+                route_cue(x,y,FACE_N);
+            } else if(e->kind==CC_DROP) {
+                cream_room_drop_pos(node,i,&x,&y);
+                route_cue(x,y-8,FACE_S);
+            } else if(e->kind==CC_CAVE && !cave_marked) {
+                cream_room_cave_pos(t,&x,&y);
+                route_cue(x,y-10,FACE_N);
+                cave_marked=TRUE;
+            }
+        }
+    }
+}
+
 static void draw_world(void) {
 #if BART_FOREST_VARIANT >= 31
     if (!gForestReviewEnabled) {
 #endif
         PERF_CALL(PF_HUD,textbox_draw()); /* UI first in OAM: between sprites the order rules */
         PERF_CALL(PF_HUD,hud_draw());
+        PERF_CALL(PF_HUD,draw_route_cues());
 #if BART_FOREST_VARIANT >= 31
     }
 #endif
@@ -994,6 +1089,7 @@ static void update_play(void) {
             draw_world();
         return;
     }
+    int previous_terrace=gCreamNode;
     bool8 tool_movement=legacy_items_pre_player();
     if(!tool_movement&&!handoff_pre_player()&&!cream_runtime_pre_player())PERF_CALL(PF_PLAYER_UPDATE,player_update());
     legacy_items_post_player();
@@ -1026,6 +1122,8 @@ static void update_play(void) {
     PERF_CALL(PF_ROOM_EVENTS,check_chest());
     PERF_CALL(PF_ROOM_EVENTS,check_shrine());
     PERF_CALL(PF_ROOM_EVENTS,check_exits());
+    if(gGame.area==AREA_CREAM&&gCreamNode!=previous_terrace)sRouteCueFrames=ROUTE_CUE_FRAMES;
+    if(sRouteCueFrames&&!textbox_active())sRouteCueFrames--;
     PERF_CALL(PF_CAMERA_DARK,camera_update(PX(gPlayer->x), PX(gPlayer->y) - 16, FALSE));
     PERF_CALL(PF_CAMERA_DARK,dark_update());
     draw_world();

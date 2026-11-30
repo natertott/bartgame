@@ -97,6 +97,7 @@ ABI = {
     'cell_gate': 'offsetof(Cell,gate)',
     'cell_opened': 'offsetof(Cell,opened)',
     'cell_flags': 'offsetof(Cell,flags)',
+    'cream_seed': 'offsetof(CreamWorld,seed)',
     'cream_entry': 'offsetof(CreamWorld,entry_node)',
     'cream_goal': 'offsetof(CreamWorld,goal_node)',
     'cream_degree': 'offsetof(CreamWorld,degree)',
@@ -143,6 +144,20 @@ ABI = {
     'hub_ladder_return': 'HUB_CREAM_RETURN_Y',
     'obj_tile_end': 'OBJ_TILE_SHEETS_END',
 }
+
+
+def cream_walk_lane(seed, source, target, variant):
+    terrace = source & 1
+    if variant != 12:
+        return 6 if terrace else 19
+    # Match the seeded shared side hinge used by cream_room_walk_pos.
+    low, high = sorted((source // 2, target // 2))
+    mask = 0xffffffff
+    hinge = low * 157 + high * 31 + terrace * 701
+    mixed = (((seed ^ 0x4c414e45) * 0x9e3779b1) & mask) ^ (hinge + 0x7f4a7c15)
+    mixed = ((mixed ^ (mixed >> 15)) * 0x85ebca77) & mask
+    mixed = ((mixed ^ (mixed >> 13)) * 0xc2b2ae3d) & mask
+    return (4 if terrace else 18) + ((mixed ^ (mixed >> 16)) & 3)
 
 
 def compile_abi(bundle, out):

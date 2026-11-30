@@ -131,7 +131,7 @@ enum LegacyItem {
 
 enum { LCAT_KEY=1, LCAT_REWARD=2, LCAT_WEAPON=4, LCAT_SKILL=8,
        LCAT_STAT=16, LCAT_CHARM=32, LCAT_QUEST=64 };
-enum { LIF_REPEAT=1, LIF_HIDDEN=2, LIF_PASSIVE=4 };
+enum { LIF_REPEAT=1, LIF_HIDDEN=2, LIF_PASSIVE=4, LIF_ARCHIVE=8 };
 /* Append equip IDs without changing the original EQ_COUNT==8 contract. */
 enum { EQ_REMOTE_BOMBS=8, EQ_LIGHT_ARROW, EQ_BOOMERANG, EQ_MAGIC_BOOMERANG,
        EQ_MIRROR_SHIELD, EQ_GUST_JAR, EQ_PACCI_CANE, EQ_MOLE_MITTS,
@@ -179,6 +179,8 @@ bool8 legacy_equip_sword(int equip);
 bool8 legacy_equip_shield(int equip);
 int legacy_bomb_capacity(void);
 int legacy_arrow_capacity(void);
+void legacy_add_bombs(int count);
+void legacy_add_arrows(int count);
 void legacy_item_hit(Actor* target,int kind,int damage,int direction,int knockback);
 
 /* Root calls pre before player_update; a true result owns movement for this

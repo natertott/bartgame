@@ -185,6 +185,62 @@ def frame(name):
     return im
 
 
+def brighter_frame(name):
+    """The same anatomy and wound phase in larger, clearer tissue planes."""
+    pose = POSES[name]
+    heat, collapse = pose[5:]
+    image = Image.new('P', SIZE)
+    draw = ImageDraw.Draw(image)
+
+    def warp(points):
+        return [_warp(point, pose) for point in points]
+
+    for branch in (((10,25),(8,20),(9,17),(12,16)), ((24,27),(26,23),(25,20),(23,19))):
+        points = warp(branch)
+        draw.line(points, fill=1, width=4)
+        draw.line(points, fill=12, width=2)
+        draw.line([(x-1,y) for x,y in points[1:]], fill=13)
+
+    draw.polygon(warp(OUTER), fill=5 if collapse else 12, outline=1)
+    # The full lit side of each lobe is a connected hue mass. A short
+    # deeper fold under the plane gives the taper volume without freckles.
+    _plane(image, warp(((2,32),(4,28),(8,25),(12,26),(15,31),(13,38),
+                        (9,42),(11,48),(15,54),(15,58),(11,53),(7,47),(4,42))),
+           12 if collapse else 13)
+    _plane(image, warp(((4,29),(8,26),(11,27),(13,30),(10,33),(8,33),(5,35))),
+           13 if collapse else 14)
+    _plane(image, warp(((18,31),(22,27),(25,26),(28,29),(30,34),(28,38),
+                        (25,42),(22,44),(19,40),(20,35))), 12 if collapse else 13)
+    _plane(image, warp(((21,30),(24,28),(27,29),(28,33),(25,36),(22,36))),
+           13 if heat >= 1 or collapse else 7)
+    _plane(image, warp(((6,37),(8,40),(10,43),(13,47),(15,52),(15,56),
+                        (11,52),(8,47),(5,42))), 5 if collapse else 6)
+    _plane(image, warp(((25,38),(28,37),(27,43),(24,47),(21,53),(18,57),
+                        (19,48),(21,45))), 4 if collapse else 5)
+    if name.startswith('spawn'):
+        bulge = ((4,38),(6,41),(6,45),(9,48)) if name == 'spawn1' else ((27,36),(25,40),(25,45),(22,49))
+        _tissue_line(image, warp(bulge), 13, 3)
+        _tissue_line(image, warp(bulge[1:]), 14, 1)
+    if heat and not collapse:
+        _tissue_line(image, warp(((5,29),(8,27),(10,28))), 15 if heat >= 2 else 14, 2)
+        if heat >= 2:
+            _tissue_line(image, warp(((24,29),(26,30),(27,32))), 14, 2)
+
+    # Keep every transparent wound pixel and its contour in ground space.
+    # Brightening concentrates on the upper lip during charge and release.
+    for y, (lo, hi) in split_columns(name).items():
+        for x in range(max(0, lo), min(31, hi) + 1):
+            image.putpixel((x, y), 0)
+        for x in (lo - 1, hi + 1):
+            if 0 <= x < 32 and image.getpixel((x, y)):
+                image.putpixel((x, y), 1)
+        for x, ink in ((lo - 2, 14 if not collapse and 27 <= y <= 42 + heat else 13),
+                       (hi + 2, 14 if heat >= 2 and 30 <= y <= 38 else 12)):
+            if 0 <= x < 32 and image.getpixel((x, y)) not in (0, 1):
+                image.putpixel((x, y), ink)
+    return image
+
+
 def previews(out):
     """Native/source inspection only; actual mGBA footage is parent-owned."""
     out = Path(out);out.mkdir(parents=True,exist_ok=True)

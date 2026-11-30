@@ -1,14 +1,14 @@
 """New Curdled Cream folk, climbing poses and peak monster at native GBA size.
 
-Old sheets are never read back and modified. The climbing family shares the
-existing Bloom head painter and palette as identity, with newly drawn hands,
-root legs and weight transfer. Original sheets and every earlier frame stay
-untouched. The peak monster is new art for the source-inspired Gleerok verb.
+The climbing family shares Bloom's current head and palette with separately
+drawn hands, root legs and weight transfer. The peak monster is original art
+for the tool-and-weak-point encounter.
 """
 from pathlib import Path
 import json
 from PIL import Image,ImageDraw,ImageFont
 import reboot_actors as A
+import reboot_bloom as B
 import reboot_core as R
 import cream_studies as CS
 
@@ -242,7 +242,7 @@ def write_review(destination):
     destination=Path(destination);destination.mkdir(parents=True,exist_ok=True)
     sheets=build_sheets();font=ImageFont.load_default();canvas=Image.new('RGB',(640,1150),(24,24,32));d=ImageDraw.Draw(canvas);d.fontmode='1'
     d.text((6,5),'SOURCE ART / native canvases; added frames only, no old art changed',fill=(240,232,200),font=font)
-    banks={'hero':R.PALETTES['hero'],'iron':R.PALETTES['stone'],'blight':R.PALETTES['blight'],'fx':R.PALETTES['gold']}
+    banks={'hero':B.PALETTE,'iron':R.PALETTES['stone'],'blight':R.PALETTES['blight'],'fx':R.PALETTES['gold']}
     y=30;manifest=[]
     for sheet in sheets:
         d.text((6,y),sheet['name'],fill=(240,232,200),font=font);y+=16

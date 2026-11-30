@@ -29,7 +29,8 @@ import tarfile
 import probe as P
 import critical_path as C
 import release_boundary_review as B
-from regional_native_support import NativeRun, sha
+from regional_native_support import NativeRun, cream_walk_lane, sha
+from regional_mechanisms_native import abi as object_abi
 
 
 GAME=Path(__file__).resolve().parent.parent
@@ -141,11 +142,12 @@ class Journey:
         self.r_addr=B.section('.ewram_bss.regional_events')
         self.s_addr=B.section('.ewram_bss.handoff_runtime')
         self.puzzle_addr=self.unique(values,'sPuzzlePool')
+        self.symbols=values
         self.initial=None
         maptext=(self.bundle/'bartgame.map').read_text()
         self.gear={}
         for field in ('sList','sCount','sCursor'):
-            matches=re.findall(r'\.bss\.'+field+r'\s+0x([0-9a-f]+)\s+0x[0-9a-f]+\s+build/gear_menu\.o',maptext)
+            matches=re.findall(r'\.bss\.'+field+r'\s+0x([0-9a-f]+)\s+0x[0-9a-f]+\s+\S*/gear_menu\.o',maptext)
             if len(matches)!=1:raise RuntimeError(('ambiguous frozen Satchel symbol',field,matches))
             self.gear[field]=int(matches[0],16)
         self.defs={n:int(v) for n,v in re.findall(r'^#define\s+(\w+)\s+(\d+)\s*$',(self.bundle/'assets.h').read_text(),re.M)}
@@ -353,12 +355,17 @@ class Journey:
         owned=self.run.snapshot()['inventory']['owned']
         return (1 if bits&2 else 0)|(2 if bits&4 else 0)|(4 if bits&8 and owned[0]&(1<<18) else 0)
 
+    def cream_lane(self, source, target):
+        seed = P.r32(self.c, P.sym('gCreamWorld') + self.run.abi['cream_seed'])
+        return cream_walk_lane(seed, source, target, self.defs.get('BART_CREAM_VARIANT'))
+
     def use_cream_gate(self,node,index,edge):
         required=edge['require'];opened=bool(self.run.u8('gCreamOpenEdges',node)&(1<<index))
         if not required or opened or required==7:return
         if required==4:return # pit: real cape jump performed by the edge driver
         room=P.sym('gCreamRoom');cx=P.r8(self.c,room+self.extra['cream_climb_x']);terrace=node&1;wy=6 if terrace else 19;other=edge['target']//2
         if edge['kind']==1:
+            wy=self.cream_lane(node,edge['target'])
             left=other%5<(node//2)%5;px,py,face=(40 if left else 472),wy*16+14,(3 if left else 1)
         elif edge['kind']==4:px,py,face=112,(wy+1)*16+14,0
         elif edge['kind']==2:
@@ -393,10 +400,19 @@ class Journey:
             self.use_cream_gate(n,i,e)
             if e['require']==4:self.equip(20)
             if e['kind']==1:
-                left=e['target']//2%5<n//2%5;self.nav(20 if left else 492,(6 if t else 19)*16+14,3 if left else 1);key='LEFT' if left else 'RIGHT'
+                left=e['target']//2%5<n//2%5
+                self.nav(20 if left else 492,self.cream_lane(n,e['target'])*16+14,3 if left else 1)
+                key='LEFT' if left else 'RIGHT'
             elif e['kind']==2:
-                y=min(P.r8(self.c,upper+cx),P.r8(self.c,upper+cx+1))
-                self.nav((cx+1)*16+8,(y+1)*16+7 if e['target']//2==n//2 else 24,0);key='UP'
+                if self.defs.get('TT_CREAM_WALL') and e['flags']&8:
+                    wall=[(x,y) for y in range(24) for x in range(32)
+                          if self.tile_type(x,y)==self.defs['TT_CREAM_WALL']]
+                    xs,ys=zip(*wall)
+                    self.nav((min(xs)+max(xs)+1)*8,(max(ys)+1)*16+7,0)
+                else:
+                    y=min(P.r8(self.c,upper+cx),P.r8(self.c,upper+cx+1))
+                    self.nav((cx+1)*16+8,(y+1)*16+7 if e['target']//2==n//2 else 24,0)
+                key='UP'
             elif e['kind']==3:
                 x=27 if e['flags']&1 else 10 if t else cx;y=min(P.r8(self.c,upper+x),P.r8(self.c,upper+x+1)) if t else 22
                 self.nav(x*16+16,y*16+12,2);key='DOWN'
@@ -428,7 +444,8 @@ class Journey:
 
     def enter_interior(self,plan):
         self.go_plan(plan);v=self.run.snapshot();point=v['spots']['door']
-        if not v['spots']['flags']['door']:raise RuntimeError('planned regional entrance was not physically placed')
+        if not v['spots']['flags']['door']:
+            raise RuntimeError(('planned regional entrance was not physically placed',plan,v))
         self.wait_normal();self.nav(point[0]*16+8,point[1]*16+14,0);self.run.tap('A',4);self.run.settle(4);self.run.dismiss()
         site=self.private('s_site');self.check('ordinary regional entrance reaches its dealt site',site==plan['interior_site'],dict(plan=plan,site=site,arrival=self.run.snapshot()))
 
@@ -512,7 +529,7 @@ class Journey:
                 # Put the real pot down through an actual throw before sword
                 # combat. Its normal landing/fallback anchor stays recoverable.
                 if self.quest()['cargo_held']:
-                    x,y=self.points()[0];self.wait_normal();self.nav(x*16+8,y*16+14,0);self.run.tap('A',30)
+                    x,y=self.points()[0];self.wait_normal();self.nav(x*16+8,y*16+14,0);self.run.tap('R',30)
                 self.fight(lambda:self.quest()['count']==0 and not any(P.actor(self.c,i)['kind']==2 and P.r8(self.c,self.r_addr+self.extra['r_owned']+i) for i in range(1,96)),1200,owned=True)
                 q=self.quest();self.wait_normal();self.nav(q['cargo_x'],q['cargo_y'],0);self.run.tap('A',18)
             q=self.quest();self.wait_normal();self.nav(q['receiver_x'],q['receiver_y'],0);self.run.tap('A',12)
@@ -528,14 +545,14 @@ class Journey:
     def carry_reentry_control(self):
         q=self.quest();self.wait_normal();self.nav(q['receiver_x'],q['receiver_y'],0);self.run.keys([],3)
         started=self.quest();self.check('carrying the pot starts a real unresolved first ambush',started['state']==2 and started['wave']==1 and started['count']>0,started)
-        # Throw on a real dry field point. Walk the actual regional borders
-        # to the Drain stairs and return through its ordinary wall ladder.
-        x,y=self.points()[0];self.wait_normal();self.nav(x*16+8,y*16+14,2);self.run.tap('A',30)
+        # Leave while holding the pot via the actual regional borders,
+        # then return from the Drain by its ordinary wall ladder.
         plan=self.plan(32+(25 if q['origin_area']==3 else 0)+q['origin_cell'])
         before_leave=self.quest();self.return_hub();self.go_plan(plan);returned=self.quest()
-        self.check('ordinary exit and re-entry preserve the unresolved cargo ambush',before_leave['count']>0 and returned['state']==2 and returned['wave']==1 and returned['count']>0,dict(before=before_leave,after=returned,state=self.run.snapshot()))
+        self.check('ordinary exit and re-entry preserve the unresolved cargo ambush',before_leave['cargo_held'] and before_leave['count']>0 and returned['state']==2 and returned['wave']==1 and returned['count']>0,dict(before=before_leave,after=returned,state=self.run.snapshot()))
         self.wait_normal();self.nav(returned['cargo_x'],returned['cargo_y'],0);self.run.tap('A',18)
-        q=self.quest();self.nav(q['receiver_x'],q['receiver_y'],0);self.run.tap('A',4);self.run.image('carry-unresolved-refuses-delivery');self.run.dismiss()
+        q=self.quest();self.check('real A recovers the quest pot after leaving with it',returned['cargo_ground'] and q['cargo_held'] and not q['cargo_ground'],dict(before=returned,after=q,state=self.run.snapshot()))
+        self.nav(q['receiver_x'],q['receiver_y'],0);self.run.tap('A',4);self.run.image('carry-unresolved-refuses-delivery');self.run.dismiss()
         denied=self.quest();self.check('returning with unresolved enemies cannot deliver the cargo',denied['state']==2 and denied['count']>0 and denied['wave']==1,dict(quest=denied,state=self.run.snapshot()))
 
     def walk_stealth(self):
@@ -597,12 +614,28 @@ class Journey:
             self.stealth_replans=getattr(self,'stealth_replans',0)+1
             if self.stealth_replans<12:self.walk_stealth()
 
+    def open_trophy_settings(self):
+        self.wait_normal()
+        if 'gArcadeEntry' in self.symbols:
+            self.nav(self.run.u16('gCabinetX'),self.run.u16('gCabinetY')+20,0)
+            self.run.tap('A',12)
+            if self.run.snapshot()['state']!=7:raise RuntimeError('physical Trophy Case did not open')
+            self.run.tap('START',12)
+            if self.run.snapshot()['service_menu']['active']!=10:raise RuntimeError('case Run Options did not open')
+            return 1
+        self.nav(416,254,0);self.run.tap('A',12)
+        if self.run.snapshot()['service_menu']['active']!=5:raise RuntimeError('historical Trophy Cup did not open')
+        return 2
+
     def courier_checkpoint(self):
-        """Save via the real Drain Trophy, cold boot exact produced bytes."""
-        self.wait_normal();self.nav(416,254,0);self.run.tap('A',12)
-        if self.run.snapshot()['service_menu']['active']!=5:raise RuntimeError('real Trophy service did not open for courier checkpoint')
-        self.run.tap('DOWN');self.run.tap('DOWN');self.run.tap('A',12)
-        if self.run.snapshot()['service_menu']['active']!=9:raise RuntimeError('Trophy difficulty service did not open')
+        """Use a physical Drain save menu and cold-boot its exact SRAM."""
+        difficulty_row=self.open_trophy_settings()
+        for _ in range(difficulty_row):self.run.tap('DOWN')
+        if b'Save expedition\0' in (self.bundle/'bartgame.gba').read_bytes():
+            self.run.tap('DOWN')
+        else:
+            self.run.tap('A',12)
+            if self.run.snapshot()['service_menu']['active']!=9:raise RuntimeError('Trophy difficulty picker did not open')
         self.run.tap('A',12);self.run.dismiss();self.wait_normal()
         before=self.run.snapshot();q=self.quest();saved=self.read(0x0e000000,32768)
         (self.out/'courier-checkpoint-private.bin').write_bytes(saved);self.run.image('courier-real-checkpoint')
@@ -659,6 +692,20 @@ class Journey:
     def completed(self,site):
         return bool(P.r8(self.c,P.sym('gHandoffState')+self.run.abi['handoff_completed']+(site>>3))&(1<<(site&7)))
 
+    def ride_ferry(self,site):
+        fields=object_abi(self.bundle,self.out/'object-abi')
+        slot=self.unique(self.symbols,'sObjects')
+        kind=P.r8(self.c,slot+fields['obj_type'])
+        if not fields['HO_FLOAT']<=kind<=fields['HO_LILY']:
+            raise RuntimeError(('regional workshop did not build its moving ferry',kind))
+        home_y=14*16+12
+        x=P.r16(self.c,slot+fields['obj_x'])
+        self.wait_normal();self.nav(x,home_y+7,0)
+        reached=self.drive([],lambda:P.player_pos(self.c)[1]<=home_y-54,600)
+        self.check('the live ferry carries Bloom to the opposite bank',reached,self.run.snapshot())
+        if not reached:raise RuntimeError('the ordinary ferry boarding and ride did not settle')
+        self.drive('UP',lambda:self.completed(site),120)
+
     def finish_event(self,plan):
         kind=plan['event_kind'];self.enter_interior(plan);site=plan['interior_site'];before=self.run.snapshot()
         self.run.image('event-%d-enter'%site)
@@ -676,6 +723,7 @@ class Journey:
         elif kind==12:
             self.equip(15)
             for i in range(3):self.wait_normal();self.nav((8+i*8)*16+8,10*16+36,0);self.run.tap('A',32)
+        elif kind==28 and plan['mechanism_variant']==2:self.ride_ferry(site)
         else:raise RuntimeError(('unimplemented reviewer for real chain event family',kind,plan))
         self.run.dismiss();self.run.image('event-%d-result'%site)
         if not self.completed(site):raise RuntimeError(('actual chain event did not finish',plan,before,self.run.snapshot()))
@@ -699,7 +747,12 @@ class Journey:
                 if self.quest()['state'] not in (1,2):raise RuntimeError('chain expected actual active quest')
                 self.finish_quest(self.quest()['kind'])
             elif chain['kind']==5:
-                self.go_plan(plan);v=self.run.snapshot();x,y=v['spots']['cache'];self.wait_normal();self.nav(x*16+8,y*16+14,0);self.run.tap('A',12)
+                self.go_plan(plan);v=self.run.snapshot();x,y=v['spots']['cache']
+                if not v['spots']['flags']['cache']:
+                    raise RuntimeError(('planned regional cache was not physically placed',plan,v))
+                self.wait_normal()
+                self.nav(x*16+8,y*16+14,0)
+                self.run.tap('A',12)
             else:raise RuntimeError(('unknown actual chain objective',chain))
             wait_frames=0
             for wait_frames in range(4000):
@@ -756,9 +809,8 @@ class Journey:
 
     def choose_difficulty(self,difficulty):
         if self.area()!=0:raise RuntimeError('difficulty change must use actual Drain trophy')
-        self.wait_normal();self.nav(416,254,0);self.run.tap('A',12)
-        if self.run.snapshot()['service_menu']['active']!=5:raise RuntimeError('physical Trophy did not open')
-        self.run.tap('DOWN');self.run.tap('DOWN');self.run.tap('A',12)
+        for _ in range(self.open_trophy_settings()):self.run.tap('DOWN')
+        self.run.tap('A',12)
         for _ in range(difficulty):self.run.tap('DOWN',4)
         self.run.tap('A',12);self.run.dismiss();self.wait_normal()
         actual=self.run.u8('gHandoffState',self.extra['handoff_difficulty'])

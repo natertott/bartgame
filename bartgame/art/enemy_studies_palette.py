@@ -20,13 +20,21 @@ BUGS_STUDY_PALETTE = (
     '#302828', '#584030', '#886040', '#c09058',
     '#e8c880', '#284850', '#80a8a8', '#f0e8c8',
 )
+PRODUCTION_PALETTE = (
+    '#000000', '#101820', '#183838', '#285858',
+    '#387868', '#50a088', '#78c8a0', '#c0e0b0',
+    '#302828', '#704030', '#a85828', '#e89038',
+    '#f8c868', '#305870', '#78d8e0', '#f8f0d0',
+)
 assert len(BUGS_STUDY_PALETTE) == 16
 assert all(int(color[i:i+2],16)%8==0 for color in BUGS_STUDY_PALETTE for i in (1,3,5))
+assert len(PRODUCTION_PALETTE) == 16
+assert all(int(color[i:i+2],16)%8==0 for color in PRODUCTION_PALETTE for i in (1,3,5))
 
 
-def colors():
+def colors(variant=11):
     """Copy of the dedicated16-ink bank. No global palette mutation."""
-    return list(BUGS_STUDY_PALETTE)
+    return list(PRODUCTION_PALETTE if variant == 12 else BUGS_STUDY_PALETTE)
 
 
 def applies_to(family):

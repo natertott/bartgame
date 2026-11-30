@@ -307,7 +307,7 @@ int handoff_player_knockback(int v){if(FOOD(HF_STEADFAST))return 0;return FOOD(H
 int handoff_sword_knockback(int v){return FOOD(HF_SWORD_KNOCKBACK)?v*2:v;}
 int handoff_immunities(void){return (FOOD(HF_IMMUNE_FIRE)?1:0)|(FOOD(HF_IMMUNE_ICE)?2:0)|(FOOD(HF_IMMUNE_SHOCK)?4:0);}
 bool8 handoff_beam_any_health(void){return FOOD(HF_BEAM_ANY);}
-int handoff_shop_price(int p){return FOOD(HF_CHEAP_SHOP)?MIN(50,p):p;}
+int handoff_shop_price(int p){return FOOD(HF_CHEAP_SHOP) && p > 0 ? CLAMP(p * 3 / 4, 1, 50) : p;}
 int handoff_drop_bias(int k){
  int base=k==0?FOOD(HF_DROP_GILT):k==1?FOOD(HF_DROP_KINSTONES):k==2?FOOD(HF_DROP_HEARTS):FOOD(HF_RARE_LUCK);
  int p=s.picolyte_ticks?s.picolyte:0;
@@ -575,8 +575,12 @@ static void quest_start(int kind){
    menu frame/palette; no new global screen state or enlarged HUD is required. */
 enum { HM_NONE,HM_DRAFT,HM_INN,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT,HM_DIFFICULTY,HM_RUN_OPTIONS };
 static struct{u16 display,bg3,blend,alpha,brightness; s16 x,y;u8 active,cursor,top,repeat,old_anim;} m __attribute__((section(".ewram_bss.handoff_menu")));
-static int menu_count(void){return m.active==HM_DRAFT?3:m.active==HM_INN?3:m.active==HM_SHOP?6:m.active==HM_FUSE?5:m.active==HM_TROPHY?3:m.active==HM_CHALLENGE?HS_COUNT+2:m.active==HM_CONTRACT?3:m.active==HM_DIFFICULTY?13:m.active==HM_RUN_OPTIONS?2:1;}
-static const char* menu_title(void){return m.active==HM_DRAFT?"Three Gifts / choose one":m.active==HM_INN?"The Three Beds":m.active==HM_SHOP?"Peddler Exchange":m.active==HM_FUSE?"Card & Seal Broker":m.active==HM_TROPHY?"Trophy & Entitlements":m.active==HM_HINT?"A Quiet Hint":m.active==HM_CHALLENGE?"Optional Challenges":m.active==HM_DIFFICULTY?"Difficulty 0 to 12":m.active==HM_RUN_OPTIONS?"Run Options":"Four-step Contract";}
+static int menu_count(void){return m.active==HM_DRAFT?3:m.active==HM_INN?3:m.active==HM_SHOP?6:m.active==HM_FUSE?5:m.active==HM_TROPHY?3:m.active==HM_CHALLENGE?HS_COUNT+2:m.active==HM_CONTRACT?3:m.active==HM_DIFFICULTY?13:m.active==HM_RUN_OPTIONS?3:1;}
+static const char* menu_title(void){
+ static const char* const gift[]={"Gift 1 / Tool","Gift 2 / Supply","Gift 3 / Skill"};
+ if(m.active==HM_DRAFT)return gift[MIN(gHandoffState.draft_round,2)];
+ return m.active==HM_INN?"The Three Beds":m.active==HM_SHOP?"Peddler Exchange":m.active==HM_FUSE?"Card & Seal Broker":m.active==HM_TROPHY?"Trophy & Entitlements":m.active==HM_HINT?"A Quiet Hint":m.active==HM_CHALLENGE?"Optional Challenges":m.active==HM_DIFFICULTY?"Difficulty 0 to 12":m.active==HM_RUN_OPTIONS?"Run Options":"Four-step Contract";
+}
 static void menu_close(void){
  gAnimTiles=m.old_anim;bg0_clear();gBg3Dirty=0;REG_BG3CNT=m.bg3;gBgScroll[3][0]=m.x;gBgScroll[3][1]=m.y;
  room_render();video_show(m.display);REG_BLDCNT=m.blend;REG_BLDALPHA=m.alpha;REG_BLDY=m.brightness;m.active=0;gKeysDown=0;
@@ -693,7 +697,8 @@ static void menu_row(int index,char* out){
  case HM_TROPHY:p=cat(p,index==0?"View rank and record":index==1?"Toggle optional entitlement challenge":"Choose run difficulty");break;
  case HM_RUN_OPTIONS:
   if(index==0)p=cat(p,gHandoffState.entitlement_mode?"Optional challenge mode / On":"Optional challenge mode / Off");
-  else{p=cat(p,"Run difficulty / ");p=num(p,gHandoffState.difficulty);}
+  else if(index==1){p=cat(p,"Run difficulty / ");p=num(p,gHandoffState.difficulty);}
+  else p=cat(p,"Save expedition");
   break;
  case HM_CHALLENGE:p=cat(p,index+1<HS_COUNT?sSiteNames[index+1]:index==HS_COUNT-1?"Moving Crossing Workshop":index==HS_COUNT?"Secrets & Weather Workshop":"Tool Targets Workshop");break;
  case HM_DIFFICULTY:p=cat(p,"Difficulty ");p=num(p,index);p=cat(p,index==gHandoffState.difficulty?" / current":"");break;
@@ -710,24 +715,30 @@ static const char* menu_note(void){
  if(m.active==HM_CHALLENGE)return "Optional annex rooms preserve every existing Forest trial. Exit south whenever safe.";
  if(m.active==HM_HINT)return "Paths tell one story. Lanterns can tell another. A keyhole, cracked rock, web or gap each asks for its tool.";
  if(m.active==HM_CONTRACT)return "Four adaptive steps: event, waves/quest, key item, boss. Current regions and boss wins are unchanged.";
+ if(m.active==HM_RUN_OPTIONS && m.cursor==2)return "Keep your gear and route. Continue wakes Bloom in the Drain.";
  if(m.active==HM_RUN_OPTIONS)return m.cursor==0?"Earn access to harder difficulties through wins and score.":"Set regional wave odds and stakes for future quests.";
  if(m.active==HM_DIFFICULTY)return "Higher difficulty changes regional wave odds and announced quest stakes. Zero is a gentle first run.";
  return "Ranks unlock optional challenge access, never remove tools or access from the existing game.";
 }
 static void menu_paint(void){
  Canvas c;int row;char label[80],status[48];char*p;
+ bool8 gift=m.active==HM_DRAFT;
+ int list_height=gift?6:8,note_top=gift?13:15,note_width=gift?25:26;
  bg0_clear();bg0_pool_reset_full();ui_backdrop_clear();ui_frame(gBg3,UI_BG3,0,0,30,20,FR_PANEL);
- bg0_canvas(&c,2,1,26,2);vwf_text(&c,2,3,menu_title(),UI_INK_GOLD);vwf_flush(&c,FALSE);
- ui_frame(gBg3,UI_BG3,2,4,26,10,FR_PANEL);bg0_canvas(&c,3,5,22,8);
+ bg0_canvas(&c,2,1,18,2);vwf_text(&c,2,3,menu_title(),UI_INK_HIGH);vwf_flush(&c,FALSE);
+ ui_frame(gBg3,UI_BG3,2,4,26,list_height+2,FR_PANEL);bg0_canvas(&c,4,5,23,list_height);
  for(row=0;row<4&&m.top+row<menu_count();row++){
   int index=m.top+row;menu_row(index,label);
-  if(index==m.cursor)ui_plate_px(&c,0,row*16,22,PL_TABON);
-  vwf_text(&c,3,row*16+3,label,index==m.cursor?UI_INK_HIGH:UI_INK_CREAM);
+  bool8 selected=index==m.cursor;
+  ui_frame(gBg3,UI_BG3,3,5+row*2,24,2,selected?FR_SROW:FR_ROW);
+  if(selected)vwf_text(&c,0,row*16+3,">",UI_INK_PALE);
+  vwf_text(&c,8,row*16+3,label,selected?UI_INK_HIGH:UI_INK_CREAM);
  }
- vwf_flush(&c,FALSE);bg0_canvas(&c,2,15,26,3);vwf_block(&c,0,0,208,10,menu_note(),UI_INK_CREAM,2);
+ vwf_flush(&c,FALSE);bg0_canvas(&c,2,note_top,note_width,19-note_top);
+ vwf_block(&c,0,0,note_width*8,10,menu_note(),UI_INK_CREAM,gift?3:2);
  p=cat(status,"A Choose  B Back");
  if(m.active!=HM_RUN_OPTIONS&&m.active!=HM_DIFFICULTY){p=cat(p,"    Gilt ");num(p,gPl.gilt);}
- vwf_text(&c,0,19,status,UI_INK_GOLD);vwf_flush(&c,FALSE);gBg3Dirty=1;
+ vwf_text(&c,0,143-note_top*8,status,UI_INK_GOLD);vwf_flush(&c,FALSE);gBg3Dirty=1;
 }
 static void menu_open(int kind){
  if(m.active)return;
@@ -799,7 +810,7 @@ void handoff_menu_update(void){
   switch(mode){
   case HM_DRAFT:
    give(gHandoffState.draft[choice]);gHandoffState.draft_round++;
-   if(gHandoffState.draft_round>=3){gHandoffState.draft_state=HDRAFT_DONE;say("Three starting gifts chosen. The regional seals await; the old Heart and summit routes also remain.");}
+   if(gHandoffState.draft_round>=3)gHandoffState.draft_state=HDRAFT_DONE;
    else{roll_draft();menu_open(HM_DRAFT);}return;
   case HM_INN:{int price=handoff_shop_price(choice==0?50:choice==1?200:500);if(gPl.gilt<price){say("Not enough gilt for that bed.");return;}
    if(gHandoffState.inn_reward){say("Collect the chest beside your bed before buying another stay.");return;}
@@ -815,7 +826,10 @@ void handoff_menu_update(void){
    else{char msg[130];char*p=cat(msg,"Rank ");p=num(p,gHandoffState.rank);p=cat(p," / score ");p=num(p,gHandoffState.score);p=cat(p," / wins ");p=num(p,gHandoffState.wins);p=cat(p," / deaths ");p=num(p,gHandoffState.deaths);cat(p,". Ranks: 50, 250, 800, 2000 points.");say(msg);}return;
   case HM_RUN_OPTIONS:
    if(choice==0)toggle_entitlement_mode();
-   else menu_open(HM_DIFFICULTY);
+   else if(choice==1)menu_open(HM_DIFFICULTY);
+   else if(gWorld.cells[gWorld.goal].flags & CF_CLEARED)
+    say("The Grail waits in the Heart's clearing. Claim it to record your victory.");
+   else{save_write();say("Expedition saved. Choose Continue at the title to wake here with your gear.");}
    return;
   case HM_DIFFICULTY:
    if(choice>handoff_difficulty_cap()){say("That optional difficulty is beyond this save's entitlement cap. Wins and score raise the cap; ordinary mode offers all twelve steps.");return;}
@@ -1038,6 +1052,13 @@ void handoff_tool_box(int kind,int x0,int y0,int x1,int y1){
   if(correct&&x>=x0-8&&x<=x1+8&&y>=y0&&y<=y1+14){room_change(x/16,y/16,MT_CAVE_FLOOR0);room_change_overlay(x/16,y/16,MT_NONE);quest_win();}
  }
 }
+void handoff_cargo_depart(void){
+ HandoffQuest*q=&gHandoffState.quest;
+ if(!regional_quest_local()||q->state!=2||q->kind!=HQ_CARRY||!q->cargo_held||gPl.carry!=CARRY_POT)return;
+ /* A room load resets the carry pose. Leave the quest pot for the
+    origin room to restore without retaining a carried item on Bloom. */
+ q->cargo_held=0;q->cargo_ground=1;gPl.carry=CARRY_NONE;
+}
 void handoff_cargo_thrown(Actor*a){
  HandoffQuest*q=&gHandoffState.quest;
  if(!a||(!inside_hand()&&!regional_quest_local())||q->state!=2||q->kind!=HQ_CARRY||!q->cargo_held||a->v[0]!=CARRY_POT)return;
@@ -1097,8 +1118,8 @@ bool8 handoff_try_interact(void){
  if(!inside_hand()&&regional_interact())return TRUE;
  if(s.recipient_x>=0&&!inside_hand()&&near(s.recipient_x,s.recipient_y,24)){
   if(q->state==2&&q->kind==HQ_COURIER&&q->target_area==gGame.area&&q->target_cell==gGame.cell){
-   q->state=3;gHandoffState.score+=30;refresh_rank();give(random_reward(1));handoff_notify(HN_QUEST,gGame.area,gGame.cell,0);
-   HSET(gHandoffState.completed,HS_QUEST_COURIER);HSET(gHandoffState.won,HS_QUEST_COURIER);say("Parcel delivered. Your reward is safe. Return to the annex for the sealed cache.");
+   q->state=3;q->cargo_held=0;gHandoffState.score+=30;refresh_rank();give(random_reward(1));handoff_notify(HN_QUEST,gGame.area,gGame.cell,0);
+   HSET(gHandoffState.completed,HS_QUEST_COURIER);HSET(gHandoffState.won,HS_QUEST_COURIER);say("Parcel delivered. Your reward is in your satchel.");
   }else card_traders_explain(CARD_TRADER_GREEN+MIN(2,s.visited_courier));return TRUE;
  }
  if(!inside_hand())return FALSE;

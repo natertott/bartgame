@@ -2292,3 +2292,125 @@ Actual mGBA frames show the new marquee, sealed and earned milestones, found
 items, creature notes and a traded card with zero copies held. The native
 case probe passed 59 interaction and persistence checks. The release source
 and ROM digest appear with the [native gallery](../../../art-review/trophy-case/README.md).
+
+## 2026-11-30 — Clear menu focus
+
+The user's readability feedback centers on finding the highlighted option at
+handheld size. The title now places its selected command on a full brass row
+with a dark pointer. The selectable menu themes share quiet passive panels
+and filled selection frames with a pale rim, while their corners and color
+recipes remain independent. The Pack labels the active tab, and its tool
+assignments and the HUD's matching A/B/L badges use stronger lettering.
+Shop and regional rows add a stationary pointer. The Trophy Case has a pale
+tab underline and a short selection bar alongside the active list row.
+The Pack sets the selected sprite on a brass plinth in a verdigris display
+with its name, use, and any held count. Options shows the Peddler's portrait
+and dialogue bubble so the frame and ink change have an immediate example.
+Opening gifts show three lines for the selected item's description and set
+the button legend in a full-height footer.
+
+`art/ui_studies.py` authors the interface at native 8×8 tile scale. One new
+shared focus-fill tile serves the title settings, Pack, Satchel, shop, card
+collection and regional panels within the existing palette allocation. The
+native title bitmap, world view and dialogue portraits continue to provide
+the setting. The task uses direct user feedback and the existing interface
+vocabulary as its sources.
+
+Native 240×160 frames from mGBA 0.10.5 covered title command focus, each of
+the three frame and ink choices, Pack equipment and Key Items, the Satchel,
+card collection, merchant focus, and the A/B/L HUD badges during input.
+The interaction check used gamepad input to equip a tool, open and leave
+the collection and Satchel, and move the merchant selection before leaving
+the shop. The review ROM had SHA-256
+`5cd7ea9a62a1c0142936b00bc54e9ae1bf4cc1edb8fa1e92304cb30fcb86509d`.
+
+## 2026-11-30 — Field sprite readability
+
+**Adopted in the release build.** The user reported stray-looking pixels,
+hard-to-read animation and foreground colors that blended into the rooms.
+Bloom keeps the red flower, root feet and leaf hands. Larger joined petal
+planes, a brighter face and stronger leaf colors establish his direction in
+idle and movement. The crest stays consistent in the selected Step-and-cut
+poses and on the Cream wall. A connected curled silhouette replaces the
+speckled roll. His grips, feet, sword origins and active timings retain
+their anchors. The north-facing contact mask follows the updated outline
+where one steel pixel passes behind the flower.
+
+`art/reboot_bloom.py` owns the head and RGB555 OBJ bank. `reboot_actors.py`,
+`sword_studies.py` and `cream_actors.py` share it. `hud_gilt_items.py` gives
+the compact Blightseed, lamp, cloak, gilt, bow and arrow supplies stronger
+material planes. The arrow bundles share a physical binding. The existing
+large equipment illustrations and ground glitter keep their separate roles.
+
+Production enemy profile12 uses native poses by `art/enemy_studies_clear.py`
+and a stronger dedicated small-enemy bank. Coin Toad, Quill Moth, Pear
+Bladder, Trumpet Bellflower, Moth Confessor and the Broken Heart keep their
+recognizable forms and attack anchors. Broader color planes identify the
+leaping body, open mouth, folded wings and the Heart's purple lobes. The
+Heart's split stays transparent and the Confessor's hand stays on the blade.
+Profiles0–11 retain their earlier enemy drawings. The two Drain keepers
+already read through their bright eyes, cowl and staff on the native field
+and keep those selected designs.
+
+Source checks covered 101 base Bloom frames, all 32 selected sword-body
+frames, four climb frames and ten compact tool and pickup frames, with a
+connected foreground in each. The enemy audit checked 64 frame IDs and the
+unchanged movement and weapon contracts. The actual mGBA comparison used
+seed `0xB4A7` and captured the Drain, 25 Forest rooms and three generated
+mystery styles on both builds. The Forest layouts reflect each build's
+world generation. A separate position fixture captured 14 Bloom frames on
+each build, including idle, walking and sword across all four directions.
+Real keys drove those movements and the roll, and all six redesigned enemy
+families were seen in the emulator. The compared ROM hashes were
+`e7dcc0fa3571a4703cfb10e36f09032fae1c4cad42586100ffcc6f59e824a9fc` and
+`9f609b26c31c91bfbe82f68749e93a3f782d992ed16d6123bd0051dc152caa49`.
+The integrated combat review with the revised enemy pacing fixture passed
+71 checks on ROM SHA-256
+`fbf49b8996afc49f4cbc62865944eea2468a4fce03b592c68f05ca1dc22043a0`.
+
+## 2026-11-30 — Regional entrance wayfinding
+
+The entrance routes can extend beyond the camera while nearby terrain appears
+to offer a different direction. For 150 active field updates after arrival,
+small arrows show the approaches to open Forest paths and unclaimed trial
+mouths, or Cream shelf paths, climbs, drops and caves. A mark follows the
+camera edge toward an offscreen approach. The Cream marks refresh when
+Bloom reaches another terrace. Dialogue and menus pause the cue window.
+
+`src/game.c` reuses the native eight-pixel arrow glyphs in the resident
+`SHEET_UIMARKS` sprite sheet and its existing HUD palette.
+The ordinary mGBA walk from the Drain showed two Forest exits and the west
+Cream approach in seed `0xB4A7`. After the cue window expired, the original
+unmarked view returned. The brief marks reveal entrances without tracing
+the route between rooms.
+
+## 2026-11-30 — Regional field palettes
+
+The release gives each region a distinct material palette at native
+resolution. Cream's ivory ledges and warm walking surfaces sit above
+blue-slate and plum cliff faces. The water stays blue. Forest paths use
+warm earth against deeper grass and clearer leaf planes. The bent oak and
+the low birch have different leaf planes while keeping their established
+silhouettes. Ground cover gathers in small connected patches and along
+path edges. The Drain uses cool wet masonry, dark teal water and
+tarnished brass. Short reflected planes gather beneath the north pipe and
+the central grate.
+
+The palettes and selected accents are authored in `art/cream_dynamic_art.py`,
+`art/forest_cohesion_terrain.py` and `art/sewer_final.py`. The asset builder
+selects them for Cream12, Forest32 and Drain9. A generated asset comparison
+found identical collision and metatile behavior tables, prop and glitter
+tables and all twelve Forest tree opacity masks. The selected tilesets use
+889 Cream, 713 Forest and 840 Drain tiles within their existing budgets.
+
+The mGBA review at seed `0xB4A7` inspected the Drain, 25 Forest rooms, all three
+mystery room styles, the Cream entry and cliff ascent, and the summit. The
+Cream progression review completed 75 checks, including the Grip Bracelet
+ascent, cave trials and summit battle, on candidate ROM SHA-256
+`823098a9edbb716ccb72893ad75a0b4b4ea859c96c5b7e3bc89d79fb567d095c`.
+
+## 2026-11-30 — Printed Field Guide Edition
+
+The square cover gives Bloom the petal head, disc face, leaf mantle, sword and bark shield seen in the game. Its original illustrated landscape joins the Drain arch, the mountain and the buried Heart around one sightline to the Grail. The new print illustration was made with ImageGen for the cover and booklet. The GBA plays its native pixel art.
+
+The pocket-sized booklet sets ink-colored type on warm paper with teal plates and brass rules. Its equipment register, creature register and card plates read graphics and names from the linked retail ROM. Play instructions use mGBA screenshots of the same build. The separate gameplay trailer captures the running emulator with its sound.

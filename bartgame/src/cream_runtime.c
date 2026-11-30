@@ -96,7 +96,7 @@ void cream_runtime_enter(void) {
     if(!legacy_item_owned(LI_GRIP_RING)) {
         legacy_item_grant(LI_GRIP_RING,1);
 #if BART_CREAM_VARIANT == 12
-        textbox_open("You found the Grip Bracelet. Press Up at marked rock to grab hold.|Climb in any direction. You can swing your sword while holding on.");
+        textbox_open("Grip Bracelet acquired.\nPress Up at marked rock to grip it.\nClimb with the D-pad. B swings.");
 #endif
     }
     for(t=0;t<2;t++) {
@@ -127,7 +127,7 @@ void cream_runtime_return(void) {
             if(i==0) {legacy_item_grant(LI_BOMBS,1);gPl.bombs=MAX(gPl.bombs,12);}
             if(i==1) {gPl.items|=ITEM_LAMP;player_auto_equip(EQ_LAMP);}
             if(i==2) {gPl.items|=ITEM_CLOAK;player_auto_equip(EQ_CLOAK);legacy_item_grant(LI_PACCI_CANE,1);}
-            textbox_open(i==0?"The sealed curds yield Blightseeds.|Hold, then release. The seed bursts on landing.":i==1?"A Grail Lamp wakes.|Its flame clears the silk across the climbing seams.":"You found the Petal Cloak and Pacci Cane.|Leap the broken shelves. Turn the peak beast to expose its core.");
+            textbox_open(i==0?"Blightseeds crack stone.\nTap to drop. Hold and release to throw.":i==1?"The Grail Lamp burns silk.\nAssign it in Start and use it on a web.":"Use the Petal Cloak to jump gaps.\nUse the Pacci Cane on the beast's head.\nClimb its back and strike the core.");
         }
     }
     for(int t=0;t<2;t++) {int node=gGame.cell*2+t;
@@ -165,7 +165,7 @@ static bool8 mount_wall(Actor* a,int px,int py,int dy) {
     int foot=wall_footing(px,py,1);
     if(foot<0)return FALSE;
     sWallFootX=px;sWallFootY=foot;
-    a->state=PS_CLIMB;a->sub=CLIMB_WALL;a->timer=a->anim_t=0;
+    a->state=PS_CLIMB;a->sub=CLIMB_WALL;a->timer=a->timer2=a->anim_t=0;
     a->x=Q16(px);a->y=Q16(py);
     a->zvel=0;a->speed=0;a->kb_timer=0;
     gPl.sword_active=gPl.shield_up=0;
@@ -180,10 +180,15 @@ static void wall_climb(Actor* a,int dy) {
     if(dir!=DIR_NONE)player_face(dir_to_facing(dir));
     if(player_try_wall_attack(dir) || dir==DIR_NONE)return;
 
-    int px=PX(a->x)+dx,py=PX(a->y)+dy;
-    if(wall_contact(px,py)) {
-        a->x=Q16(px);a->y=Q16(py);a->anim_t++;
-    } else if(dy) {
+    /* Advance at 1.5px per update while checking every handhold. */
+    int steps=1+(a->timer2++&1);
+    while(steps--) {
+        int px=PX(a->x)+dx,py=PX(a->y)+dy;
+        if(wall_contact(px,py)) {
+            a->x=Q16(px);a->y=Q16(py);a->anim_t++;
+            continue;
+        }
+        if(!dy)return;
         int floor=wall_footing(px,py,dy);
         if(floor<0)return;
         int target=cream_node(gGame.cell,cream_room_terrace_at(px,floor,cream_terrace(gCreamNode)));
@@ -192,6 +197,7 @@ static void wall_climb(Actor* a,int dy) {
         a->state=PS_NORMAL;a->sub=0;
         gCreamNode=gCreamProgress.node=target;
         sRouteCooldown=20;
+        return;
     }
 }
 
@@ -352,11 +358,11 @@ bool8 cream_runtime_interact(void) {
         textbox_open(legacy_item_def(item)->description);sfx_play(SFX_CHEST);return TRUE;
     }
     if((p->content&CC_CONTENT_CACHE)&&!(p->content&CC_CONTENT_CHEST)&&!bit_get(gCreamProgress.chests,node)&&near_spot(p->cache,24)) {
-        bit_set(gCreamProgress.chests,node);gPl.gilt+=25;
+        bit_set(gCreamProgress.chests,node);gPl.gilt=MIN(999,gPl.gilt+25);
         trading_card_reward(CARD_REWARD_CHEST,AREA_CREAM,node);
-        if(gPl.items&ITEM_BOMBS)gPl.bombs=MIN(99,gPl.bombs+3);
+        if(gPl.items&ITEM_BOMBS)legacy_add_bombs(3);
         room_set_overlay(p->cache.x,p->cache.y,MT_NONE);room_render();
-        textbox_open("A climber's cache:25 gilt. Take the spare Blightseeds too.");sfx_play(SFX_PICKUP);return TRUE;
+        textbox_open((gPl.items&ITEM_BOMBS)?"A climber left 25 gilt and spare Blightseeds.":"A climber left a purse of 25 gilt.");sfx_play(SFX_PICKUP);return TRUE;
     }
     if((p->content&CC_CONTENT_HEAL)&&near_spot(p->heal,24)) {
         if(!bit_get(gCreamProgress.healed,node)){player_heal(gPl.hp_max);bit_set(gCreamProgress.healed,node);textbox_open("Cool whey. The cistern restores you.");}

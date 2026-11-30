@@ -69,8 +69,8 @@ DIRECT = {
     'LI_WIND_ELEMENT': ('Third completed step of the optional Four-Seal contract.', 'src/handoff_events.c', 'if(step<3){give(LI_FIRE_ELEMENT+step)'),
     'LI_BIG_KEY': ('Physical pickup in a generated regional mechanism interior, pattern1.', 'src/handoff_objects.c', 'sObj.pattern==1&&'),
     'LI_RUPEE20': ('Regional mechanism/mobility reward; also a draft fallback.', 'src/handoff_mobility.c', 'legacy_item_grant(LI_RUPEE20'),
-    'LI_BOMBS5': ('Fixed stock in the extended Drain exchange:25 gilt.', 'src/handoff_events.c', 'gHandoffState.stock[1]=LI_BOMBS5'),
-    'LI_ARROWS10': ('Fixed stock in the extended Drain exchange:25 gilt.', 'src/handoff_events.c', 'gHandoffState.stock[2]=LI_ARROWS10'),
+    'LI_BOMBS5': ('Sold by the Billious Peddler in the Drain.', 'src/npc.c', 'legacy_item_grant(LI_BOMBS5'),
+    'LI_ARROWS10': ('Sold by the Billious Peddler in the Drain.', 'src/npc.c', 'legacy_item_grant(LI_ARROWS10'),
     'LI_ARROWS5': ('Emergency refill in regional mechanism interior pattern10 when bow-owned and out of arrows.', 'src/handoff_objects.c', 'sObj.pattern==10&&'),
     'LI_FAIRY': ('Fairy-well interior pickups or defeated Spark enemies; catchable in a bottle.', 'src/legacy_enemies.c', 'if(f==LF_SPARK) legacy_item_spawn(LI_FAIRY'),
 }
@@ -112,7 +112,7 @@ PREREQ = {
     'LI_SKILL_GREAT_SPIN': 'Spin Attack learned.',
     'LI_SKILL_FAST_SPIN': 'Spin Attack learned.',
     'LI_SKILL_FAST_SPLIT': 'Spin Attack learned for reward eligibility; Fourfold Sword is needed to use splitting.',
-    'LI_SKILL_LONG_SPIN': 'Actual reward eligibility checks Spin Attack, although its description says Great Spin.',
+    'LI_SKILL_LONG_SPIN': 'Requires Spin Attack.',
 }
 
 NO_ROUTE = {
@@ -167,7 +167,7 @@ BASE = {
     'JI_ARROW5': ('Ammunition pickup', 'Ordinary drop rolls after the Thorn Bow is owned.', 'src/objects.c', 'case PK_ARROW5:'),
     'JI_ARROW10': ('Ammunition pickup', 'Ordinary bow-owned drops; frog market sells ten for10gilt.', 'src/npc.c', 'static const ShopItem sShop'),
     'JI_GRAIL': ('Run-ending objective', 'Dropped by the Forest Blight Heart; collect it to win.', 'src/objects.c', 'case PK_GRAIL:'),
-    'JI_HEALING_PETAL': ('Immediate healing purchase', 'Frog market:10gilt; heals16HP/two hearts.', 'src/npc.c', 'if (choice == 0)'),
+    'JI_HEALING_PETAL': ('Immediate healing purchase', 'Frog market:10gilt; heals16HP/two hearts.', 'src/npc.c', 'player_heal(16)'),
 }
 
 EFFECT = {
@@ -176,15 +176,15 @@ EFFECT = {
     'LI_BLUE_SWORD': 'Sets sword level to at least3; charged spin damage becomes8. Ordinary sword cuts retain their base damage before other blessings.',
     'LI_FOURSWORD': 'Sets sword level4 and enables split-pad charging for up to three companions; companions copy real attacks and activate clone mechanisms.',
     'LI_BOTTLE_BUTTER': 'Drink from its vessel to restore8HP/one heart, leaving the bottle empty.',
-    'LI_BOTTLE_WATER': 'Fill a vessel from water, then pour it on marked sprouts/features. Filling stores the state without marking this separate legacy catalogue entry.',
-    'LI_BOTTLE_HALF_MILK': 'Milk remaining after its first use; drink for40HP/five hearts. The state change does not mark this separate legacy catalogue entry.',
+    'LI_BOTTLE_WATER': 'Fill a vessel from water, then pour it on marked sprouts/features. Filling also records this discovery.',
+    'LI_BOTTLE_HALF_MILK': 'Milk remaining after its first use; drink for40HP/five hearts. The remaining milk is recorded in the Trophy Case.',
     'LI_CHARM_NAYRU': 'Award fills an empty vessel. Drink to activate run-long incoming-damage/4, rounded with a minimum of1.',
     'LI_CHARM_FARORE': 'Award fills an empty vessel. Drink to activate half incoming damage and1.5× outgoing damage for the run.',
     'LI_CHARM_DIN': 'Award fills an empty vessel. Drink to activate double outgoing damage for the run.',
     'LI_ORB_GREEN': 'Run curse: periodically loses1HP while above2HP; this rot tick does not itself kill Bloom.',
     'LI_SHELLS': 'If granted: adds shell counter and180ticks of protection. No current award route was found.',
     'LI_SHELLS30': 'Adds30shells and immediately activates the run-long rare-reward blessing. Reward eligibility is once per run despite repeat metadata.',
-    'LI_SKILL_LONG_SPIN': 'Doubles charged spin duration from34to68ticks. Actual eligibility requires Spin Attack, not the metadata description\'s Great Spin.',
+    'LI_SKILL_LONG_SPIN': 'Doubles charged spin duration from34to68ticks after learning Spin Attack.',
     'LI_ARROW_BUTTERFLY': 'Cuts ordinary bow recovery from16to8ticks.',
     'LI_SKILL_FAST_SPIN': 'Lowers spin-charge threshold from80to40ticks.',
     'LI_SKILL_FAST_SPLIT': 'Lowers clone split-pad charge threshold from80to40ticks; requires Fourfold Sword to produce companions.',
@@ -216,6 +216,8 @@ def main():
     visible_legacy = {t for t, d in metadata.items() if 'LIF_HIDDEN' not in d['flags']}
     actual_no_route = visible_legacy - set(pool) - set(DIRECT)
     assert actual_no_route == set(NO_ROUTE), (actual_no_route, set(NO_ROUTE))
+    archived = {token for token in visible_legacy if 'LIF_ARCHIVE' in metadata[token]['flags']}
+    assert archived == actual_no_route
     entries = []
     base_pattern = rf'\[(JI_\w+)\]\s*=\s*ENTRY\(({STRING}),\s*({STRING}),([^\n]+)\),'
     for token, name, description, _ in re.findall(base_pattern, read('src/journal.c')):
@@ -232,10 +234,7 @@ def main():
             continue
         if token in pool:
             tiers = sorted({x['tier'] for x in pool[token]})
-            market = any(any(cat in x['categories'] for cat in ('LCAT_REWARD','LCAT_WEAPON','LCAT_SKILL','LCAT_STAT')) for x in pool[token])
             acquire = 'Eligible regional event/quest/cache rewards (pool tier'+('/'.join(map(str,tiers)))+').'
-            if market:
-                acquire += ' Also eligible extended-market stock.'
             if token in EXTRA:
                 acquire += ' '+EXTRA[token]
             if token in PREREQ:
@@ -280,7 +279,9 @@ def main():
         visible_legacy_entries=len(visible_legacy), gold_halves=4, visible_catalogue_entries=len(entries),
         current_acquisition_or_state_entries=sum(e['acquisition_status']!='defined_only_no_current_award' for e in entries),
         defined_only_visible_entries=sum(e['acquisition_status']=='defined_only_no_current_award' for e in entries),
-        actual_bottle_states_without_separate_discovery=['LI_BOTTLE_WATER','LI_BOTTLE_HALF_MILK'],
+        fresh_profile_item_records=len(entries)-len(archived),
+        archived_item_records=len(archived),
+        actual_bottle_states_without_separate_discovery=[],
         unique_legacy_ids_in_reward_pool=len(set(pool)&set(metadata)), reward_pool_rows=sum(map(len,pool.values())))
     assert summary['visible_catalogue_entries'] == 139 and summary['raw_journal_slots']==146
     paths=['src/legacy_items.h','src/legacy_items.c','src/legacy_items_metadata.inc','src/journal.h','src/journal.c',
@@ -288,7 +289,7 @@ def main():
            'src/cream_runtime.c','src/objects.c','src/player.c','src/npc.c','src/game.c','src/regional_content.c',
            'src/enemy.c','src/trading_cards.c','src/card_traders.c']
     sources={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in paths}
-    result=dict(audit_date='2026-11-24', method='Static current-source definitions and acquisition-path audit of the ordinary item journal.',
+    result=dict(audit_date='2026-11-30', method='Static current-source definitions and acquisition-path audit of the ordinary item journal.',
         summary=summary, entries=entries, hidden_legacy_slots=hidden,
         extra_available_effects=[dict(token='HANDOFF_FLEET',value=0x104,name='Fleet / Golden Croissant',
             acquisition='Complete five regional field waves.',storage='gHandoffState.food_mask bit HF_FLEET',
@@ -309,28 +310,28 @@ def main():
 
 def write_markdown(entries, hidden, summary):
     lines = ['# Every player item: current catalogue and availability','',
-        '**There are139 visible entries in the arcade item catalogue. They are not139different equippable tools or unique possessions.**','',
+        '**The Trophy Case lists 127 item records on a new profile. An older profile can display up to 12 additional retired discoveries.**','',
         '| Count | What it means |','|---:|---|',
         '|24|Original item, pickup, objective and purchase entries.|',
         '|118|Legacy metadata slots, including None and helper aliases.|',
         '|−7|Hidden/reserved legacy slots omitted by the visible catalogue.|',
         '|+4|Gold fusion halves, stored outside the ordinary legacy item IDs.|',
-        '|**139**|**Visible catalogue entries:24+118−7+4.**|',
+        '|**139**|**Catalogue records including the archive: 24 + 118 − 7 + 4.**|',
         '|146|Raw saved journal IDs before filtering.|',
         f'|{summary["current_acquisition_or_state_entries"]}|Visible entries with a current acquisition path or reachable bottle-content state.|',
-        f'|{summary["defined_only_visible_entries"]}|Visible legacy entries with no current award route found.|','',
+        f'|{summary["defined_only_visible_entries"]}|Retired entries shown only if previously discovered.|','',
         'This report audits the current C source and generated reward paths. It is a static availability audit, not a claim that all items were collected in one playthrough. Seed, progression, choices, prerequisites and optional entitlement settings affect which items appear in a run.','',
-        'Audited November 24, 2026. [CSV](PLAYER_ITEM_CATALOG.csv) · [JSON, including source hashes](PLAYER_ITEM_CATALOG.json)','',
+        'Updated November 30, 2026. [CSV](PLAYER_ITEM_CATALOG.csv) · [JSON, including source hashes](PLAYER_ITEM_CATALOG.json)','',
         '## How to read the list','',
-        '- **#** is the visible1-based arcade ordinal, not a serialized inventory ID. **Journal** is its stable raw saved ID. The JSON/CSV also include source namespace, token and numeric item ID.',
+        '- **#** is a one-based reference index including the archive. **Journal** is its stable raw saved ID. The JSON/CSV also include source namespace, token and numeric item ID.',
         '- **Available** includes starting equipment, rewards, purchases, world drops, fusions and reachable bottle states. The catalogue deliberately contains aliases: Sword/Hopeful Sword, Root Gauntlet/Power Bracelets, Astrolabe/Compass, several map/heart/key entries and multiple refill quantities.',
-        '- **Pool** means the actual shared reward list used by integrated regional events, quests/caches, inn rewards and eligible exchange stock. Its82unique legacy IDs plus four gold halves occupy87rows because Glass Bottle has two entries. Opening drafts draw from the same list with extra category and eligibility restrictions; this does not mean every pooled item can appear in the opening draft.',
+        '- **Pool** means the actual shared reward list used by integrated regional events, quests and caches. Its82unique legacy IDs plus four gold halves occupy87rows because Glass Bottle has two entries. Opening drafts draw from the same list with extra category and eligibility restrictions; this does not mean every pooled item can appear in the opening draft.',
         '- Equipped tools can bind to **A, B or L**. Passive skills, boons, curses, keys and counters do not need equipment. Bottle contents are used through one of four equipped vessels.',
         '- Ordinary inventory, equipment, bottle contents and effects belong to the current run and its unfinished-run save. The arcade journal remembers discoveries across runs. Being recorded as seen/owned does not prove a consumable is still physically in a vessel.',
         '- Source links identify metadata and a current acquisition implementation. API support without a caller is classified as defined-only.','',
         '## Original24 entries','',
         '|#|Journal|Item|Use / effect|Current acquisition|','|---:|---:|---|---|---|']
-    for namespace,title in [('original',None),('legacy','Legacy111 visible entries'),('gold_half','Gold fusion halves4 entries')]:
+    for namespace,title in [('original',None),('legacy','111 registered item types'),('gold_half','Gold fusion halves4 entries')]:
         if title:
             lines += ['', '## '+title, '', '|#|Journal|Item|Use / effect|Current acquisition|','|---:|---:|---|---|---|']
         for e in entries:
@@ -342,8 +343,8 @@ def write_markdown(entries, hidden, summary):
             status='**No current award route:** ' if e['acquisition_status']=='defined_only_no_current_award' else ''
             name=f"[{e['name']}](../../src/{'journal.c' if namespace in ('original','gold_half') else 'legacy_items_metadata.inc'}#L{line('src/journal.c' if namespace in ('original','gold_half') else 'src/legacy_items_metadata.inc','['+e['source_token']+']' if namespace!='gold_half' else 'static const JournalEntry sGoldHalves')})"
             lines.append('|%d|%d|%s|%s|%s%s %s|'%(e['visible_ordinal'],e['journal_id'],name,effect.replace('|','/'),status,e['acquisition'],e['acquisition_ref']))
-    lines += ['', '## Visible entries with no current award route','',
-        'These are not hidden by the catalogue filter. Most are stale alternate award IDs whose effect is already provided by another item. The visible list can therefore show undiscovered entries that current ordinary play cannot award.','',
+    lines += ['', '## Retired records from older saves','',
+        'Fresh profiles omit these records. A saved discovery still displays its original exhibit.','',
         '|Legacy ID|Name|Current finding|','|---|---|---|']
     for e in entries:
         if e['acquisition_status']=='defined_only_no_current_award':
@@ -360,12 +361,12 @@ def write_markdown(entries, hidden, summary):
         '- Legacy codes **0xFC/0xFD/0xFE** update shaped-half counters. **0xFF** spawns a beetle.',
         '- Bushes, rocks, boulders, pots and liftable enemies are temporary carried world objects, not extra item-catalogue possessions.','',
         '## Implementation details that matter','',
-        '1. **Water and Half Milk are usable but can remain undiscovered as separate legacy entries.** Filling a vessel and drinking the first milk half directly update `bottles[]`; those assignments do not call the item/journal grant path. Their usable contents exist even if their duplicate arcade entry remains unknown.',
+        '1. **Bottles record field discoveries.** Drawing water, catching a fairy and drinking the first half of a milk bottle update the journal. Continue also checks filled bottles.',
         '2. **Bottle charms activate on drinking.** Nayru, Farore and Din awards first occupy an empty vessel. Picolytes last 1,800 active update ticks, about 30 seconds at 60 updates per second. Red favors hearts, orange favors hearts and gilt, yellow favors gilt, blue favors trading cards, green boosts all categories, and white favors rare rewards.',
-        '3. **The original and legacy ammunition paths use different caps.** Legacy grants respect upgraded bags/quivers (seeds30/50/70/99; arrows50/65/80/99). Original loose pickups, original frog purchases and some original chest paths still clamp seeds to30 or arrows to50. A refill can therefore reduce an upgraded stock above those original caps. The report describes each path rather than claiming all refill sources use upgrades.',
+        '3. **Refills respect your upgrades.** Seed bags hold 30, 50, 70 or 99. Quivers hold 50, 65, 80 or 99. Existing stock above an old capacity is preserved.',
         '4. **Enduring Blade is a blessing-path sword record.** Its current eligible award sets the any-health beam blessing and returns before the ordinary sword-level assignment; Red/Blue affect charged spin strength, not base normal-cut damage.',
-        '5. **Long Spin eligibility differs from its text.** The metadata says Great Spin; the live reward predicate checks Spin Attack. Once learned it doubles spin duration34→68ticks.',
-        '6. **Names retain source vocabulary.** Rupee entries grant gilt and Bombs are Blightseeds. The Grip Bracelet lets Bloom climb marked rock in The Curdled Cream. The Root Gauntlet and Power Bracelets share the strength flag. Astrolabe and Compass share a map-marker flag. Mirror Shield selects the gilded appearance and adds reflection mechanics.',
+        '5. **Long Spin requires Spin Attack.** It doubles charged spin duration from 34 to 68 ticks.',
+        '6. **Names retain source vocabulary.** Currency and refill offers show their amounts in gilt, arrows or Blightseeds. The Grip Bracelet lets Bloom climb marked rock in The Curdled Cream. The Root Gauntlet and Power Bracelets share the strength flag. Astrolabe and Compass share a map-marker flag. Mirror Shield selects the gilded appearance and adds reflection mechanics.',
         '7. **Effects reset with a new run.** Relics, proofs, ordinary money, learned skills, boons/curses and possession records survive an unfinished-run save, but are not permanent meta unlocks solely because the journal remembers them. Optional entitlement mode separately gates reward eligibility by rank/score.',
         '', '## Reproduce and audit','',
         'Run `python3 tools/player_item_catalog.py` from `bartgame/`. It parses the actual enum, metadata and reward pool, then applies the explicitly audited direct-path annotations. The generator asserts that the no-route set agrees with the current pool/direct-route coverage. Re-audit annotations when gameplay acquisition changes.',

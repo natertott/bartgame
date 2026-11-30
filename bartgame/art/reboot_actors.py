@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+import reboot_bloom as B
 import reboot_core as C
 
 HERE=Path(__file__).resolve().parent
@@ -58,8 +59,11 @@ def _body(d,step=0,lean=0,squat=0):
     right=(20,29) if step<0 else (22,31) if step>0 else (21,31)
     d.line([(15+lean,22+squat),(16,27),(left[0]+2,left[1]-1),left],fill=1,width=3)
     d.line([(17+lean,23+squat),(17,27),(right[0]-2,right[1]-1),right],fill=1,width=3)
-    d.line([(15+lean,23+squat),(16,28)],fill=9,width=2)
-    d.line([(16+lean,23+squat),(16,27)],fill=10)
+    d.polygon([(14+lean,22+squat),(18+lean,22+squat),(19,26),
+               (17,29),(14,28),(13,25)],fill=1)
+    d.polygon([(15+lean,23+squat),(17+lean,23+squat),(18,26),
+               (16,28),(14,26)],fill=9)
+    d.line([(15+lean,23+squat),(15,26),(16,27)],fill=10)
     d.line([(left[0]+2,left[1]-2),(left[0]+1,left[1]-1)],fill=12)
     d.line([(right[0]-2,right[1]-2),(right[0]-1,right[1]-1)],fill=12)
 
@@ -74,8 +78,7 @@ def _arm(d,start,grip,near=True):
 
 
 def _head(im,face,dx=0,dy=0):
-    head=C.hero(face,0).crop((0,0,16,14))
-    stamp(im,head,(8+dx,10+dy))
+    stamp(im,B.head(face),(8+dx,10+dy))
 
 
 def _normal(face,step=0,bob=0):
@@ -133,14 +136,15 @@ def _roll(phase=2,face='e'):
     cx=16;cy=25
     d.ellipse((cx-6,cy-6,cx+5,cy+5),fill=1)
     d.ellipse((cx-5,cy-5,cx+4,cy+4),fill=2)
+    d.ellipse((cx-5,cy-5,cx+3,cy+3),fill=3)
+    d.arc((cx-4,cy-5,cx+4,cy+4),180,278,fill=4,width=2)
     a=(phase-1)*math.pi/2
-    for i in range(5):
-        angle=a+i*math.tau/5;x=round(cx+3*math.cos(angle));y=round(cy+3*math.sin(angle))
-        d.ellipse((x-2,y-2,x+2,y+2),fill=3)
-        d.point((x-1,y-1),fill=4)
-    d.ellipse((13,22,18,27),fill=6 if phase%2 else 8)
-    d.line([(14,22),(16,21),(18,23)],fill=7 if phase%2 else 10)
-    d.line([(12,28),(16,29),(20,27)],fill=9)
+    curl=[(round(cx+rx*math.cos(a)-ry*math.sin(a)),
+           round(cy+rx*math.sin(a)+ry*math.cos(a)))
+          for rx,ry in ((-3,1),(-1,-1),(1,-1),(3,0),(2,2),(0,3))]
+    d.line(curl,fill=2,width=3)
+    d.line(curl[1:-1],fill=9,width=2)
+    d.line(curl[1:4],fill=10)
     return im
 
 
@@ -178,12 +182,15 @@ def hero_frame(name):
         return _tool(face,phase,'bow' if name.startswith('bow') else 'sword' if name.startswith('atk') else 'use')
     if name=='itemget':return _raised('s',0,2)
     if name.startswith('hurt_'):
-        im=_normal(face,1,bob=1);d=ImageDraw.Draw(im)
-        d.line([(12,26),(10,24)],fill=10);d.line([(19,25),(22,23)],fill=10)
+        im=blank(32,32);d=ImageDraw.Draw(im)
+        _body(d,step=1,squat=1)
+        _arm(d,(14,25),(9,24),False)
+        _arm(d,(18,25),(23,23))
+        _head(im,face,dy=1)
         return im
     if name.startswith('drown_'):
         n=int(name[-1]);im=blank(32,32)
-        head=C.hero('s').crop((0,0,16,14))
+        head=B.head('s')
         visible=(12,7,3)[n-1]
         stamp(im,head.crop((0,0,16,visible)),(8,32-visible))
         # One short pale waterline; never an opaque blue pool.
@@ -746,7 +753,7 @@ def context_preview(path='/workspace/setup/reboot-actors-context.png'):
 
 def _source_actor(im,face,feet,scene):
     if face=='w':im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    image=C.rgba(im,C.PALETTES['hero'])
+    image=C.rgba(im,B.PALETTE)
     scene.alpha_composite(image,(feet[0]-16,feet[1]-32))
 
 
@@ -767,7 +774,7 @@ def motion_preview(path='/workspace/setup/reboot-hero-motion.gif',background='gr
                 material,index={'grass':('ground',4),'blight':('blight',3),'cave':('stone',4),'drain':('drain',4)}[background]
                 scene=Image.new('RGBA',(96,64),C.PALETTES[material][index]);feet=(48,52)
                 d=ImageDraw.Draw(scene);d.line([(4,56),(14,56)],fill=C.PALETTES[material][index-1]);d.point((78,32),fill=C.PALETTES[material][index+1])
-                d.ellipse((feet[0]-4,feet[1]-2,feet[0]+3,feet[1]),fill=C.PALETTES['hero'][1])
+                d.ellipse((feet[0]-4,feet[1]-2,feet[0]+3,feet[1]),fill=B.PALETTE[1])
                 nativeface='e' if face=='w' else face
                 phase=(tick//4)%4
                 if action=='walk':
@@ -818,7 +825,7 @@ def motion_preview(path='/workspace/setup/reboot-hero-motion.gif',background='gr
                     p=0 if z<3 else 2 if tick%16>=12 else 1
                     body=hero_frame('cape_'+nativeface+str(p+1));cape=cape_frame(nativeface,p)
                     if face=='w':cape=cape.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                    cape=C.rgba(cape,C.PALETTES['hero']);airfeet=(feet[0],feet[1]-z)
+                    cape=C.rgba(cape,B.PALETTE);airfeet=(feet[0],feet[1]-z)
                     if face!='n':scene.alpha_composite(cape,(airfeet[0]-16,airfeet[1]-32))
                     _source_actor(body,face,airfeet,scene)
                     if face=='n':scene.alpha_composite(cape,(airfeet[0]-16,airfeet[1]-32))
@@ -857,7 +864,7 @@ def hero_preview(path='/workspace/setup/reboot-hero-source.png'):
     d.text((8,8),'Native Bloom pose study / source art, not emulator output / 1x and 3x',font=font,fill='#f0d898')
     for y,(label,names) in enumerate(rowspec):
         for x,name in enumerate(names):
-            im=C.rgba(hero_frame(name),C.PALETTES['hero']);px=12+x*258;py=44+y*116
+            im=C.rgba(hero_frame(name),B.PALETTE);px=12+x*258;py=44+y*116
             back=Image.new('RGB',(96,96),'#385038');big=im.resize((96,96),Image.Resampling.NEAREST);back.paste(big,(0,0),big)
             out.paste(back,(px,py));out.paste(im,(px+112,py+56),im)
             d.text((px+148,py+44),name,font=font,fill='#f0d898')

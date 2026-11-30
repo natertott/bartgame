@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Verify win-to-new-run lifecycle in the actual normal ROM under mGBA.
 
-The Heart keeps its real40HP, AI, flags and timers; sword inputs and Grail
-pickup produce victory. Disclosed fixtures position/heal/protect the player,
+The Heart keeps its real40HP, AI, flags and timers. After the sword fight,
+the review exits and reenters the clearing before collecting the Grail.
+Disclosed fixtures position/heal/protect the player,
 use the existing room-transition request, seed generation and inject private
 serialized SRAM records for compatibility/profile cases. A separate death-save
 counterprobe sets player death state/timer, never an enemy's. Native PNGs are
@@ -55,7 +56,7 @@ class Review:
             'Ordinary death/save counterprobes set only player PS_DEAD/dead_timer; normal save serialization and title/Continue run in the ROM.',
             'Compatibility inputs alter serialized version/checksum and goal or non-goal cleared flags; no enemy or terrain is edited.',
             'The real fight bypasses maze travel with the existing transition request, supplies player health/invulnerability and positions only the player. Enemy original40HP, AI, state, flags and timers remain live.',
-            'Actual B sword inputs kill the Heart, and touching its actual spawned Grail triggers GS_WIN. Native captures remain untouched.',
+            'Actual B sword inputs kill the Heart. Player-only positioning at the generated door precedes real D-pad crossings out and back. Touching the restored Grail triggers GS_WIN. Native captures remain untouched.',
             'New-run starting inventory is observed before the first opening gift; three default gifts are then selected by actual A inputs. Draft data is read using ARM ABI offsets compiled from the pinned source headers.'
         ]
 
@@ -179,6 +180,21 @@ class Review:
         else:raise AssertionError('goal transition did not settle')
         self.run(c,30,heal=True)
 
+    def cross_forest_door(self,c,side):
+        origin=C.cell(c)
+        x,y,key=C.door_inside(side)
+        C.teleport(c,x,y)
+        gate=C.world(c)['cells'][origin]['gate'][side]
+        opened=P.r8(c,P.sym('gWorld')+4+origin*13+4)
+        if gate==2 and not opened&(1<<side):
+            self.run(c,24,(key,),heal=True)
+            self.press(c,'B',2,25,heal=True)
+        for _ in range(160):
+            self.run(c,1,(key,),heal=True)
+            if C.cell(c)!=origin:break
+        C.wait_play(c,1)
+        return C.cell(c)
+
     def actual_victory(self):
         c=self.fresh({0:self.base,PROFILE:self.profile_after_save});self.check('real victory begins from a resumable checkpoint',self.has_continue(c));self.begin(c,0)
         self.warp_goal(c);hero=P.sym('gActors');pl=P.sym('gPl')
@@ -197,8 +213,16 @@ class Review:
             else:self.run(c,10,heal=True)
         self.run(c,150,heal=True)
         self.check('original40HP Heart dies to actual sword inputs',bool(self.history) and self.history[0]['hp']==40 and C.find_actor(c,2,5) is None,self.history)
-        grail=C.find_actor(c,4,6);self.check('real boss death spawns Grail',grail is not None or C.gstate(c)==6)
-        self.check('goal cleared by real boss death',P.r8(c,P.sym('gWorld')+4+C.world(c)['goal']*13+11)&0x20)
+        grail=C.find_actor(c,4,6);self.check('real boss death spawns unclaimed Grail',grail is not None and C.gstate(c)==1)
+        world=C.world(c);goal,previous=world['path'][-1],world['path'][-2]
+        self.check('goal cleared by real boss death',P.r8(c,P.sym('gWorld')+4+goal*13+11)&0x20)
+        side=C.side_between(goal,previous)
+        exited=self.cross_forest_door(c,side)
+        self.check('D-pad exit leaves the Grail unclaimed',exited==previous and C.area(c)==1 and C.gstate(c)==1,exited)
+        returned=self.cross_forest_door(c,(side+2)&3) if exited==previous else None
+        self.check('D-pad return reaches the same clearing',returned==goal and C.area(c)==1 and C.gstate(c)==1,returned)
+        grail=C.find_actor(c,4,6)
+        self.check('revisited clearing restores the Grail and keeps the Heart defeated',returned==goal and grail is not None and C.find_actor(c,2,5) is None,grail)
         if grail:
             self.shot(c,'01-grail-before-win')
             w32(c,hero+8,grail['x']<<16);w32(c,hero+12,(grail['y']+2)<<16)

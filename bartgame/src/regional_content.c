@@ -691,10 +691,10 @@ void regional_content_place(int area,int cell) {
         }
     }
     if(x<0)for(y=2;y<gRoom.h-2;y++){for(x=2;x<gRoom.w-2;x++)if(dry(x,y,p.terrace))break;if(x<gRoom.w-2)break;}
-    /* A first enemy spawn can sit on a small Cream perch. The Collector and
-       its encounter belong to the widest walkable bank of that terrace. */
-    if(p.fusion_color==2)broad_component(p.terrace);
-    else component(x,y,p.terrace);
+    /* A first enemy spawn can sit on a small detached Cream perch. Use the
+       main bank if that component cannot hold ordinary entrance approaches. */
+    if(p.fusion_color==2) broad_component(p.terrace);
+    else if(component(x,y,p.terrace)<16&&area==AREA_CREAM) broad_component(p.terrace);
     memcpy(sOriginalReach,sReach,sizeof(sReach));
     if(area==AREA_CREAM) {
         /* Reserve the actual directed arrivals and departure lips, rather

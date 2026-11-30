@@ -7,6 +7,12 @@ The influences are *The Minish Cap*, *Slay the Spire*, Bataille and Boorman’s
 *Excalibur*: wet filth beside brilliant brass, decay beside exquisite flowers,
 and plenty of glitter.
 
+## Field Guide Edition
+
+Bloom walks at 1.5 pixels per update. A late sword or roll press during a cut carries into his next action. Each new Forest uses the Focused route profile. Brief arrows mark room exits, and the Wizard can read the current regional seal. At the Drain Trophy Case, **Start → Save expedition** records an unfinished run for Continue.
+
+Production art uses brighter petal and steel highlights, distinct regional enemy palettes, and quieter walkable ground. The Pack exhibits the selected tool alongside its action. [Playable release and illustrated field guide](../downloads/field-guide-edition/) · [Native screenshots and gameplay trailer](../art-review/field-guide-release/)
+
 The current **native art reboot** replaces the active graphics pipeline.
 Start with the [actual mGBA gallery](../art-review/reboot/README.md),
 [playable downloads](../downloads/README.md),
@@ -27,8 +33,8 @@ frame style and colors are selected independently and persist between runs.
 Normal builds use the final Drain9, UI6/MENU1 and the
 [selected enemy set](../art-review/selected-enemies-heart/README.md): Coin Toad,
 Quill Moth, Trumpet Bellflower, Pear Bladder, Moth Confessor and a new purple
-Heart broken down the middle (`BART_ENEMY=11`). Explicit `BART_ENEMY=0..10`
-builds retain the earlier comparison sets. Earlier
+Heart broken down the middle, with clearer native artwork in `BART_ENEMY=12`.
+Explicit `BART_ENEMY=0..11` builds retain the earlier sets. Earlier
 [Drain concept studies](docs/SEWER_CONCEPTS.md) remain available.
 
 Five optional [forest environment studies](docs/FOREST_CONCEPTS.md) explore

@@ -69,19 +69,19 @@ static const JournalEntry sItems[JI_BASE_COUNT] = {
     [JI_HEART] = ENTRY("Heart", "A loose heart restores 8 HP: one whole player heart. Gather it by touch or sword.", SHEET_PICK32,F_PICK32_HEART,PAL_OBJ_HERO),
     [JI_GILT] = ENTRY("Gilt", "A little glimmer worth one gilt. Spend it at the frog's market in the Drain.", SHEET_PICK32,F_PICK32_GILT,PAL_OBJ_GEAR),
     [JI_GILT_BIG] = ENTRY("Purse of Gilt", "A dropped purse holds 10 gilt. Larger chest rewards may hold more. Carry up to 999.", SHEET_ICON32,F_ICON32_GILT_BIG,PAL_OBJ_GEAR),
-    [JI_BOMB_PICKUP] = ENTRY("Blightseed Refill", "A dropped refill adds three seeds if you own blightseeds. Carry up to 30.", SHEET_PICK32,F_PICK32_BOMB_PICKUP,PAL_OBJ_BLIGHT),
-    [JI_ARROW1] = ENTRY("Arrow", "Adds one shot for the Thorn Bow. Walls stop arrows. Carry up to 50 shots.", SHEET_PICK32,F_PICK32_ARROW1,PAL_OBJ_IRON),
-    [JI_ARROW5] = ENTRY("Five Arrows", "A small tied bundle adds five shots. Ammunition never exceeds 50.", SHEET_PICK32,F_PICK32_ARROW5,PAL_OBJ_IRON),
+    [JI_BOMB_PICKUP] = ENTRY("Blightseed Refill", "A dropped refill adds three seeds if you own blightseeds. A larger bag holds more.", SHEET_PICK32,F_PICK32_BOMB_PICKUP,PAL_OBJ_BLIGHT),
+    [JI_ARROW1] = ENTRY("Arrow", "Adds one shot for the Thorn Bow. Walls stop arrows. Upgrade the quiver to carry more.", SHEET_PICK32,F_PICK32_ARROW1,PAL_OBJ_IRON),
+    [JI_ARROW5] = ENTRY("Five Arrows", "A small tied bundle adds five shots. A larger quiver holds more.", SHEET_PICK32,F_PICK32_ARROW5,PAL_OBJ_IRON),
     [JI_ARROW10] = ENTRY("Ten Arrows", "A full bundle adds ten shots. The frog sells these once you have a bow.", SHEET_PICK32,F_PICK32_ARROW10,PAL_OBJ_IRON),
     [JI_GRAIL] = ENTRY("The Grail", "The Heart releases this when it falls. Claim the Grail to finish the journey.", SHEET_PICK32,F_PICK32_GRAIL,PAL_OBJ_GEAR),
-    [JI_HEALING_PETAL] = ENTRY("Healing Petal", "The frog's preserved snack costs 10 gilt and restores two player hearts.", SHEET_ITEMS,F_ITEMS_HEART,PAL_OBJ_HERO),
+    [JI_HEALING_PETAL] = ENTRY("Healing Petal", "The frog's preserved snack restores two hearts.", SHEET_ITEMS,F_ITEMS_HEART,PAL_OBJ_HERO),
 };
 #undef ENTRY
 
 /* Entries follow stable production enemy IDs, including the retained boss. */
 static const JournalEntry sEnemies[JOURNAL_BASE_ENEMY_COUNT] = {
     [EN_BEETLE] = { "Coin Toad", "Scuttles toward nearby prey. Keep room to swing; a normal sword hit defeats it.", SHEET_BEETLE,F_BEETLE_WALK_S1,PAL_OBJ_ITEMS,2,2 },
-    [EN_BAT] = { "Quill Moth", "Rests, then flies after you. Watch its body and shadow; strike when it comes close.", SHEET_BAT,F_BAT_FLY1,PAL_OBJ_ITEMS,2,2 },
+    [EN_BAT] = { "Quill Moth", "Folds its wings, then dives. Step aside, guard from the front or cut it low.", SHEET_BAT,F_BAT_FLY1,PAL_OBJ_ITEMS,2,2 },
     [EN_SPITTER] = { "Trumpet Bellflower", "Pauses and points before spitting. Step out of its lane or bat a seed back.", SHEET_SPITTER,F_SPITTER_IDLE_S,PAL_OBJ_BLIGHT,2,2 },
     [EN_SLIME] = { "Pear Bladder", "Compresses before a hop. Give the landing space, then close in for two sword hits.", SHEET_SLIME,F_SLIME_IDLE,PAL_OBJ_ITEMS,4,2 },
     [EN_KNIGHT] = { "Moth Confessor", "A heavy blade follows a visible windup. Dodge the strike, punish recovery. Five sword hits.", SHEET_KNIGHT,F_KNIGHT_IDLE_S,PAL_OBJ_IRON,10,4 },
@@ -92,8 +92,8 @@ static const JournalEntry sEnemies[JOURNAL_BASE_ENEMY_COUNT] = {
 };
 
 static const JournalEntry sGoldHalves[4] = {
-    {"Flow Gold Half","A golden fusion half. Match it with the Flow seal at the annex to open its first golden gate.",SHEET_HANDOFF_ITEMS,118,PAL_OBJ_GEAR,0,0},
-    {"Left Gold Half","The left half of the golden statue seal. Bring left, middle and right halves together at the annex.",SHEET_HANDOFF_ITEMS,119,PAL_OBJ_GEAR,0,0},
+    {"Flow Gold Half","A golden fusion half. Bring it to a Flow seal in a regional chamber to open the gate.",SHEET_HANDOFF_ITEMS,118,PAL_OBJ_GEAR,0,0},
+    {"Left Gold Half","The left half of the golden statue seal. Bring left, middle and right halves together at the statue seal.",SHEET_HANDOFF_ITEMS,119,PAL_OBJ_GEAR,0,0},
     {"Middle Gold Half","The middle half of the golden statue seal. All three statue halves are needed for the final cache.",SHEET_HANDOFF_ITEMS,120,PAL_OBJ_GEAR,0,0},
     {"Right Gold Half","The right half of the golden statue seal. Fuse it with its left and middle companions at the annex.",SHEET_HANDOFF_ITEMS,121,PAL_OBJ_GEAR,0,0}
 };
@@ -238,6 +238,11 @@ void journal_note_owned(void) {
        that a standalone Heart Container has ever been encountered. */
     for (i=1;i<LI_COUNT;i++)
         if (legacy_item_seen(i) || legacy_item_owned(i)) journal_note_legacy_item(i);
+    for (i=0;i<4;i++) {
+        int contents = gLegacyInventory.bottles[i];
+        if (contents >= LI_BOTTLE_BUTTER && contents <= LI_CHARM_DIN)
+            journal_note_legacy_item(contents);
+    }
     for(i=0;i<4;i++)if(gHandoffState.gold_owned&(1u<<i))journal_note_gold_half(i);
 }
 
@@ -278,9 +283,13 @@ static int bits_found(const u8* bits,int bytes) {
 int journal_items_found(void) {return bits_found(gJournalItemBits,JOURNAL_ITEM_BYTES);}
 int journal_enemies_found(void) {return bits_found(gJournalEnemyBits,JOURNAL_ENEMY_BYTES);}
 static bool8 item_listed(int raw) {
-    return raw>=0 && raw<JI_COUNT &&
-           (raw<JI_LEGACY_BASE || raw>=JI_LEGACY_END ||
-            !(gLegacyItemDefs[raw-JI_LEGACY_BASE].flags&LIF_HIDDEN));
+    if ((unsigned)raw >= JI_COUNT) return FALSE;
+    if (raw < JI_LEGACY_BASE || raw >= JI_LEGACY_END) return TRUE;
+    int flags = gLegacyItemDefs[raw-JI_LEGACY_BASE].flags;
+    if (flags & LIF_HIDDEN) return FALSE;
+    /* Honour retired discoveries on an old profile without giving a new
+       collector empty shelves for rewards no longer dealt by the game. */
+    return !(flags & LIF_ARCHIVE) || journal_item_seen(raw);
 }
 int journal_list_count(int page) {
     int raw,n=0;

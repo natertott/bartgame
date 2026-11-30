@@ -311,9 +311,7 @@ static void pickup_update(Actor* a) {
             case PK_GILT_BIG: gPl.gilt += 10; sfx_play(SFX_PICKUP); break;
             case PK_BOMB:
                 if (gPl.items & ITEM_BOMBS) {
-                    gPl.bombs += 3;
-                    if (gPl.bombs > 30)
-                        gPl.bombs = 30;
+                    legacy_add_bombs(3);
                 }
                 sfx_play(SFX_PICKUP);
                 break;
@@ -325,15 +323,13 @@ static void pickup_update(Actor* a) {
                 sfx_play(SFX_SECRET);
                 break;
             case PK_GRAIL: game_win(); sfx_play(SFX_WIN); break;
-            case PK_ARROW1: gPl.arrows += 1; sfx_play(SFX_PICKUP); break;
-            case PK_ARROW5: gPl.arrows += 5; sfx_play(SFX_PICKUP); break;
-            case PK_ARROW10: gPl.arrows += 10; sfx_play(SFX_PICKUP); break;
+            case PK_ARROW1: legacy_add_arrows(1); sfx_play(SFX_PICKUP); break;
+            case PK_ARROW5: legacy_add_arrows(5); sfx_play(SFX_PICKUP); break;
+            case PK_ARROW10: legacy_add_arrows(10); sfx_play(SFX_PICKUP); break;
             case PK_TRADING_CARD:
                 if (trading_card_grant(a->v[3])) sfx_play(SFX_PICKUP);
                 break;
         }
-        if (gPl.arrows > 50)
-            gPl.arrows = 50;
         if (gPl.gilt > 999)
             gPl.gilt = 999;
         if (a->v[2])

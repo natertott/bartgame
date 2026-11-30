@@ -1,7 +1,6 @@
 """Additive native GBA bestiary for the original-game migration handoff.
 
-The first 71 sheets follow source_catalogue.json order exactly. Existing game
-sheets/palettes are never read, modified, traced or replaced. These drawings
+The first 71 sheets follow source_catalogue.json order exactly. These drawings
 start on their final 16/32px indexed canvases with existing RGB555 banks.
 Eight whole-body pose families describe anticipation, commitment, exposure,
 recovery and disguise; no ambient sparkles substitute for an attack cue.
@@ -13,6 +12,7 @@ from pathlib import Path
 import hashlib
 import json
 from PIL import Image, ImageDraw, ImageFont
+import enemy_studies
 import reboot_core as R
 
 POSES=('idle','walk1','walk2','tell','attack','recover','hurt','buried')
@@ -22,6 +22,55 @@ ENTRIES=json.loads(CATALOGUE.read_text())['entries']
 LARGE={'STALFOS','KEATON','ARMOS','EYEGORE','LIKE_LIKE','RUPEE_LIKE','GOBDO',
        'SCISSORS_BEETLE','ENEMY_4D','BOW_MOBLIN','SPEAR_MOBLIN','WIZZROBE_FIRE',
        'WIZZROBE_ICE','WIZZROBE_WIND','DARK_NUT','BALL_CHAIN_SOLIDER'}
+
+# Brushes use one logical outline, body ramp, warm material ramp and accent
+# range. The painted sprite stays indexed and selects one existing OBJ bank.
+REFRESH = enemy_studies.VARIANT == enemy_studies.PRODUCTION_VARIANT
+MATERIALS = {
+    'fern': ('items', (0,1,2,3,5,6,7,15,8,9,10,11,4,6,15,15)),
+    'water': ('items', (0,1,2,13,3,5,6,14,2,4,5,7,6,14,15,15)),
+    'giltwater': ('items', (0,1,2,13,3,5,6,14,2,4,5,12,11,14,15,15)),
+    'frost': ('items', (0,1,2,13,3,13,14,15,8,13,5,12,5,14,15,15)),
+    'storm': ('items', (0,1,2,13,5,6,14,7,8,9,10,11,5,12,15,15)),
+    'ember': ('hero', (0,1,8,2,2,3,4,5,11,11,12,6,3,5,6,15)),
+    'coral': ('hero', (0,1,8,2,3,4,5,6,11,4,5,6,8,3,7,15)),
+    'brass': ('fx', (0,1,2,3,4,5,6,10,3,8,9,11,10,15,12,12)),
+    'slate': ('iron', (0,1,2,3,4,5,6,7,9,10,11,13,7,14,15,15)),
+    'steel': ('iron', (0,1,2,3,5,6,7,8,10,11,12,14,13,7,15,15)),
+    'bone': ('iron', (0,1,2,5,6,7,8,8,4,9,5,8,12,12,14,15)),
+    'hide': ('items', (0,1,8,9,10,10,11,12,8,9,10,11,12,7,15,15)),
+    'plum': ('blight', (0,1,2,3,5,7,13,14,8,9,10,11,12,13,14,15)),
+    'rot': ('blight', (0,1,2,3,6,7,14,15,8,9,10,11,6,12,14,15)),
+}
+FAMILY_MATERIAL = {
+    'BEETLE':'hide', 'KEESE':'plum', 'SMALL_PESTO':'fern', 'TEKTITE':'coral',
+    'CROW':'slate', 'MINI_SLIME':'water', 'OCTOROK':'coral', 'PEAHAT':'fern',
+    'CHUCHU':'fern', 'ROPE':'fern', 'OCTOROK2':'water', 'SLIME':'plum',
+    'STALFOS':'bone', 'KEATON':'coral', 'HELMASAUR':'steel', 'PESTO':'fern',
+    'BOBOMB':'slate', 'BOMBAROSSA':'steel', 'LEEVER':'coral', 'MULLDOZER':'hide',
+    'MOLDORM':'rot', 'GHINI':'frost', 'ARMOS':'brass', 'EYEGORE':'steel',
+    'ROCK_CHUCHU':'steel', 'SPINY_CHUCHU':'plum', 'SPIKED_BEETLE':'coral',
+    'PUFFSTOOL':'coral', 'FIREBALL_GUY':'ember', 'MINI_FIREBALL_GUY':'ember',
+    'BOMB_PEAHAT':'fern', 'CLOUD_PIRANHA':'frost', 'SPINY_BEETLE':'hide',
+    'ENEMY_50':'rot', 'LIKE_LIKE':'plum', 'RUPEE_LIKE':'brass', 'TAKKURI':'ember',
+    'GOBDO':'bone', 'SCISSORS_BEETLE':'steel', 'MOLDWORM':'rot', 'ENEMY_4D':'steel',
+    'BOW_MOBLIN':'hide', 'SPEAR_MOBLIN':'fern', 'ACRO_BANDIT':'coral',
+    'WIZZROBE_FIRE':'ember', 'WIZZROBE_ICE':'frost', 'WIZZROBE_WIND':'fern',
+    'ROLLOBITE':'steel', 'WISP':'rot', 'SPARK':'storm', 'LAKITU':'frost',
+    'DARK_NUT':'slate', 'BALL_CHAIN_SOLIDER':'brass', 'MADDERPILLAR':'rot',
+    'GIANT_GREEN':'fern', 'GIANT_ELECTRIC':'storm', 'BIG_OCTOROK':'water',
+}
+FORM_MATERIAL = {
+    ('TEKTITE',1):'water', ('OCTOROK',1):'steel', ('CHUCHU',1):'coral',
+    ('CHUCHU',2):'storm', ('PESTO',1):'water', ('LEEVER',1):'plum',
+    ('MULLDOZER',1):'steel', ('RUPEE_LIKE',1):'plum', ('RUPEE_LIKE',2):'giltwater',
+    ('WISP',1):'frost', ('DARK_NUT',1):'hide', ('DARK_NUT',2):'steel',
+    ('DARK_NUT',3):'brass',
+}
+
+
+def material(name, form):
+    return MATERIALS[FORM_MATERIAL.get((name, form), FAMILY_MATERIAL[name])]
 
 class Canvas:
     def __init__(self,w,h,pose,face,form=0):
@@ -180,11 +229,16 @@ def _jelly(c,kind):
     y0=-8 if mini else -12
     if p in ('tell','recover'):y0+=4;r+=1 if not mini else 0
     if p=='attack':y0-=1;r-=1
+    if REFRESH and kind=='SLIME':
+        # The dividing slime spreads low and wide. The Chuchus keep the
+        # taller bulb and carry identifying details at the crest.
+        r=min(r+1,7);y0+=2
     c.poly([(-r,0),(-r,-4),(-r+2,y0+2),(-2,y0),(2,y0),(r-2,y0+2),(r,-4),(r,0)],1)
     c.poly([(-r+1,-1),(-r+1,-4),(-r+3,y0+3),(-2,y0+1),(2,y0+1),(r-1,-4),(r-1,-1)],5 if c.form!=2 else 6)
     c.poly([(-r+2,-4),(-r+3,y0+3),(-1,y0+2),(0,min(-2,y0+6)),(-3,min(-2,y0+7))],7)
     c.line([(-r+2,-1),(r-2,-1)],3)
-    c.eyes(0,-4 if mini else y0+6,2)
+    ey=-4 if mini else y0+6
+    c.eyes(0,min(-3,ey) if REFRESH else ey,2)
     if kind=='ROCK_CHUCHU' and not c.bare:
         c.poly([(-6,-1),(-6,-9),(-3,-13),(3,-12),(6,-8),(5,-1)],1)
         c.poly([(-4,-3),(-4,-9),(-2,-11),(2,-10),(4,-7),(3,-2)],8)
@@ -192,7 +246,14 @@ def _jelly(c,kind):
         c.eyes(0,-5,2)
     if kind=='SPINY_CHUCHU' and p in ('idle','walk1','walk2','tell'):
         for x in (-5,0,5):c.poly([(x-2,-6),(x,-14 if p=='tell' else -12),(x+2,-6)],1);c.dot((x,-10),14)
-    if c.form in (1,2):
+    if REFRESH and kind=='CHUCHU' and c.form==1:
+        c.poly([(-3,y0+2),(-2,y0-1),(0,y0-3),(1,y0-1),(3,y0+2),(0,y0+3)],1)
+        c.line([(-2,y0+1),(0,y0-1),(1,y0+1)],7,2)
+    elif REFRESH and kind=='CHUCHU' and c.form==2:
+        c.poly([(-3,y0+4),(0,y0+1),(3,y0+2),(1,y0+4),
+                (3,y0+4),(-1,y0+8),(0,y0+5),(-3,y0+5)],13)
+        c.line([(-1,y0+3),(0,y0+2),(1,y0+2)],14)
+    elif c.form in (1,2):
         c.line([(-4,-3),(-2,-7),(0,-5),(2,-9),(4,-5)],13)
         c.dot((-2,-7),14)
 
@@ -439,6 +500,54 @@ def _weapon(c,kind,behind=False):
             c.line([(x-3,-23),(x-5,-20),(x-3,-18)],13)
 
 
+def _wizard(c,kind):
+    # All three casters retain a covered face and the same staff contacts.
+    # Their mantle, hem and silhouette distinguish the three spells at 1x.
+    if kind=='WIZZROBE_FIRE':
+        c.poly([(-5,-18),(4,-19),(7,-9),(8,-3),(3,-2),(0,-4),
+                (-3,-2),(-8,-3)],1)
+        c.poly([(-4,-17),(2,-17),(4,-12),(4,-4),(0,-5),(-5,-3)],5)
+        c.poly([(-4,-14),(-1,-17),(1,-16),(-1,-11),(-1,-7),(-4,-5)],6)
+        c.poly([(-7,-15),(-6,-22),(-3,-24),(-2,-28),(1,-26),
+                (3,-29),(6,-24),(7,-17),(4,-13),(-3,-13)],1)
+        c.poly([(-5,-17),(-4,-22),(-2,-25),(0,-23),(3,-26),(5,-22),
+                (5,-17),(2,-15),(-3,-15)],6)
+        c.line([(-4,-22),(-2,-24),(-1,-23)],7,2)
+        c.line([(-5,-16),(-2,-14),(3,-14),(5,-17)],7)
+    elif kind=='WIZZROBE_ICE':
+        c.poly([(-5,-18),(4,-18),(8,-14),(7,-8),(9,-3),(4,-2),
+                (1,-4),(-3,-2),(-8,-3),(-6,-9),(-8,-13)],1)
+        c.poly([(-6,-13),(-4,-16),(-1,-16),(0,-9),(-3,-4),(-6,-4)],6)
+        c.poly([(1,-16),(4,-16),(6,-13),(4,-9),(6,-4),(2,-5)],5)
+        c.poly([(-7,-15),(-7,-22),(-4,-26),(1,-29),(5,-26),
+                (7,-23),(7,-16),(4,-13),(-4,-13)],1)
+        c.poly([(-6,-19),(-5,-23),(-2,-26),(1,-27),(3,-24),(0,-22),
+                (-2,-18),(-4,-15)],6)
+        c.line([(-5,-22),(-2,-25),(1,-27)],7)
+        c.line([(-4,-15),(0,-14),(4,-16)],7)
+    else:
+        c.poly([(-5,-18),(4,-18),(8,-15),(10,-13),(8,-8),(11,-5),
+                (4,-4),(2,-2),(-2,-4),(-8,-2),(-7,-9),(-9,-12)],1)
+        c.poly([(-6,-11),(-4,-16),(2,-16),(5,-14),(5,-9),(8,-6),(3,-6),
+                (0,-4),(-5,-5),(-3,-8)],5)
+        c.poly([(-5,-13),(-1,-16),(2,-16),(4,-14),(0,-13),(-4,-10)],6)
+        c.poly([(-8,-17),(-7,-24),(-4,-27),(1,-28),(5,-27),(9,-24),
+                (11,-25),(9,-21),(7,-21),(7,-16),(3,-13),(-4,-14)],1)
+        c.poly([(-6,-19),(-5,-24),(-2,-26),(1,-26),(4,-25),(7,-23),
+                (5,-21),(3,-17),(-3,-16)],6)
+        c.line([(-5,-22),(-3,-24),(0,-25),(3,-24)],7)
+        c.line([(-5,-15),(-1,-14),(4,-16)],7)
+    if c.face!='n':
+        x=c.side*2
+        c.poly([(-4+x,-19),(-2+x,-22),(2+x,-22),(4+x,-19),
+                (2+x,-16),(-2+x,-16)],2)
+        c.line([(-2+x,-19),(-1+x,-19)],14)
+        c.line([(1+x,-19),(2+x,-19)],14)
+    if c.pose in ('tell','attack'):
+        c.line([(-5,-13),(-8,-15),(-10,-17)],1,4)
+        c.line([(-5,-13),(-8,-15),(-9,-16)],6,2)
+
+
 def _humanoid(c,kind):
     p=c.pose;iswiz=kind.startswith('WIZZROBE')
     if p=='buried' and iswiz:
@@ -449,6 +558,9 @@ def _humanoid(c,kind):
     _weapon(c,kind,True)
     # Feet remain planted; the waist and shoulders rotate over them.
     waist=-9;step=c.step
+    if iswiz and REFRESH:
+        _wizard(c,kind)
+        _weapon(c,kind);c.dx=c.dy=0;return
     if iswiz:
         c.poly([(-5,-18),(4,-18),(8,-3),(4,-2),(1,-4),(-3,-2),(-8,-3)],1)
         c.poly([(-4,-17),(3,-17),(5,-3),(0,-3),(-5,-2)],5 if kind=='WIZZROBE_FIRE' else 6 if kind=='WIZZROBE_ICE' else 4)
@@ -597,7 +709,26 @@ def _tube(c,rupee=False):
     c.ell((-4,y+1,4,y+4),1)
     c.line([(-3,y+1),(-2,y+2)],13);c.line([(2,y+2),(3,y+1)],13)
     if p=='attack':c.line([(-3,y+3),(0,y+7),(3,y+3)],13,2)
-    if rupee:c.poly([(-2,-9),(0,-12),(2,-9),(0,-6)],12);c.dot((0,-10),14)
+    if rupee and REFRESH:
+        if c.form==0:
+            c.ell((-3,-12,3,-6),1);c.ell((-2,-11,2,-7),11)
+            c.line([(-1,-10),(0,-11),(1,-11)],15)
+            c.line([(0,-9),(0,-8)],9)
+        elif c.form==1:
+            c.line([(-5,y+8),(-5,y+13),(-3,-4)],7,2)
+            c.line([(4,y+8),(5,y+13),(4,-4)],3,2)
+            c.poly([(-4,-11),(4,-11),(3,-7),(-3,-7)],1)
+            c.rect((-2,-10,2,-8),11);c.line([(-1,-10),(1,-10)],14)
+        else:
+            # Three attached points crest the gold outer lip. The real
+            # dark mouth remains visible between the crown and its mantle.
+            c.poly([(-7,y+2),(-8,y-4),(-4,y-1),(0,y-5),(4,y-1),(8,y-4),
+                    (7,y+2),(4,y+1),(0,y),(-4,y+1)],1)
+            c.line([(-7,y-2),(-4,y),(0,y-3),(4,y),(7,y-2)],11)
+            c.line([(-6,y+2),(-3,y+1),(3,y+1),(6,y+2)],11)
+            c.poly([(-2,-9),(0,-12),(2,-9),(0,-6)],12);c.dot((0,-10),14)
+    elif rupee:
+        c.poly([(-2,-9),(0,-12),(2,-9),(0,-6)],12);c.dot((0,-10),14)
 
 
 def _scissors(c):
@@ -769,6 +900,9 @@ def paint(name,form,pose,face,bare=False,frozen=False):
         # Existing fx/gold bank: ivory12, warm brass8..11, wine15 for rot.
         lookup={0:0,1:1,2:2,3:7,4:8,5:9,6:10,7:11,8:3,9:5,10:6,11:9,12:15,13:15,14:12,15:12}
         c.im.putdata([lookup[i] for i in c.im.getdata()])
+    elif REFRESH:
+        _, inks=material(name,form)
+        c.im=c.im.point(list(inks)+[0]*240)
     return c.im
 
 
@@ -791,7 +925,11 @@ def build_sheets():
                     frames[suffix+pose+'_'+face]=rows(im)
         sheetname='legacy_'+name.lower()+(('_'+str(form)) if not name.startswith(('GIANT_','BIG_')) else '')
         # Sheet names of the three bosses omit a source form suffix by contract.
-        sheets.append(dict(name=sheetname,w=im.width,h=im.height,pal='fx' if 'GOLDEN' in name else 'blight',frames=frames))
+        if 'GOLDEN' in name:
+            bank='fx'
+        else:
+            bank=material(name,form)[0] if REFRESH else 'blight'
+        sheets.append(dict(name=sheetname,w=im.width,h=im.height,pal=bank,frames=frames))
     partnames=('orb','segment','tail','bone','flame','ice','gust','bomb','stone','spore','mark','fairy')
     sheets.append(dict(name='legacy_parts',w=16,h=16,pal='blight',frames={name:rows(_part(name)) for name in partnames}))
     assert len(sheets)==75 and len({s['name'] for s in sheets})==75
@@ -833,7 +971,7 @@ def export(directory):
                              frame_tiles=sh['w']*sh['h']//64,sha256=hashlib.sha256(fn.read_bytes()).hexdigest(),file=fn.name))
     board.save(directory/'bestiary-source.png')
     (directory/'manifest.json').write_text(json.dumps(dict(kind='Original native source art; not emulator output.',
-        preserved_old_art=True,palette_changes=False,sheets=manifest),indent=2)+'\n')
+        preserved_old_art=not REFRESH,palette_changes=REFRESH,sheets=manifest),indent=2)+'\n')
     return manifest
 
 if __name__=='__main__':

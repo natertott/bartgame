@@ -879,7 +879,7 @@ static void ms_frame(MSRect r,int kind){
     static const u8 parts[][4]={
         {UI_PANEL_TL,UI_PANEL_T,UI_PANEL_L,UI_FILL},
         {UI_SLOT_TL,UI_SLOT_T,UI_SLOT_L,UI_SLOT_FILL},
-        {UI_SEL_TL,UI_SEL_T,UI_SEL_L,UI_SLOT_FILL},
+        {UI_SEL_TL,UI_SEL_T,UI_SEL_L,UI_FOCUS_FILL},
         {UI_EMPTY_TL,UI_EMPTY_T,UI_EMPTY_L,UI_FILL}
     };
     int x,y,tw=r.w/8,th=r.h/8;const u8* p=parts[CLAMP(kind,0,3)];
@@ -984,7 +984,9 @@ static void ms_assignments(void){
     for(s=0;s<3;s++){
         bool8 row=r.w>=r.h;int dx=row?(r.w-8)/3:0,dy=row?0:(r.h-8)/3;
         int x=r.x+4+(row?s*dx:0),y=r.y+4+(!row?s*dy:0);
-        ms_textfit(x,y,8,badge[s],UI_INK_GOLD);
+        ms_fill(x,y,9,11,UI_INK_EDGE);
+        ms_line(x+1,y,x+7,y,UI_INK_GOLD);
+        ms_textfit(x+2,y+1,7,badge[s],UI_INK_HIGH);
     }
 }
 /* Designs without a separate loadout panel still expose all assignments.
@@ -1010,10 +1012,44 @@ static void ms_count_overlay(int k,MSPoint p,int size,int value){
     if(k>=2||!bg0_canvas(&sCount[k],tx,ty,2,2))return;
     vwf_num(buf,value,0);vwf_text_fx(&sCount[k],14-vwf_width(buf),6,buf,UI_INK_PALE,UI_INK_DARK,FX_OUTLINE);vwf_flush(&sCount[k],FALSE);
 }
+static void ms_map_bank(MSRect r);
+
+static void ms_tool_exhibit(MSRect r,const MenuItem* item){
+    int x=r.x+8,y=r.y+16,cx=r.x+r.w/2;
+    MSRect glass={x,y,r.w-16,40};
+    int width=glass.w;
+    ms_map_bank(glass);
+    ms_fill(x,y,width,40,MAP_INK_OUTLINE);
+    ms_fill(x+1,y+1,width-2,38,MAP_INK_DEEP);
+    ms_fill(x+14,y+2,width-28,28,MAP_INK_GREEN);
+    ms_line(x+1,y+1,x+width-2,y+1,MAP_INK_LIT);
+    ms_line(x+5,y+3,x+5,y+28,MAP_INK_WATER_LIT);
+    ms_line(x+width-6,y+3,x+width-6,y+28,MAP_INK_WATER);
+    ms_line(x+9,y+6,x+9,y+18,MAP_INK_WATER);
+    ms_fill(cx-25,y+33,50,4,MAP_INK_BROWN);
+    ms_fill(cx-22,y+30,44,4,MAP_INK_GOLD);
+    ms_line(cx-20,y+30,cx+19,y+30,MAP_INK_CREAM);
+    ms_line(cx-23,y+37,cx+22,y+37,MAP_INK_OUTLINE);
+    ms_pixel(cx-23,y+35,MAP_INK_GOLD);
+    ms_pixel(cx+22,y+35,MAP_INK_GOLD);
+    {
+        int count=ms_count(item);
+        if(count>=0){
+            char label[5];
+            vwf_num(label,count,0);
+            ms_fill(x+width-17,y+22,15,10,MAP_INK_OUTLINE);
+            ms_text(x+width-4-vwf_width(label),y+23,label,MAP_INK_CREAM);
+        }
+    }
+    ms_textfit(MAX(r.x+4,cx-vwf_width(item->name)/2),r.y+5,r.w-8,item->name,UI_INK_HIGH);
+    ms_wrap((MSRect){r.x+6,r.y+59,r.w-12,r.h-62},ms_use(item),UI_INK_CREAM,9);
+}
+
 static void ms_details(const MenuItem* item){
     MSRect r=sStudy->detail,body;int x,y,w;
     if(!ms_valid(r))return;
     ms_frame(r,0);if(!item)return;
+    if(BART_MENU_VARIANT==1){ms_tool_exhibit(r,item);return;}
     x=r.x+4;y=r.y+4;w=r.w-8;
     if(sStudy->mode==MS_FOCUS&&r.w>=112){x+=40;w-=40;}
     {int count=ms_count(item);
@@ -1287,6 +1323,29 @@ static void ms_sync(void){
             sPage==PG_KEYS?key_ids[value]:legacy_equip_item(sItems[value].eq);
     }}
 }
+static void ms_header(void) {
+    if (sPage == PG_MAP) {
+        ms_textfit(8, 8, 170, "Woodland Map", UI_INK_HIGH);
+        ms_textfit(204, 8, 30, "R page", UI_INK_CREAM);
+        return;
+    }
+    if (BART_MENU_VARIANT != 1) {
+        ms_textfit(8, 5, 150, sStudy->name, UI_INK_HIGH);
+        ms_textfit(166, 5, 67, sTabName[sPage], UI_INK_GOLD);
+        return;
+    }
+    static const int tabs[] = {78, 126, 184};
+    static const int widths[] = {40, 50, 42};
+    ms_textfit(8, 8, 63, "Pack", UI_INK_HIGH);
+    for (int i = 0; i < PG_COUNT; i++) {
+        int x = tabs[i], w = widths[i];
+        bool8 active = i == sPage;
+        const char* label = sTabName[i];
+        ms_fill(x, 4, w, 15, active ? UI_INK_EDGE : UI_INK_RAISED);
+        if (active) ms_line(x + 1, 18, x + w - 2, 18, UI_INK_PALE);
+        ms_textfit(x + (w - vwf_width(label)) / 2, 7, w, label, active ? UI_INK_HIGH : UI_INK_CREAM);
+    }
+}
 static void ms_draw(void){
     u32 start=gFrame;int i,x,y,n,count_at=0;u8 idx[MS_LIST_MAX];
     bg0_clear();bg0_pool_reset_full();
@@ -1298,11 +1357,9 @@ static void ms_draw(void){
     if(sStudyBaseReady && sStudyBasePage==sPage)dma3_copy32(sStudyBase,sStudyPixels,sizeof(sStudyPixels));
     else{
         vwf_clear(&sStudyCanvas,UI_INK_NAVY);
-    ms_frame((MSRect){0,0,240,160},0);
-    ms_textfit(7,3,150,sPage==PG_MAP?"Woodland Map":sStudy->name,UI_INK_GOLD);
-    ms_textfit(170,3,64,sTabName[sPage],UI_INK_HIGH);
-    ms_textfit(7,14,224,sPage==PG_MAP?"Known rooms and unfinished finds":sStudy->purpose,UI_INK_DIM);
-    ms_line(4,146,235,146,UI_INK_GOLD_DARK);
+        ms_frame((MSRect){0,0,240,160},0);
+        ms_header();
+        ms_line(4,146,235,146,UI_INK_GOLD_DARK);
         dma3_copy32(sStudyPixels,sStudyBase,sizeof(sStudyPixels));sStudyBaseReady=1;sStudyBasePage=sPage;
     }
     if(sPage==PG_MAP){
@@ -1333,14 +1390,13 @@ static void ms_draw(void){
         ms_details(n?ms_item(sPage,idx[sCursor]):NULL);
         if(n>MS_PAGE_SIZE){
             char a[6],b[6];int x;
-            ms_fill(166,2,69,10,UI_INK_NAVY);
-            x=ms_text(167,3,sTabName[sPage],UI_INK_HIGH);
-            x=ms_text(x+4,3,vwf_num(a,sCursor/MS_PAGE_SIZE+1,0),UI_INK_CREAM);
-            x=ms_text(x,3,"/",UI_INK_DIM);
-            ms_text(x,3,vwf_num(b,(n+MS_PAGE_SIZE-1)/MS_PAGE_SIZE,0),UI_INK_CREAM);
+            int y=BART_MENU_VARIANT==1?58:4;
+            x=ms_text(112,y,vwf_num(a,sCursor/MS_PAGE_SIZE+1,0),UI_INK_CREAM);
+            x=ms_text(x,y,"/",UI_INK_DIM);
+            ms_text(x,y,vwf_num(b,(n+MS_PAGE_SIZE-1)/MS_PAGE_SIZE,0),UI_INK_CREAM);
         }
         if(!n)ms_textfit(12,32,200,"Nothing carried yet",UI_INK_DIM);
-        ms_textfit(7,149,226,sPage==PG_ITEMS?"A/B/L equip R page Sel satchel Start":"A cards R page Sel satchel Start",UI_INK_CREAM);
+        ms_textfit(7,149,226,sPage==PG_ITEMS?"A/B/L Equip   R Page   Select Satchel   Start Close":"A Cards   R Page   Select Satchel   Start Close",UI_INK_CREAM);
     }
     ms_assignment_line();ms_upload();ms_sync();gMenuStudyDrawFrames=gFrame-start;
 }
@@ -1352,7 +1408,10 @@ static void ms_sprites(void){
         MSPoint p=ms_slot(i%MS_PAGE_SIZE,idx[i]);
         ms_item_icon(ms_item(sPage,idx[i]),p.x,p.y,sStudy->icon_size,i%MS_PAGE_SIZE);
     }
-    if(n&&sStudy->mode==MS_FOCUS&&sStudy->detail.w>=112)
+    if(n&&BART_MENU_VARIANT==1)
+        ms_item_icon(ms_item(sPage,idx[sCursor]),sStudy->detail.x+(sStudy->detail.w-32)/2,
+                     sStudy->detail.y+16,32,sCursor%MS_PAGE_SIZE);
+    else if(n&&sStudy->mode==MS_FOCUS&&sStudy->detail.w>=112)
         ms_item_icon(ms_item(sPage,idx[sCursor]),sStudy->detail.x+4,sStudy->detail.y+12,32,sCursor%MS_PAGE_SIZE);
     if((sStudy->flags&MS_EQUIPMENT)&&ms_valid(sStudy->equipment)){
         MSRect r=sStudy->equipment;bool8 row=r.w>=r.h;

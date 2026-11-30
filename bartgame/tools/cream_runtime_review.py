@@ -17,7 +17,7 @@ from pathlib import Path
 import sys,ctypes as C,json,hashlib,struct,argparse,atexit,subprocess,re
 import probe as P,cream_graph_review as G
 import release_boundary_review as RB
-from regional_native_support import compile_abi
+from regional_native_support import compile_abi, cream_walk_lane
 import mgba.core,mgba.image
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--bundle',required=True);parser.add_argument('--out',required=True);parser.add_argument('--seed',type=lambda x:int(x,0),default=0xb4a7);parser.add_argument('--stop-after-long-drop',action='store_true');parser.add_argument('--panoramas',action='store_true');parser.add_argument('--wall-mechanics',action='store_true',help='Also isolate the Grip Bracelet, movement, sword and hit reactions at a generated rock face.');args=parser.parse_args()
 out=Path(args.out).resolve();out.mkdir(parents=True,exist_ok=True);bundle=Path(args.bundle).resolve()
@@ -145,16 +145,7 @@ def type_at(x,y):
 
 
 def walk_lane(source, target):
-    terrace = source & 1
-    if DEFS.get('BART_CREAM_VARIANT') != 12:
-        return 6 if terrace else 19
-    # Match the seeded shared side hinge used by cream_room_walk_pos.
-    low, high = sorted((source // 2, target // 2))
-    mask = 0xffffffff
-    h = (((w.seed ^ 0x4c414e45) * 0x9e3779b1) & mask) ^ (low * 157 + high * 31 + terrace * 701 + 0x7f4a7c15)
-    h = ((h ^ (h >> 15)) * 0x85ebca77) & mask
-    h = ((h ^ (h >> 13)) * 0xc2b2ae3d) & mask
-    return (4 if terrace else 18) + ((h ^ (h >> 16)) & 3)
+    return cream_walk_lane(w.seed, source, target, DEFS.get('BART_CREAM_VARIANT'))
 
 
 def wall_approach():
@@ -341,6 +332,7 @@ def edge(n,i):
    samples=active_capture;active_capture=None;span=target//5-cell//5;cells=list(dict.fromkeys(st['cell'] for st,im in samples))
    check('long drop renders every intervening actual room',cells==list(range(cell,target+1,5)),dict(span=span,cells=cells))
    check('long drop physically lands on its requested terrace',P.r8(c,P.sym('gCreamNode'))==e.target and P.actor(c,0)['z']==0 and status(c)['area']==3,dict(target=e.target,landed=core_status()))
+   shot(c,'long-drop-landed')
    images=[im for st,im in samples]
    if images:images[0].save(out/('drop-%d-rooms.gif'%span),save_all=True,append_images=images[1:],duration=33,loop=0,optimize=False)
    for cc in cells:

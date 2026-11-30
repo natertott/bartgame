@@ -38,13 +38,18 @@ Fourfold clone attacks use the same facing-specific contact.
 
 ## Movement and equipped actions
 
-Bloom walks at 1.25 px per update, with diagonal movement normalized. Holding
-the shield fixes facing and sets the base walking speed to 0.75 px per update.
+Bloom walks at 1.5 px per update, with diagonal movement normalized. Holding
+the shield fixes facing and sets the base walking speed to 0.875 px per update.
+Both paces use shorter holds between root steps. The Grip Bracelet climbs at
+1.5 px per update with every step checked against the marked face and its ledges.
 R resolves the current four-way facing at roll entry. The original roll has
 25 finite pose updates and a terminal update. Its movement starts at 3 px,
 continues at 2 px, then accelerates by 0.125 px per update. The protected part
 ends at age 18. A learned Roll Attack requires a sword press in a roll sword
-window. [Minish Cap roll states](https://github.com/natertott/bartgame/blob/9aaf2a59b093e77e1316540b4fe43057b100fa3c/src/player.c#L2056) · [Minish Cap sword techniques](https://github.com/natertott/bartgame/blob/9aaf2a59b093e77e1316540b4fe43057b100fa3c/src/item/itemSword.c#L32)
+window. Recovery after a sword cut accepts one follow-up sword press or a
+directional roll. The new action begins as soon as that recovery ends, and
+damage clears the buffered input. Tool cooldowns advance through other live
+actions. [Minish Cap roll states](https://github.com/natertott/bartgame/blob/9aaf2a59b093e77e1316540b4fe43057b100fa3c/src/player.c#L2056) · [Minish Cap sword techniques](https://github.com/natertott/bartgame/blob/9aaf2a59b093e77e1316540b4fe43057b100fa3c/src/item/itemSword.c#L32)
 
 Spin charge starts after the cut, tracks the physical sword button, and follows
 the 80-update threshold or 40-update Fast Spin threshold. Bloom’s A/B/L loadout,
@@ -54,10 +59,16 @@ velocity and allows aerial steering and a second lift. Bloom’s Petal Cloak
 uses the same launch velocity with a fixed 42.5 px cardinal jump for generated
 gaps. [Cape launch](../../src/item/itemRocsCape.c) · [Air movement](../../asm/src/player.s) · [Item roles and controls](../README.md)
 
+The Trumpet Bellflower checks short, unobstructed lanes as it patrols, then
+tells before firing along its committed facing. A nearby Quill Moth wakes
+sooner, hangs in a windup, then makes a low dive. Its wings can be struck at
+hover height, and its dive can be dodged or blocked from the front.
+
 ## mGBA verification
 
 `tools/combat_contacts_native.py` exercises centered hits, misses behind Bloom,
-elevation, projectiles, body volume, guarding, roll and spin thresholds.
+elevation, projectiles, body volume, guarding, recovery inputs, ordinary
+enemy tells, and roll and spin thresholds.
 `tools/sword_study_probe.py` compares the generated blade rows, rendered frames
 and damage in all four facings, including misses in the empty corners of the
 old rectangles. The tests use declared actor or position fixtures and read

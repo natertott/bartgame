@@ -9,6 +9,7 @@ from functools import lru_cache
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+import reboot_bloom as B
 import reboot_core as C
 
 FACES=('n','e','s','w')
@@ -154,7 +155,7 @@ def _body_frame(variant,face,phase):
     _arm(d,shoulder,elbow,grip,face!='n')
     # Flower is redrawn at native size; limited row offsets articulate a
     # one-pixel tilt while preserving its petal cluster grammar.
-    head=C.hero(q['head_face'],0).crop((0,0,16,14))
+    head=B.head(q['head_face']) if variant==3 else C.hero(q['head_face'],0).crop((0,0,16,14))
     hx,hy=q['head'];tilt=q['tilt']
     for y in range(14):
         shift=tilt if y<5 else 0 if y<10 else -tilt
@@ -298,7 +299,7 @@ def preview(out):
             for row,face in enumerate(FACES):
                 layer=Image.new('RGBA',(80,64),'#283828')
                 floor=ImageDraw.Draw(layer);floor.ellipse((36,43,44,46),fill='#101820')
-                C.paste(layer,body_frame(variant,face,phase),(24,12),C.PALETTES['hero'])
+                C.paste(layer,body_frame(variant,face,phase),(24,12),B.PALETTE)
                 ox,oy=g['origins'][row][phase]
                 C.paste(layer,fx_frame(variant,face,phase),(40+ox,44+oy),C.PALETTES['stone'])
                 enlarged=layer.convert('RGB').resize((160,128),Image.Resampling.NEAREST)

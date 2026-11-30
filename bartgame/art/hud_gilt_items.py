@@ -152,22 +152,30 @@ def world(name):
     im,d=_canvas(16)
     if name=='none':return im
     if name in ('bombs','bomb_pickup','bomb_lit'):
-        d.ellipse((3,6,12,14),fill=1);d.ellipse((4,7,11,13),fill=4)
-        d.polygon([(5,7),(8,7),(10,9),(8,11),(5,10)],fill=12)
-        d.line((5,7,7,7),fill=14);d.line([(8,6),(8,4),(10,2),(12,3)],fill=10)
+        d.line([(8,6),(8,4),(10,2),(12,3)],fill=1,width=3)
+        d.line([(8,6),(8,4),(10,3),(12,3)],fill=11)
+        d.ellipse((2,5,13,14),fill=1);d.ellipse((3,6,12,13),fill=5)
+        d.polygon([(4,8),(6,6),(9,6),(11,8),(9,11),(5,11),(3,9)],fill=13)
+        d.line([(4,8),(6,7),(8,7)],fill=14)
+        d.line((5,12,9,12),fill=4)
         if name=='bomb_lit':d.line((12,1,12,4),fill=15);d.point((13,2),fill=15)
     elif name=='lamp':
-        d.arc((5,1,10,7),180,360,fill=1,width=2);d.point((7,2),fill=10)
-        d.rectangle((3,5,12,14),fill=1);d.rectangle((4,6,11,13),fill=8)
-        d.rectangle((6,7,9,12),fill=2);d.line((7,8,7,11),fill=12)
-        d.line((4,6,11,6),fill=11);d.line((4,13,11,13),fill=10)
+        d.arc((4,0,11,9),180,360,fill=1,width=3)
+        d.arc((5,1,10,8),180,358,fill=11)
+        d.polygon([(4,5),(11,5),(13,7),(12,8),(12,12),(13,14),
+                   (2,14),(3,12),(3,8),(2,7)],fill=1)
+        d.rectangle((4,7,11,12),fill=8);d.rectangle((5,7,10,12),fill=2)
+        d.polygon([(5,11),(7,7),(8,9),(9,8),(10,11),(9,12),(6,12)],fill=10)
+        d.line((7,10,8,11),fill=12)
+        d.line((4,6,11,6),fill=12);d.line((4,13,11,13),fill=11)
     elif name=='cloak':
         d.polygon([(5,2),(10,2),(12,5),(11,8),(14,13),(10,12),(8,14),(5,13),(2,14),(3,8),(3,5)],fill=1)
-        d.polygon([(4,8),(8,9),(10,8),(12,12),(9,12),(8,13),(5,12),(3,13)],fill=4)
-        d.polygon([(5,3),(9,3),(10,5),(9,7),(6,7),(4,5)],fill=5)
+        d.polygon([(4,8),(8,9),(10,8),(12,12),(9,12),(8,13),(5,12),(3,13)],fill=5)
+        d.polygon([(5,3),(9,3),(10,5),(9,7),(6,7),(4,5)],fill=7)
         d.polygon([(6,4),(9,4),(9,6),(6,6)],fill=2)
-        d.polygon([(4,8),(6,9),(5,12),(3,13)],fill=5);d.line((4,9,4,11),fill=7)
-        d.polygon([(8,9),(10,8),(12,12),(9,12)],fill=3);d.point((7,8),fill=12)
+        d.polygon([(4,8),(7,9),(5,12),(3,13)],fill=6);d.line((4,9,4,11),fill=15)
+        d.polygon([(8,9),(10,8),(12,12),(9,12)],fill=4)
+        d.line((6,8,8,8),fill=12)
     elif name=='key':
         d.line((7,7,12,12),fill=1,width=4);d.ellipse((2,2,9,9),fill=1)
         d.ellipse((3,3,8,8),fill=10);d.rectangle((5,5,6,6),fill=1)
@@ -183,13 +191,16 @@ def world(name):
             d.line([(9,5),(8,6),(10,7),(8,9),(8,12)],fill=1)
         if name=='heart_container':d.line([(2,5),(4,3),(6,3),(8,5),(10,3),(12,3),(14,5)],fill=6)
     elif name=='gilt':
-        d.ellipse((4,4,11,13),fill=1);d.ellipse((5,5,10,12),fill=9)
-        d.line((6,5,8,5),fill=12);d.line((7,7,7,10),fill=11)
+        d.ellipse((3,3,12,13),fill=1);d.ellipse((4,4,11,12),fill=8)
+        d.polygon([(5,5),(7,4),(9,5),(9,9),(7,11),(5,10)],fill=10)
+        d.line([(5,7),(6,5),(8,5)],fill=12)
+        d.line((8,7,8,9),fill=9);d.point((7,9),fill=11)
     elif name=='gilt_big':
         d.polygon([(5,2),(11,2),(11,4),(9,6),(12,9),(13,12),(11,14),(3,14),(2,12),(3,8),(6,6),(4,4)],fill=1)
         d.polygon([(6,3),(10,3),(8,5),(6,5)],fill=6)
-        d.polygon([(6,7),(9,7),(11,9),(11,12),(9,13),(4,12),(4,9)],fill=5)
-        d.line((6,6,10,6),fill=10);d.line((5,9,5,11),fill=6);d.point((8,10),fill=11)
+        d.polygon([(6,7),(9,7),(11,9),(11,12),(9,13),(4,12),(4,9)],fill=6)
+        d.line((6,6,10,6),fill=11);d.line((5,9,5,11),fill=10)
+        d.rectangle((7,9,9,11),fill=9);d.line((7,9,8,9),fill=12)
     elif name in ('relic','astrolabe'):
         d.ellipse((2,2,13,13),fill=1);d.ellipse((3,3,12,12),fill=8);d.ellipse((5,5,10,10),fill=2)
         d.arc((3,3,12,12),185,280,fill=11)
@@ -209,15 +220,26 @@ def world(name):
         d.line((8,4,8,7),fill=12);d.line((5,13,10,13),fill=10)
     elif name=='bow':
         d.line([(4,3),(8,4),(11,6),(12,9),(10,11),(6,13)],fill=1,width=3)
-        d.line([(4,4),(8,5),(10,6),(11,9),(9,11),(6,12)],fill=6)
-        d.line((4,4,6,12),fill=11);d.line((10,7,11,9),fill=8,width=2);d.point((6,3),fill=12)
+        d.line([(4,4),(8,5),(10,6),(11,9),(9,11),(6,12)],fill=6,width=2)
+        d.line((4,4,6,12),fill=12)
+        d.line([(6,4),(8,5),(10,6)],fill=10)
+        d.line((10,7,11,9),fill=9,width=2)
     elif name in ('arrow1','arrow5','arrow10'):
-        # Bundles stay in a12px box: shaft count conveys stack identity.
-        offsets=(0,) if name=='arrow1' else (-1,1) if name=='arrow5' else (-2,0,2)
-        for off in offsets:
-            d.line((4+off,13,10+off,5),fill=1,width=3);d.line((4+off,13,10+off,5),fill=12)
-            d.polygon([(8+off,4),(12+off,3),(11+off,7)],fill=7)
-            d.line((3+off,10,6+off,12),fill=5,width=2)
+        if name=='arrow1':
+            d.line((4,13,10,5),fill=1,width=3);d.line((4,13,10,5),fill=13)
+            d.polygon([(8,4),(12,3),(11,7)],fill=8,outline=1)
+            d.line((9,4,11,4),fill=15);d.line((3,10,6,12),fill=7,width=2)
+        else:
+            # One tied object, with the extra arrowhead above the binding.
+            offsets=(-1,1) if name=='arrow5' else (-2,0,2)
+            for off in offsets:
+                d.line((4+off,13,10+off,5),fill=1,width=3)
+            for off in offsets:
+                d.line((4+off,13,10+off,5),fill=13)
+                d.polygon([(8+off,4),(12+off,3),(11+off,7)],fill=8,outline=1)
+                d.line((9+off,4,11+off,4),fill=15)
+            d.polygon([(3,8),(9,10),(7,12),(2,10)],fill=11,outline=1)
+            d.line((4,9,7,10),fill=14)
     elif name=='hubcap':
         d.ellipse((2,2,13,13),fill=1);d.ellipse((3,3,12,12),fill=5);d.arc((3,3,12,12),185,280,fill=8)
         d.rectangle((7,7,8,8),fill=1)

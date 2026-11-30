@@ -64,14 +64,14 @@ $(error BART_MENU must be one integer in 0..10)
 endif
 MENU_STAMP := $(GEN)/menu-profile-$(BART_MENU).stamp
 
-# Selected five enemies and the purple Broken Heart are the normal build.
-# 0 preserves pre-selection art; 1..10 retain historical comparison sets.
-BART_ENEMY ?= 11
+# Profile 12 sharpens the selected enemies and the Broken Heart.
+# Earlier profiles preserve the previous selection and comparison sets.
+BART_ENEMY ?= 12
 ifneq ($(words $(BART_ENEMY)),1)
-$(error BART_ENEMY must be one integer in 0..11)
+$(error BART_ENEMY must be one integer in 0..12)
 endif
-ifneq ($(BART_ENEMY),$(filter $(BART_ENEMY),0 1 2 3 4 5 6 7 8 9 10 11))
-$(error BART_ENEMY must be one integer in 0..11)
+ifneq ($(BART_ENEMY),$(filter $(BART_ENEMY),0 1 2 3 4 5 6 7 8 9 10 11 12))
+$(error BART_ENEMY must be one integer in 0..12)
 endif
 ENEMY_STAMP := $(GEN)/enemy-profile-$(BART_ENEMY).stamp
 # Optional lab fixtures; all three mechanics also live in normal encounters.

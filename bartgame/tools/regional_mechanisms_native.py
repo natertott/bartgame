@@ -80,8 +80,8 @@ class Review:
         P.ROM=str(private/'bartgame.gba');P.MAP=str(self.bundle/'bartgame.map');P._syms=None;B.configure(SimpleNamespace(map=P.MAP,assets_header=str(self.bundle/'assets.h')))
         nm=subprocess.check_output(['arm-none-eabi-nm','-n',str(self.bundle/'bartgame.elf')],text=True)
         self.syms={n:int(ad,16) for ad,n in re.findall(r'^([0-9a-f]{8})\s+\w\s+(\S+)\s*$',nm,re.M)}
-        nms=subprocess.check_output(['arm-none-eabi-nm','-S',str(self.bundle/'bartgame.elf')],text=True)
-        candidates=[int(ad,16) for ad,size in re.findall(r'^([0-9a-f]{8})\s+([0-9a-f]+)\s+b\s+s\s*$',nms,re.M) if int(size,16)==self.f['legacy_size']]
+        nms=subprocess.check_output(['arm-none-eabi-nm','-S','-l',str(self.bundle/'bartgame.elf')],text=True)
+        candidates=[int(ad,16) for ad,size in re.findall(r'^([0-9a-f]{8})\s+([0-9a-f]+)\s+b\s+s\t[^\n]*legacy_items\.c:\d+\s*$',nms,re.M) if int(size,16)==self.f['legacy_size']]
         if len(candidates)!=1:raise AssertionError('unique pinned legacy state ABI: '+repr(candidates))
         self.legacy_state=candidates[0]
         self.r=self.section('.ewram_bss.regional_events');self.menu=self.section('.ewram_bss.handoff_menu')

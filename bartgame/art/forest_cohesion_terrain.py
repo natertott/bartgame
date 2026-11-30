@@ -2,7 +2,7 @@
 
 One quiet ground vocabulary, shared earth across living/sick grass, transparent
 water-bank edges, and restrained horizontal surface motion. Approved compact
-tree pictures remain in forest_tree_study; old canopy pictures stay retired.
+tree profiles retain their silhouettes and anchors across quiet color planes.
 """
 from functools import lru_cache
 from PIL import Image, ImageDraw
@@ -14,29 +14,55 @@ BANKS = BASE.BANKS
 supports = BASE.supports
 owns = PREVIOUS.owns
 
+TREE_PALETTE = ['#000000', '#182820', '#283828', '#483830',
+                '#906848', '#c0a070', '#204830', '#487848',
+                '#90b858', '#a8c878', '#585838', '#98a058',
+                '#b8b878', '#582078', '#b848e0', '#f0d8f0']
+
 
 def palette(name, variant=1):
     if name == TREES.PALETTE_NAME:
-        return TREES.palette()
+        return list(TREE_PALETTE)
     colors = BASE.palette(name, 1)
-    if name == 'water':
+    if name == 'ground':
+        colors[2:7] = ['#183028', '#284830', '#386840', '#487850', '#689058']
+        colors[7:12] = ['#503820', '#705038', '#987048', '#a88050', '#c0a068']
+    elif name == 'water':
         # The reservoir is blue-green, with short silver/green reflections.
-        colors[2:9] = ['#183038', '#204850', '#306068', '#487880',
-                       '#78a8a8', '#b0c8c0', '#d8e0c8']
+        colors[2:9] = ['#183040', '#205068', '#286878', '#408898',
+                       '#70b0b8', '#a8d0c8', '#d0e8d8']
         # Exterior pixels are transparent. These living greens are used only
         # by lily pads, not as a baked green rectangle around every bank.
-        colors[9:12] = BASE.palette('ground', 1)[3:6]
+        colors[9:12] = palette('ground', variant)[3:6]
     elif name == 'decay_mix':
         # Match the ground bank's earth positions exactly. All path stages
         # share native indices/pixel payloads and only their grass changes.
-        colors[5:7] = ['#606048', '#788060']
-        colors[7:12] = BASE.palette('ground', 1)[7:12]
-        colors[12] = BASE.palette('ground', 1)[4]
+        colors[3:7] = ['#404838', '#585848', '#686850', '#889068']
+        ground = palette('ground', variant)
+        colors[7:12] = ground[7:12]
+        colors[12] = ground[4]
     return list(colors)
 
 
 def extra_palettes(variant=1):
-    return {TREES.PALETTE_NAME: TREES.palette()}
+    return {TREES.PALETTE_NAME: list(TREE_PALETTE)}
+
+
+def tree(size, variety, state):
+    image = TREES.tree(size, variety, state)
+    if state == 'healthy' and variety:
+        # These two existing lobes belong to exposed branches. Warmer
+        # local leaf planes keep the four tree forms distinct at a glance.
+        pixels = image.load()
+        rows = range(13) if size == 'broad' else range(13, 20)
+        for y in rows:
+            for x in range(image.width):
+                ink = pixels[x, y]
+                if ink in (8, 9):
+                    pixels[x, y] = ink + 3
+    colors = [int(color[i:i+2], 16) for color in TREE_PALETTE for i in (1, 3, 5)]
+    image.putpalette(colors + [0] * (768 - len(colors)))
+    return image
 
 
 def _new(w=16, h=16, fill=0):
@@ -52,8 +78,9 @@ def _ground(n=0, sick=False, root=False):
         d.line([(3, 10), (5, 9), (7, 10)], fill=3)
         d.line([(4, 11), (6, 11)], fill=5)
     elif n % 4 == 2:
-        d.line([(10, 5), (12, 4), (13, 5)], fill=3)
-        d.line([(10, 6), (12, 6)], fill=5)
+        d.polygon([(8, 6), (10, 4), (13, 4), (14, 5),
+                   (12, 7), (8, 7)], fill=5)
+        d.line([(10, 7), (13, 6)], fill=3)
     elif n % 4 == 3:
         d.line([(5, 12), (8, 11), (10, 12)], fill=3)
     if root:
@@ -97,6 +124,12 @@ def path_adjacency(mask, corners=0, sick=False):
     for y in range(16):
         for x in range(16):
             if not fp[x, y]:
+                # Low soil tones attach to the grass lip. Interior travel
+                # stays quiet across adjoining cells and four orientations.
+                if y > 0 and fp[x, y-1] and x % 8 in (1, 2, 3, 4):
+                    p[x, y] = 8
+                elif x > 0 and fp[x-1, y] and y % 8 in (3, 4, 5):
+                    p[x, y] = 10
                 continue
             p[x, y] = 4
             # A few attached grass lips describe contact without a heavy

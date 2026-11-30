@@ -43,6 +43,13 @@ Verdigris greens, warm earth and amber/ivory light form the selected base.
 Wine, bruised violet and pale fungal flesh belong to corruption. Tarnished
 copper, scum green and dark teal belong to the Drain. Gold connects the areas.
 
+Set each region's color and value hierarchy in its own material banks. Warm
+ivory terraces, cooler slate and plum rock, and clear blue falls establish
+height in the Cream. The Forest separates green grass and ochre footpaths
+from the pine-dark undersides and yellow-green tops of the canopy. Cool wet
+stone and amber fittings give the Drain its depth. Leave broad play surfaces
+quiet enough for the actors, loose items, exits and attack cues to stand out.
+
 ## Native construction
 
 - Author at the final pixel size. Screens are 240×160, gameplay cells 16×16
@@ -100,6 +107,12 @@ in seams and along banks; it is not a repeating grid of small pickup-like
 symbols. Reserve local dithering for a material transition where its pattern
 and scale help. Neither checkerboard noise nor a blanket anti-dither rule is
 the shared direction.
+
+For moving actors and ordinary drops, check the actual playing view before
+judging details in the atlas. Let one substantial light or saturated plane
+identify each material against the floor. Keep the expressive marks attached
+to the head, body or tool they describe. Check neighboring poses together so
+the identity survives movement, direction changes and brief recovery frames.
 
 Refine lines and curves at their final coordinates. Regular pixel runs should
 not acquire accidental kinks; intentional broken masonry, organic anatomy and
@@ -226,7 +239,8 @@ The approved forest kit is now the production tree direction: repeated
 each healthy, sick and dead. These dimensions supersede the earlier larger
 standalone-tree and adaptive-canopy proposals. State changes structure as well
 as hue: full crowns, damaged partial crowns, then bare broken forks. The twelve
-approved indexed drawings and shared RGB555 bank remain unchanged on import.
+tree silhouettes retain their exact footprints and anchors. Production leaf
+planes vary in color across exposed branches and retain the attached wounds.
 Small contact shadows and transparent exterior pixels reveal actual local
 forest floor. Earlier dense fan texture and large canopy prefabs are retired.
 
@@ -418,6 +432,12 @@ Keep the successful menu, shop and dialogue hierarchy. Redraw their materials,
 font, markers and portraits in this vocabulary. Text has high value contrast
 and deliberate one-pixel strokes; ornament does not compete with labels.
 Use restrained, worn brass frames rather than ornate borders on every object.
+Passive regions use a quiet continuous seam. Reserve a pale rim, an inner
+brass line and a distinct solid field for the focused choice. Use a second
+cue such as a filled title row, a shop pointer or an underlined tab when the
+surrounding information is dense. Short action labels should identify the
+actual button and its effect. Apply these roles across all selectable menu
+styles while keeping their frame shapes and color choices independent.
 
 The user's selected information hierarchy supersedes the original 24-pixel
 HUD: show equipped items, hearts, gilt and a minimap, plus the current ammunition

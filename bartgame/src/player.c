@@ -1,7 +1,8 @@
 /* BARTGAME: the player. The Bloom, half man half plant, moves like Link.
 
-   Constants are TMC's (docs/newgame/12_FROM_SCRATCH_ENGINE.md):
-     walk 1.25 px/f, guard 0.75, roll 26 movement updates (3.0, then 2.0,
+   The TMC handoff anchors the roll, knockback and gravity. Bloom's ground
+   speeds and committed sword use the game-specific pacing:
+     walk 1.5 px/f, guard 0.875, roll 26 movement updates (3.0, then 2.0,
      then +0.125 per update),
      sword uses the selected shared body/blade/contact clock (15 updates for
      Step-and-cut), knockback 1.5 px/f for 8 frames with 30 iframes,
@@ -36,15 +37,19 @@ Actor* gPlayer;
 PlayerState gPl;
 static u8 sCarryEnemy;
 
-#define WALK_SPEED Q8(1.25)
-#define GUARD_SPEED Q8(0.75)
+#define WALK_SPEED Q8(1.5)
+#define GUARD_SPEED Q8(0.875)
+#define WALK_STEP_TICKS 6
+#define GUARD_STEP_TICKS 10
 /* The final 0xC1 cue advances the last roll step before recovery. */
 #define ROLL_FRAMES 26
 #define ROLL_RECOVERY_AGE 18
 #if BLOOM_SWING_STUDY
 #define ATTACK_FRAMES BLOOM_SWING_FRAMES
+#define ATTACK_RECOVERY_AGE (BLOOM_SWING_ACTIVE_LAST + 1)
 #else
 #define ATTACK_FRAMES 15
+#define ATTACK_RECOVERY_AGE 13
 #endif
 #define HURT_FRAMES 8
 #define FALL_FRAMES 36
@@ -55,6 +60,7 @@ static u8 sCarryEnemy;
 static u8 sLastFrame = 0xFF;
 static u8 sLastShieldFrame = 0xFF;
 static u8 sWalkTimer;
+static u8 sQueuedRollDir;
 /* Visual action state is transient, outside PlayerState/save data. One
    streamed 32x32 layer serves the sword, held tools and airborne cape. */
 static u16 sActionTile, sLastActionFrame, sShadowTile;
@@ -199,6 +205,8 @@ void player_init(int px, int py, int facing) {
 #endif
     sUseItem = sUseTimer = sUseLength = 0;
     sWalkTimer = 0;
+    sQueuedRollDir = DIR_NONE;
+    gPl.queued_attack = 0;
     gPl.sword_active = gPl.lamp_timer = gPl.shield_up = 0;
     /* The blade stays resident; one shield view streams into its original
        reservation so both designs cost no extra live OBJ allocation. */
@@ -314,6 +322,7 @@ bool8 player_hurt(int damage, int from_dir) {
     a->iframes = 30;
     gPl.sword_active = 0;
     gPl.queued_attack = 0;
+    sQueuedRollDir = DIR_NONE;
     gPl.lamp_timer = 0;
     sfx_play(SFX_HURT);
     if (gPl.hp == 0) {
@@ -554,6 +563,8 @@ static void start_fall(bool8 water, int tx, int ty) {
     a->x = (tx * 16 + 8) << 16;
     a->y = (ty * 16 + 13) << 16;
     gPl.sword_active = 0;
+    gPl.queued_attack = 0;
+    sQueuedRollDir = DIR_NONE;
     sfx_play(SFX_FALL);
 }
 
@@ -645,6 +656,7 @@ static void state_lift(void) {
 static inline void start_sword_attack(int state, int dir) {
     Actor* a = gPlayer;
     gPl.queued_attack = 0;
+    sQueuedRollDir = DIR_NONE;
     a->state = state;
     a->timer = 0;
     gPl.sword_phase = 0;
@@ -661,8 +673,11 @@ static inline void start_sword_attack(int state, int dir) {
 
 #if BART_CREAM_VARIANT == 12
 bool8 player_try_wall_attack(int dir) {
-    if (!(gKeysDown & player_equip_keys(EQ_SWORD)) || legacy_player_status(LPS_SILENCE))
+    u16 sword = player_equip_keys(EQ_SWORD);
+    if (!sword || (!(gKeysDown & sword) && !gPl.queued_attack) || legacy_player_status(LPS_SILENCE)) {
+        gPl.queued_attack = 0;
         return FALSE;
+    }
     start_sword_attack(PS_WALL_ATTACK, dir);
     return TRUE;
 }
@@ -671,28 +686,31 @@ bool8 player_try_wall_attack(int dir) {
 static void state_normal(void) {
     Actor* a = gPlayer;
     int dir = input_dir();
-    if (gPl.item_cooldown)
-        gPl.item_cooldown--;
+    int roll_dir = sQueuedRollDir;
+    sQueuedRollDir = DIR_NONE;
 
     /* attack, with whichever button holds the sword */
-    if ((gKeysDown & player_equip_keys(EQ_SWORD)) || gPl.queued_attack) {
+    u16 sword = player_equip_keys(EQ_SWORD);
+    if ((gKeysDown & sword) || (gPl.queued_attack && sword && !legacy_player_status(LPS_SILENCE))) {
         start_sword_attack(PS_ATTACK, dir);
         return;
     }
+    gPl.queued_attack = 0;
     /* R: lift what stands ahead, else roll when moving */
     if (gKeysDown & KEY_R) {
         if (try_lift())
             return;
-        if (dir != DIR_NONE) {
-            a->state = PS_ROLL;
-            a->timer = 0;
-            sUseTimer = 0;
-            gPl.shield_up = 0;
-            gPl.push_timer = 0;
-            player_face(facing_from_dir(dir, a->facing));
-            sfx_play(SFX_ROLL);
-            return;
-        }
+        roll_dir = dir;
+    }
+    if (roll_dir != DIR_NONE) {
+        a->state = PS_ROLL;
+        a->timer = 0;
+        sUseTimer = 0;
+        gPl.shield_up = 0;
+        gPl.push_timer = 0;
+        player_face(facing_from_dir(roll_dir, a->facing));
+        sfx_play(SFX_ROLL);
+        return;
     }
     /* the shield: held up while its button is held, the hero slows and
        keeps facing the way the shield points */
@@ -815,6 +833,20 @@ static void state_attack(void) {
        old input frame dealt an invisible hit before disabling again. */
     gPl.sword_active = (t >= 2 && t <= 12);
 #endif
+    /* Keep one intentional input during recovery. The live blade and the
+       submitted poses remain committed to the present cut. */
+    if (t >= ATTACK_RECOVERY_AGE) {
+        if (gKeysDown & player_equip_keys(EQ_SWORD)) {
+            gPl.queued_attack = 1;
+            sQueuedRollDir = DIR_NONE;
+        } else if (!is_wall_attack(a->state) && (gKeysDown & KEY_R)) {
+            int dir = input_dir();
+            if (dir != DIR_NONE) {
+                sQueuedRollDir = dir;
+                gPl.queued_attack = 0;
+            }
+        }
+    }
     if (t >= ATTACK_FRAMES) {
         a->state = is_wall_attack(a->state) ? PS_CLIMB : PS_NORMAL;
         gPl.sword_active = 0;
@@ -981,6 +1013,8 @@ void player_update(void) {
     }
     if (sUseTimer)
         sUseTimer--;
+    if (gPl.item_cooldown)
+        gPl.item_cooldown--;
     if (a->iframes)
         a->iframes--;
     /* Hurt and wall-bounce recovery must not freeze an existing flight.
@@ -1402,7 +1436,7 @@ void player_draw(void) {
             a->hflip = 0;
             break;
         case PS_CARRY: {
-            int step = (a->speed && sWalkTimer) ? (sWalkTimer / 7) & 3 : 0;
+            int step = (a->speed && sWalkTimer) ? (sWalkTimer / WALK_STEP_TICKS) & 3 : 0;
             frame = sCarryFrame[step == 1 ? 1 : step == 3 ? 2 : 0][f];
             break;
         }
@@ -1419,12 +1453,12 @@ void player_draw(void) {
             }
             if (a->state == PS_NORMAL && gPl.shield_up) {
                 /* Pace the guarded root steps to its slower movement. */
-                int step = a->speed && sWalkTimer ? (sWalkTimer / 12) & 3 : 0;
+                int step = a->speed && sWalkTimer ? (sWalkTimer / GUARD_STEP_TICKS) & 3 : 0;
                 frame = step == 1 ? sGuardStep[0][f] : step == 3 ? sGuardStep[1][f] : sGuardFrame[f];
                 break;
             }
             if (a->speed && sWalkTimer) {
-                int step = (sWalkTimer / 7) & 3; /* TMC: 30-frame cycle */
+                int step = (sWalkTimer / WALK_STEP_TICKS) & 3;
                 frame = step == 1 ? sWalk1Frame[f] : step == 3 ? sWalk2Frame[f] : sIdleFrame[f];
             } else {
                 frame = sIdleFrame[f];

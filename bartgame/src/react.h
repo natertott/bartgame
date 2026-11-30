@@ -3,6 +3,7 @@
 #include "gba.h"
 
 /* Tiles reacting to tools: the only way doors open in this game. */
+void room_trial_seal_notice(int side);
 void room_crack_open(int tx, int ty);
 void room_web_burn(int tx, int ty);
 bool8 room_door_unlock(int tx, int ty);

@@ -72,7 +72,7 @@ def frame_tile(part,selected=False,empty=False,hud=False,bubble=False):
         if part.endswith('_tl'):d.point((0,0),fill=0)
     return letters(im)
 
-TILE_ORDER=['panel_tl','panel_t','panel_l','fill','div_t','div_m','plate_l_top','plate_l_bot','plate_m_top','plate_m_bot','slot_tl','slot_t','slot_l','slot_fill','sel_tl','sel_t','sel_l','empty_tl','empty_t','empty_l','tab_l_top','tab_l_bot','tab_m_top','tab_m_bot','tabon_l_top','tabon_l_bot','tabon_m_top','tabon_m_bot','badge_a','badge_b','badge_l','badge_r','row_tl','row_t','row_l','srow_tl','srow_t','srow_l','bub_tl','bub_t','bub_l','bub_fill','bub_tail','bub_join','coin','rule','rule_end','hud_tl','hud_t','hud_l','key']
+TILE_ORDER=['panel_tl','panel_t','panel_l','fill','div_t','div_m','plate_l_top','plate_l_bot','plate_m_top','plate_m_bot','slot_tl','slot_t','slot_l','slot_fill','sel_tl','sel_t','sel_l','empty_tl','empty_t','empty_l','tab_l_top','tab_l_bot','tab_m_top','tab_m_bot','tabon_l_top','tabon_l_bot','tabon_m_top','tabon_m_bot','badge_a','badge_b','badge_l','badge_r','row_tl','row_t','row_l','srow_tl','srow_t','srow_l','bub_tl','bub_t','bub_l','bub_fill','bub_tail','bub_join','coin','rule','rule_end','hud_tl','hud_t','hud_l','key','focus_fill']
 
 def kit():
     out={}
@@ -82,8 +82,8 @@ def kit():
             out[n]=frame_tile(n,empty=n.startswith('empty'),hud=n.startswith('hud'),bubble=n.startswith('bub'));continue
         if n.startswith(('sel_','srow_')):
             out[n]=frame_tile(('slot' if n.startswith('sel') else 'row')+'_'+n.rsplit('_',1)[-1],selected=True);continue
-        if n in ('fill','slot_fill','bub_fill'):
-            d.rectangle((0,0,7,7),fill=INDEX['p'] if n=='bub_fill' else INDEX['3'] if n=='slot_fill' else INDEX['2'])
+        if n in ('fill','slot_fill','bub_fill','focus_fill'):
+            d.rectangle((0,0,7,7),fill=INDEX[{'fill':'2','slot_fill':'3','bub_fill':'p','focus_fill':'4'}[n]])
         elif n.startswith('div_'):
             d.line([(3,0),(3,7)],fill=INDEX['y']);d.line([(4,0),(4,7)],fill=INDEX['G'])
             if n=='div_t':d.rectangle((2,1,5,3),fill=INDEX['Y']);d.point((3,1),fill=INDEX['W'])

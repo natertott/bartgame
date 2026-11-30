@@ -426,6 +426,10 @@ for si, (sname, pred) in enumerate(SETS):
             )
     if FOREST_CONCEPTS.TREE_WORLD and sname == 'forest':
         import forest_tree_study as TREE_ART
+        tree_painter = TREE_ART.tree
+        if FOREST_CONCEPTS.COHESION_ROUND:
+            import forest_cohesion_terrain
+            tree_painter = forest_cohesion_terrain.tree
         tree_slot = set_pals.index(TREE_ART.PALETTE_NAME)
         specs = TREE_ART.specs()
         assert len(specs) == 12
@@ -438,7 +442,7 @@ for si, (sname, pred) in enumerate(SETS):
         tree_frames = []
         tree_base_tiles = len(ts.tiles)
         for index, spec in enumerate(specs):
-            image = TREE_ART.tree(spec['size'], spec['variety'], spec['state'])
+            image = tree_painter(spec['size'], spec['variety'], spec['state'])
             width, height = image.size
             assert image.mode == 'P' and (width, height) in ((32, 32), (16, 32))
             assert set(image.tobytes()) <= set(range(16))
@@ -467,7 +471,8 @@ for si, (sname, pred) in enumerate(SETS):
             h.append('extern const u8 %s[12];' % symbol)
         tree_world_metadata = {
             'frames': tree_frames, 'palette_slot': tree_slot,
-            'source': 'forest_tree_study.py, unchanged approved twelve native pictures',
+            'source': ('forest_cohesion_terrain.py, native leaf colors with approved silhouettes'
+                       if FOREST_CONCEPTS.COHESION_ROUND else 'forest_tree_study.py, approved native pictures'),
             'static_base_tiles': tree_base_tiles,
             'tree_extra_tiles': len(ts.tiles)-tree_base_tiles,
             'total_resident_tiles': len(ts.tiles), 'tile_limit': 768,

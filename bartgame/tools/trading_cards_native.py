@@ -412,6 +412,16 @@ class CardReview(Review):
         self.check('the matching red trade releases exactly one marked golden foe',
                    self.seen_frames(c, 40, lambda: len(marked()) == 1), self.progress(c))
         self.load_room(c, 0, 0)
+        hp = self.address('PlayerState', 'hp')
+        max_hp = self.address('PlayerState', 'hp_max')
+        while P.r16(c, hp) < P.r16(c, max_hp):
+            before_hp = P.r16(c, hp)
+            self.approach_trader(c)
+            self.press(c, 'A', 2, 10)
+            self.press(c, 'A', 2, 10)
+            self.settle(c, 0)
+            if P.r16(c, hp) <= before_hp:
+                raise AssertionError('The Billious Peddler did not provide the purchased Healing Petal')
         self.plan_room(c, red)
         self.check('an unfinished golden encounter returns after changing rooms',
                    self.seen_frames(c, 40, lambda: len(marked()) == 1), marked())
@@ -420,6 +430,7 @@ class CardReview(Review):
         wallet, heart_units = self.wallet(c), self.hearts(c)
         speeds = set()
         photographed = False
+        final_attack_wallet = wallet
         for turn in range(350):
             enemies = marked()
             if not enemies or self.state(c)['actor']['state'] == 7:
@@ -432,15 +443,18 @@ class CardReview(Review):
                 if not self.actor_byte(c, enemy['index'], 'iframes'):
                     self.shot(c, 'golden-encounter')
                     photographed = True
+            final_attack_wallet = self.wallet(c)
             self.ordinary_attack(c, enemy, turn)
         self.check('the marked golden encounter is visible on the native battlefield', photographed)
         self.check('the golden foe uses high native movement speed', max(speeds, default=0) >= 320,
                    dict(speed_q8_8=sorted(speeds)))
         self.check('real sword combat defeats the golden foe and gives 200 gilt and one Heart Piece',
                    not marked() and self.progress(c)['golden_defeated'] & 8
-                   and self.wallet(c) == min(999, wallet + 200) and self.hearts(c) == heart_units + 1,
-                   dict(wallet_before=wallet, wallet_after=self.wallet(c), heart_units_before=heart_units,
-                        heart_units_after=self.hearts(c), foes=marked(), progress=self.progress(c)))
+                   and self.wallet(c) == min(999, final_attack_wallet + 200) and self.hearts(c) == heart_units + 1,
+                   dict(wallet_at_entry=wallet, wallet_before_final_attack=final_attack_wallet,
+                        wallet_after=self.wallet(c), heart_units_before=heart_units,
+                        heart_units_after=self.hearts(c), foes=marked(), progress=self.progress(c),
+                        hero_health=P.r16(c, hp)))
         self.shot(c, 'golden-rewards')
         self.settle(c)
         self.load_room(c, 0, 0)

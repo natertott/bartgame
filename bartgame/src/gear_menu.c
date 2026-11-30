@@ -1,6 +1,6 @@
 /* An additive native Satchel/atlas; the original three pause pages remain.
    Twelve 16px icons borrow only the 48 reserved HUD tiles while paused.
-   BG0 canvases total at most 327 tiles, within the existing 328 tile text pool. */
+   BG0 canvases and atlas labels fit the 327-tile full-screen text pool. */
 #include "gear_menu.h"
 #include "legacy_items.h"
 #include "player.h"
@@ -139,7 +139,7 @@ static void satchel(void) {
         vwf_block(&sDetail,1,13,205,9,chosen->description,UI_INK_CREAM,2);
     } else text_at(&sDetail,1,8,"No possessions in this folio.",UI_INK_DIM);
     bg0_canvas(&sFoot,1,19,28,1);
-    text_at(&sFoot,0,0,"A B L equip  R atlas  Select back",UI_INK_CREAM);
+    text_at(&sFoot,0,0,"A/B/L Equip   R Atlas   Select Back",UI_INK_CREAM);
     queue_icons();vwf_flush(&sSide,FALSE);vwf_flush(&sDetail,FALSE);sync();
 }
 

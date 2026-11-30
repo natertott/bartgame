@@ -17,11 +17,26 @@
 
 static u32 sTrialWarningFrame;
 static u8 sTrialWarningShown;
+void room_trial_seal_notice(int side) {
+    static char clue[]="A trial seal bars the way.\nClaim the prize in Forest X,Y.\nUse Start to check the map.";
+    enum { COLUMN = sizeof("A trial seal bars the way.\nClaim the prize in Forest ")-1 };
+    int gate=gWorld.cells[gGame.cell].gate[side];
+    int trial=gate==GATE_CRACK?0:gate==GATE_WEB?1:gate==GATE_CHASM?2:-1;
+    int cell=trial<0?CELLS:gWorld.key_cell[trial];
+    if(cell>=CELLS) {
+        textbox_open("A trial seal bars the way.\nComplete the Forest trial and take its prize.");
+        return;
+    }
+    clue[COLUMN]='1'+cell%MAZE_W;
+    clue[COLUMN+2]='1'+cell/MAZE_W;
+    textbox_open(clue);
+}
+
 static bool8 trial_gate_blocked(int side) {
     if(side<0||world_trial_gate_ready(gGame.cell,side))return FALSE;
     if(!sTrialWarningShown || gGame.run_frames-sTrialWarningFrame>60) {
         sTrialWarningShown=1;sTrialWarningFrame=gGame.run_frames;
-        textbox_open("A trial seal holds this crossing.|Complete this wood's required task and claim its prize. A tool found elsewhere does not break the oath.");
+        room_trial_seal_notice(side);
     }
     sfx_play(SFX_BUMP);return TRUE;
 }

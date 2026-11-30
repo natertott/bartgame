@@ -13,9 +13,16 @@ import sewer_v3_fixtures as F
 RECIPE = {'style':1,'floor':1,'masonry':3,'water':2,'metal':2,
           'bridge':5,'market':1,'sanctum':2,'props':3}
 
+# Cool masonry and water reflect the same light. The last four inks keep a
+# warm tarnish-to-brass ramp for the attached fittings and handrails.
+DRAIN_PALETTE = ('#000000','#102028','#304850','#486878',
+                 '#587888','#709090','#90b0b0','#b8d0c8',
+                 '#102838','#205058','#488080','#90b8b0',
+                 '#604830','#987040','#d8a848','#f8e0a8')
+
 
 def palette():
-    return T.palette(1)
+    return list(DRAIN_PALETTE)
 
 
 def rail_sprite():
@@ -215,6 +222,20 @@ def _left_outlet(g,phase,period):
     d.line((49,170+(phase%3),49,172+(phase%3)),fill=11)
 
 
+def _wet_stone(image, points, reflection):
+    """Attach a damp plane to a drain fixture and preserve its masonry bond."""
+    left, top = min(x for x, _ in points), min(y for _, y in points)
+    right, bottom = max(x for x, _ in points), max(y for _, y in points)
+    mask = Image.new('1', (right - left + 1, bottom - top + 1))
+    ImageDraw.Draw(mask).polygon([(x-left, y-top) for x, y in points], fill=1)
+    pixels = image.load()
+    for y in range(top, bottom+1):
+        for x in range(left, right+1):
+            if mask.getpixel((x-left, y-top)) and pixels[x, y] in (3, 4):
+                pixels[x, y] -= 1
+    ImageDraw.Draw(image).line(reflection, fill=10)
+
+
 @lru_cache(maxsize=32)
 def complete_layers(phase=0,period=8):
     phase=int(phase);period=max(1,int(period))
@@ -228,6 +249,11 @@ def complete_layers(phase=0,period=8):
         for x in range(30):g.paste(T.wall_tile(1 if y%2==0 else 3,(x+y)%5),(x*16,y*16))
     d.line((0,62,479,62),fill=5);d.line((0,63,479,63),fill=1)
     for x in (26,177,302,392):T._slime(d,x,55,17,8,1)
+    _wet_stone(g, [(384,64),(444,64),(442,71),(425,77),(408,74),(396,77),(386,70)],
+               [(405,70),(412,69),(417,70)])
+    _wet_stone(g, [(195,237),(212,232),(267,238),(282,247),(273,257),
+                   (244,263),(228,259),(206,260),(196,251)],
+               [(201,248),(207,249),(214,248)])
     # The fixed river, banks and bridge preserve the original walking lane.
     d.rectangle((16,144,463,207),fill=8)
     for y in (160,176,288,304):

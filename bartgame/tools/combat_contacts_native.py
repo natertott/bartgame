@@ -92,6 +92,17 @@ class Review:
                                   hitbox=P.r8(self.core, at + 34)))
         return index
 
+    def encounter(self, enemy, x, y):
+        self.w32(P.sym('gDbgSpawn'), (1 << 8) | enemy)
+        self.tick()
+        index, a = W.find_actor(self.core, AK_ENEMY, enemy)
+        at = self.hero + index * P.ACTOR_SIZE
+        self.w32(at + 8, x << 16)
+        self.w32(at + 12, y << 16)
+        self.fixtures.append(dict(case='live encounter positioned on the practice floor', initial=a,
+                                  position=[x,y]))
+        return index
+
     def attack(self, index=None, photo=None, projectile=None):
         start = P.actor(self.core, index)['hp'] if index is not None else 0
         records = []
@@ -304,11 +315,11 @@ class Review:
         self.reset()
         P.hold(self.core, 'RIGHT', 16)
         x, y = P.player_pos(self.core)
-        self.check('ordinary walk travels 20 px in 16 native updates', (x, y) == (FOOT[0] + 20, FOOT[1]))
+        self.check('ordinary walk travels 24 px in 16 native updates', (x, y) == (FOOT[0] + 24, FOOT[1]))
         self.reset()
         P.hold(self.core, ['RIGHT', 'UP'], 16)
         x, y = P.player_pos(self.core)
-        self.check('diagonal walking keeps comparable speed', 13 <= x - FOOT[0] <= 15 and 13 <= FOOT[1] - y <= 15,
+        self.check('diagonal walking keeps comparable speed', 16 <= x - FOOT[0] <= 18 and 16 <= FOOT[1] - y <= 18,
                    dict(x=x, y=y, face=P.actor(self.core, 0)['facing']))
         self.reset(2)
         self.tick('RIGHT', 'UP')
@@ -317,8 +328,8 @@ class Review:
         self.reset()
         P.hold(self.core, ['RIGHT', 'L'], 16)
         guarded = P.actor(self.core, 0)
-        self.check('guarded walking holds facing and moves 12 px in 16 updates',
-                   guarded['facing'] == 0 and guarded['x'] == FOOT[0] + 12, guarded)
+        self.check('guarded walking holds facing and moves 14 px in 16 updates',
+                   guarded['facing'] == 0 and guarded['x'] == FOOT[0] + 14, guarded)
         self.reset()
         self.tick('R')
         self.check('stationary R does not start a roll', P.actor(self.core, 0)['state'] == PS_NORMAL)
@@ -389,6 +400,88 @@ class Review:
         P.run(self.core, 8)
         self.check('late sword input comes out as the next ordinary attack', P.actor(self.core, 0)['state'] == PS_ATTACK)
 
+    def action_recovery(self):
+        for button, direction, expected in (('B', (), PS_ATTACK), ('R', ('RIGHT',), PS_ROLL)):
+            self.reset(1)
+            self.tick('B')
+            P.run(self.core, 11)
+            self.tick(button, *direction)
+            P.run(self.core, 3)
+            at_recovery = self.core.save_raw_state()
+            settled = P.actor(self.core, 0)
+            self.tick()
+            next_action = P.actor(self.core, 0)
+            self.check(f'{button} pressed during sword recovery starts the next action on release',
+                       settled['state'] == PS_NORMAL and next_action['state'] == expected and
+                       next_action['timer'] == 0, dict(settled=settled, next=next_action))
+            if button == 'R':
+                self.tick('UP')
+                position = P.player_pos(self.core)
+                self.check('a buffered roll retains the directional input when pressed',
+                           position == (FOOT[0] + 3, FOOT[1]), position)
+            else:
+                assert self.core.load_raw_state(at_recovery)
+                P.w8(self.core, self.player + 10, 0)
+                self.tick()
+                self.check('removing the assigned sword cancels the buffered follow-up',
+                           P.actor(self.core, 0)['state'] == PS_NORMAL)
+
+        self.reset(1)
+        self.tick('B')
+        P.run(self.core, 4)
+        self.tick('B')
+        P.run(self.core, 16)
+        self.check('a press during the live cut never repeats the sword automatically',
+                   P.actor(self.core, 0)['state'] == PS_NORMAL)
+
+        self.reset(1, equipment=(6, 1, 5))
+        arrows = P.r8(self.core, self.player + 35)
+        self.tick('A')
+        first = P.r8(self.core, self.player + 35)
+        self.tick('RIGHT', 'R')
+        P.run(self.core, 26)
+        cooldown = P.r8(self.core, self.player + B.PL_COOLDOWN)
+        self.tick('A')
+        self.check('bow recovers during the roll and fires on the first new press',
+                   first == arrows - 1 and cooldown == 0 and
+                   P.r8(self.core, self.player + 35) == arrows - 2, dict(cooldown=cooldown, arrows=arrows))
+
+    def enemy_pacing(self):
+        self.reset(1)
+        bellflower = self.encounter(2, FOOT[0] + 52, FOOT[1])
+        tell = shot = None
+        for age in range(1, 54):
+            self.tick()
+            a = P.actor(self.core, bellflower)
+            if a['state'] == 4 and tell is None:
+                tell = age
+            if any(P.r8(self.core, self.hero + i * P.ACTOR_SIZE) == AK_PROJ for i in range(1, 96)):
+                shot = age
+                break
+        self.check('nearby Bellflower fires on a clear lane after a 12-update tell',
+                   tell is not None and shot is not None and shot - tell == 12,
+                   dict(tell=tell, shot=shot))
+
+        for guarded in (False, True):
+            self.reset(1)
+            moth = self.encounter(1, FOOT[0] + 42, FOOT[1])
+            windup = dive = hit = None
+            hp = P.r16(self.core, self.player)
+            for age in range(1, 82):
+                self.tick('L') if guarded else self.tick()
+                a = P.actor(self.core, moth)
+                if a['state'] == 6 and windup is None:
+                    windup = age
+                if P.r8(self.core, self.hero + moth * P.ACTOR_SIZE + 31) & 8 and dive is None:
+                    dive = age
+                if P.r16(self.core, self.player) < hp and hit is None:
+                    hit = age
+            self.check('Quill Moth tells before its low dive and respects a frontal shield' if guarded else
+                       'Quill Moth warns before a damaging dive on an unguarded player',
+                       windup is not None and dive is not None and dive - windup == 13 and
+                       ((hit is None) if guarded else (hit is not None and hit >= dive)),
+                       dict(tell=windup, dive=dive, hit=hit))
+
     def learned_sword_actions(self):
         skills = P.sym('gLegacyInventory') + 32
         self.fixtures.append(dict(case='learned sword techniques', inventory_field='LegacyInventory.skills',
@@ -442,6 +535,8 @@ class Review:
         self.projectile_reflections()
         self.projectile_depth()
         self.walk_and_roll()
+        self.action_recovery()
+        self.enemy_pacing()
         self.learned_sword_actions()
         self.cream_support()
 

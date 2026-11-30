@@ -77,7 +77,7 @@ typedef int8_t s8; typedef int16_t s16; typedef int32_t s32; typedef u8 bool8;
     declarations.append(without_includes((GAME/'src/legacy_items.h').read_text()))
     declarations.append(without_includes((GAME/'src/legacy_enemies.h').read_text()))
     declarations.append(without_includes((GAME/'src/handoff_events.h').read_text()))
-    declarations.append('HandoffState gHandoffState;')
+    declarations.append('HandoffState gHandoffState; LegacyInventory gLegacyInventory;')
     legacy_enemies = re.search(r'const LegacyEnemyDef gLegacyEnemyDefs\[.*?^};',
                               (GAME/'src/legacy_enemies.c').read_text(), re.M|re.S)[0]
     extra_sheets = sorted(set(re.findall(r'SHEET_\w+', legacy_enemies)) | {'SHEET_HANDOFF_ITEMS'})
@@ -259,8 +259,11 @@ int main(void) {
      }
      CHECK(journal_list_id(0,visible)==-1&&previous==JI_GOLD_RIGHT);
      CHECK(journal_list_found(0)==visible&&journal_items_found()==visible);
+     int archive = 0;
+     for(i=0;i<LI_COUNT;i++) if(gLegacyItemDefs[i].flags & LIF_ARCHIVE) archive++;
+     CHECK(archive==12 && visible==127);
      for(i=0;i<JI_COUNT;i++)journal_note_item(i);
-     CHECK(journal_items_found()==JI_COUNT&&journal_list_found(0)==visible);
+     CHECK(journal_items_found()==JI_COUNT&&journal_list_found(0)==visible+archive);
      for(i=0;i<JOURNAL_ENEMY_COUNT;i++) {CHECK(journal_list_id(1,i)==i);journal_note_enemy(i);}
      CHECK(journal_list_found(1)==JOURNAL_ENEMY_COUNT);
     }

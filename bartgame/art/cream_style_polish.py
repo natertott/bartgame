@@ -16,7 +16,7 @@ if DYNAMIC:
     import cream_dynamic_art as D
 WALLS = D if DYNAMIC else A if STYLE < 3 else B
 WATER_STYLE = 1 if DYNAMIC else STYLE
-PALETTES = {name:list(colors) for name,colors in RIND.items()}
+PALETTES = {name:list(colors) for name,colors in (D.PALETTES if DYNAMIC else RIND).items()}
 PALETTES['cream_water'] = list(W.PALETTE)
 LADDER = 6 if DYNAMIC else L.RECOMMENDED[STYLE]
 

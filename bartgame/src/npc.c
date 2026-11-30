@@ -23,6 +23,8 @@
 #include "journal.h"
 #include "myst.h"
 #include "trading_cards.h"
+#include "legacy_items.h"
+#include "handoff_events.h"
 
 static Actor* sTalking;
 static u8 sDlgState; /* 0 none, 1 text, 2 shop menu, 3 after-menu text */
@@ -390,14 +392,21 @@ static void start_text(const char* s) {
 }
 
 static void talk_sage(void) {
-    Cell* goal = &gWorld.cells[gWorld.goal];
-    (void)goal;
-    if (!(gPl.items & ITEM_BOMBS))
-        start_text("Ahh... you " INK_HIGH "bloomed" INK_BASE ". In the muck, from a seed the dead king swallowed.|The wood above has taken the blight into its heart. " INK_HIGH "Three doors" INK_BASE " it keeps: one cracked, one webbed, one a chasm.|Three trials guard what opens them. Find the old mouths in the wood, and earn their gifts. Cut what you can. " INK_GOLD "R" INK_BASE " rolls. Go up the drain, little bloom.");
-    else if (!(gPl.items & ITEM_CLOAK))
-        start_text("A cracked seal, a pale web, a broken way. Each trial gives a gift for the next barrier.|Tracks remember feet, not promises. A path may lead to treasure, or draw you away. Remember the branches you could not enter.");
-    else
-        start_text("You carry the seed, the flame and the petal. The Heart waits in the deepest glade. Cut it out.");
+    char text[180];
+    static const char forest[] = "Three Forest trials guard the Heart.\nWin each and collect its gift.|";
+    static const char heart[] = "The Heart waits in the deepest glade.\nThe Forest seals know your steps.|";
+    const char* advice = heart;
+    for(int i=0;i<3;i++) {
+        int cell=gWorld.key_cell[i];
+        if(cell>=CELLS||!(gWorld.cells[cell].flags&CF_ITEM_TAKEN)||!(gWorld.myst_flags[cell]&MF_WON)) {
+            advice=forest;
+            break;
+        }
+    }
+    int length=advice==forest?sizeof(forest)-1:sizeof(heart)-1;
+    memcpy(text,advice,length);
+    handoff_chain_text(text+length,sizeof(text)-length);
+    start_text(text);
 }
 
 static const ShopItem sShop[3] = {
@@ -406,49 +415,53 @@ static const ShopItem sShop[3] = {
     { "Arrows", PEDDLER_SAYS("Thorn-tipped, fletched with crow. For the bow.", "Pointy sticks. For your bow."), "A bundle of ten.", 10, F_ITEMS_ARROW10, OWN_ARROWS },
 };
 
+static ShopItem sCounter[ARRAY_COUNT(sShop)];
+
 /* the third ware, arrows, is on the counter once the hero has the bow */
 static void talk_merchant(void) {
-    shop_open(F_FACE_PEDDLER, PEDDLER_SAYS("Fine goods for foul places. Press Select by my counter if you bring cards.", "I sell things. Press Select by my counter to trade cards."), sShop,
+    for (int i = 0; i < ARRAY_COUNT(sShop); i++) {
+        sCounter[i] = sShop[i];
+        sCounter[i].price = handoff_shop_price(sShop[i].price);
+    }
+    shop_open(F_FACE_PEDDLER, PEDDLER_SAYS("Fine goods for foul places. Press Select by my counter if you bring cards.", "I sell things. Press Select by my counter to trade cards."), sCounter,
               (gPl.items2 & ITEM2_BOW) ? 3 : 2);
     sDlgState = 2;
 }
 
 static void finish_shop(int choice) {
-    if (choice == 0) {
-        if (gPl.gilt >= 10) {
-            gPl.gilt -= 10;
-            player_heal(16);
-            sfx_play(SFX_HEART);
-            start_text(PEDDLER_SAYS("Hmph. Chew it, don't savour it. Nothing comes for free in the sewers, little petal.", "Here. Eat it."));
-        } else {
-            start_text(PEDDLER_SAYS("Ten gilt. You have less. Look with your eyes, not your hands.", "Ten gilt. You need more."));
-        }
-    } else if (choice == 1) {
-        if (!(gPl.items & ITEM_BOMBS)) {
-            start_text(PEDDLER_SAYS("Seeds? You would not know how to plant them. Earn the seed trial's gift first.", "Not yet. Do the seed trial first."));
-        } else if (gPl.gilt >= 15) {
-            gPl.gilt -= 15;
-            gPl.bombs += 5;
-            if (gPl.bombs > 30)
-                gPl.bombs = 30;
-            sfx_play(SFX_PICKUP);
-            start_text(PEDDLER_SAYS("Five seeds. Keep them from the damp.", "Five seeds. Boom."));
-        } else {
-            start_text(PEDDLER_SAYS("Fifteen gilt. The dead pay better than you. Everything here is mine, and it stays mine.", "Fifteen gilt. You need more."));
-        }
-    } else if (choice == 2) {
-        if (gPl.gilt >= 10) {
-            gPl.gilt -= 10;
-            gPl.arrows += 10;
-            if (gPl.arrows > 50)
-                gPl.arrows = 50;
-            sfx_play(SFX_PICKUP);
-            start_text(PEDDLER_SAYS("Ten arrows. Aim for the soft parts. Everything has soft parts.", "Ten arrows. Pointy end first."));
-        } else {
-            start_text(PEDDLER_SAYS("Ten gilt the bundle. Come back when the dead have paid you.", "Ten gilt. You need more."));
-        }
-    } else {
+    if (choice < 0 || choice >= ARRAY_COUNT(sShop)) {
         sDlgState = 0;
+        return;
+    }
+    if ((choice == 0 && gPl.hp >= gPl.hp_max) ||
+        (choice == 1 && (gPl.items & ITEM_BOMBS) && gPl.bombs >= legacy_bomb_capacity()) ||
+        (choice == 2 && gPl.arrows >= legacy_arrow_capacity())) {
+        start_text(choice == 0 ? "You're in full bloom. Save your gilt." :
+                   choice == 1 ? "Your seed bag is full. Come back after a good loud bang." :
+                                 "No room in that quiver. Keep your gilt.");
+        return;
+    }
+    if (choice == 1 && !(gPl.items & ITEM_BOMBS)) {
+        start_text("Those seeds need a bag. Earn one at the seed trial.");
+        return;
+    }
+    if (gPl.gilt < sCounter[choice].price) {
+        start_text("I count every coin, petal. Come back with a little more gilt.");
+        return;
+    }
+    gPl.gilt -= sCounter[choice].price;
+    if (choice == 0) {
+        player_heal(16);
+        sfx_play(SFX_HEART);
+        start_text("There. Colour in your cheeks again.");
+    } else if (choice == 1) {
+        legacy_item_grant(LI_BOMBS5, 1);
+        sfx_play(SFX_PICKUP);
+        start_text("Seeds for your bag. Keep them out of the damp.");
+    } else {
+        legacy_item_grant(LI_ARROWS10, 1);
+        sfx_play(SFX_PICKUP);
+        start_text("Fresh thorns. Aim for the soft parts.");
     }
 }
 

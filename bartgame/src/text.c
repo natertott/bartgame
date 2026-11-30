@@ -195,6 +195,9 @@ void face_draw(int x, int y, int prio) {
 #define FACE_Y 108
 
 static Canvas sTbCanvas, sTbName;
+/* Text is consumed across frames. Copy dialogue composed by a caller in
+   work RAM before that caller returns. Cartridge strings remain resident. */
+static char sTbMessage[768] EWRAM_BSS;
 static const char* sTbText;
 static const char* sTbPos; /* the next letter to type */
 u8 gTbActive;              /* probes read it */
@@ -224,6 +227,15 @@ void textbox_open_named(const char* name, int face, const char* s) {
     sTbFace = face;
     if (face >= 0)
         face_load(face);
+    if ((u32)s < 0x08000000u) {
+        unsigned n = 0;
+        while (n < sizeof(sTbMessage) - 1 && s[n]) {
+            sTbMessage[n] = s[n];
+            n++;
+        }
+        sTbMessage[n] = 0;
+        s = sTbMessage;
+    }
     sTbText = s;
     sTbPos = s;
     gTbActive = 1;
@@ -373,7 +385,7 @@ static void shop_row(int i) {
     ui_frame(gBg3, UI_BG3, SH_ROW_X, SH_ROW_Y(i), SH_ROW_W, 2, i == sShopCursor ? FR_SROW : FR_ROW);
     gBg3Dirty = 1;
     vwf_clear(c, 0);
-    vwf_text(c, 6, 4, it->name, UI_INK_CREAM);
+    vwf_text(c, 6, 4, it->name, i == sShopCursor ? UI_INK_HIGH : UI_INK_CREAM);
     vwf_num(buf, it->price, 0);
     w = vwf_width(buf);
     vwf_kit_px(c, 75 - w, 3, UI_COIN, 0);
@@ -413,7 +425,7 @@ void shop_open(int face, const char* greet, const ShopItem* items, int n) {
     ui_backdrop_open();
     ui_frame(gBg3, UI_BG3, 0, 0, 30, 20, FR_PANEL);
     /* the keeper's face, and their words in a bubble that points at it */
-    ui_frame(gBg3, UI_BG3, 1, 1, 7, 7, FR_SEL);
+    ui_frame(gBg3, UI_BG3, 1, 1, 7, 7, FR_PANEL);
     ui_frame(gBg3, UI_BG3, 10, 1, 19, 5, FR_BUB);
     ui_tile(gBg3, UI_BG3, 9, 3, UI_BUB_TAIL, 0);
     ui_tile(gBg3, UI_BG3, 10, 3, UI_BUB_JOIN, 0);
@@ -480,11 +492,10 @@ void shop_update(void) {
 }
 
 void shop_draw(void) {
-    static const u8 nudge[4] = { 0, 1, 2, 1 };
     int i;
     if (!sShopActive)
         return;
-    draw_sprite(14 + nudge[(gFrame >> 3) & 3], SH_ROW_Y(sShopCursor) * 8 + 4, SHEET_UIMARKS, OBJ_TILE_UI, F_UIMARKS_PICK, 0, 0, PAL_OBJ_UI);
+    draw_sprite(14, SH_ROW_Y(sShopCursor) * 8 + 4, SHEET_UIMARKS, OBJ_TILE_UI, F_UIMARKS_PICK, 0, 0, PAL_OBJ_UI);
     face_draw(SH_FACE_X, SH_FACE_Y, 0);
     for (i = 0; i < sShopCount; i++)
         draw_sprite(SH_ICON_X, SH_ROW_Y(i) * 8, SHEET_ITEMS, sShopIconTile, sShopItems[i].icon, 0, 0, items_frame_pal[sShopItems[i].icon]);
@@ -678,16 +689,16 @@ static void hud_assignment(int x,int slot,bool8 pressed) {
     int px,py;
     vitals_line(x+1,2,x+7,12,VI_OUTLINE);
     vitals_line(x,4,x+8,10,VI_OUTLINE);
-    vitals_line(x+1,3,x+7,11,pressed?VI_GOLD:VI_EMPTY);
-    vitals_line(x+2,2,x+6,2,pressed?VI_IVORY:VI_GOLD);
-    vitals_line(x,5,x,9,pressed?VI_GOLD_LIGHT:VI_GOLD_DARK);
-    vitals_line(x+8,5,x+8,9,VI_GOLD_DARK);
+    vitals_line(x+1,3,x+7,11,pressed?VI_IVORY:VI_BROWN);
+    vitals_line(x+2,2,x+6,2,pressed?VI_GOLD_LIGHT:VI_GOLD);
+    vitals_line(x,5,x,9,pressed?VI_IVORY:VI_GOLD_DARK);
+    vitals_line(x+8,5,x+8,9,pressed?VI_GOLD:VI_GOLD_DARK);
     for(py=0;py<7;py++)for(px=0;px<5;px++)
         if(letters[slot][py]&(16>>px))
-            vwf_pixel(&sPurse,x+2+px,4+py,pressed?VI_OUTLINE:VI_TEXT);
+            vwf_pixel(&sPurse,x+2+px,4+py,pressed?VI_OUTLINE:VI_IVORY);
     if(pressed) {
-        vwf_pixel(&sPurse,x+7,3,VI_IVORY);
-        vwf_pixel(&sPurse,x+8,4,VI_GOLD_LIGHT);
+        vwf_pixel(&sPurse,x+7,3,VI_GOLD_LIGHT);
+        vwf_pixel(&sPurse,x+8,4,VI_IVORY);
     }
 }
 

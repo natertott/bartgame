@@ -227,6 +227,9 @@ static void draw_header(void) {
     bg0_canvas(&tabs, 1, 2, 26, 2);
     for (int i = 0; i < TAB_COUNT; i++) {
         centered(&tabs, i * 56, 3, 56, sTabs[i], i == gArcadePage ? IVORY : GOLD);
+        if (i == gArcadePage) {
+            for (int x = 20; x < 36; x++) vwf_pixel(&tabs, i * 56 + x, 13, IVORY);
+        }
     }
     vwf_flush(&tabs, FALSE);
 }
@@ -244,6 +247,9 @@ static void draw_index(const Exhibit* selected) {
     for (int row = 0; row < ROWS && gArcadeTop + row < gArcadeCount; row++) {
         int index = gArcadeTop + row;
         const Exhibit item = exhibit(sOrder[index]);
+        if (index == gArcadeCursor) {
+            for (int y = 12; y <= 18; y++) vwf_pixel(&list, 0, y + 16 * row, IVORY);
+        }
         if (item.found) {
             vwf_pixel(&list, 1, 15 + 16 * row, GOLD);
             vwf_pixel(&list, 2, 14 + 16 * row, GOLD);

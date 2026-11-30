@@ -102,6 +102,7 @@ void handoff_resume_regional(bool8 legacy);
 void handoff_notify(int kind,int area,int cell,int item);
 void handoff_tile_cleared(int tx,int ty);
 void handoff_tool_box(int kind,int x0,int y0,int x1,int y1);
+void handoff_cargo_depart(void);
 void handoff_cargo_thrown(Actor* object);
 bool8 handoff_cargo_land(Actor* object);
 void handoff_on_enemy_killed(int type,int px,int py);

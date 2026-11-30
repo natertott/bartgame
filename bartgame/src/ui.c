@@ -15,10 +15,10 @@ static const u8 sFrames[][4] = {
     /* corner, edge, side, fill (0xFF: leave what is there) */
     { UI_PANEL_TL, UI_PANEL_T, UI_PANEL_L, UI_FILL },
     { UI_SLOT_TL, UI_SLOT_T, UI_SLOT_L, UI_SLOT_FILL },
-    { UI_SEL_TL, UI_SEL_T, UI_SEL_L, UI_SLOT_FILL },
+    { UI_SEL_TL, UI_SEL_T, UI_SEL_L, UI_FOCUS_FILL },
     { UI_EMPTY_TL, UI_EMPTY_T, UI_EMPTY_L, 0xFF },
     { UI_ROW_TL, UI_ROW_T, UI_ROW_L, UI_SLOT_FILL },
-    { UI_SROW_TL, UI_SROW_T, UI_SROW_L, UI_SLOT_FILL },
+    { UI_SROW_TL, UI_SROW_T, UI_SROW_L, UI_FOCUS_FILL },
     { UI_BUB_TL, UI_BUB_T, UI_BUB_L, UI_BUB_FILL },
     { UI_HUD_TL, UI_HUD_T, UI_HUD_L, UI_FILL },
 };

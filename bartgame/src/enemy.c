@@ -28,7 +28,7 @@
 
 const EnemyDef gEnemyDefs[EN_EXISTING_COUNT] = {
     [EN_BEETLE] = { SHEET_BEETLE, 2, Q8(0.5), 2, HB_SMALL, AF_HITTABLE | AF_HURTS, 0 },
-    [EN_BAT] = { SHEET_BAT, 2, Q8(1.0), 2, HB_SMALL, AF_HITTABLE | AF_HURTS | AF_FLYING | AF_PRIO1, 0 },
+    [EN_BAT] = { SHEET_BAT, 2, Q8(1.0), 2, HB_SMALL, AF_HITTABLE | AF_FLYING | AF_PRIO1, 0 },
     [EN_SPITTER] = { SHEET_SPITTER, 2, Q8(0.375), 2, HB_MED, AF_HITTABLE | AF_HURTS, 1 },
     [EN_SLIME] = { SHEET_SLIME, 4, Q8(0.125), 2, HB_MED, AF_HITTABLE | AF_HURTS, 1 },
     [EN_KNIGHT] = { SHEET_KNIGHT, 10, Q8(0.375), 4, HB_TALL, AF_HITTABLE | AF_HURTS | AF_SOLID, 2 }, /* five sword hits */
@@ -428,10 +428,25 @@ static void beetle_update(Actor* e) {
     }
 }
 
+static void bat_move(Actor* e, int speed, int dir) {
+    actor_move_free(e, speed, dir);
+    int px = PX(e->x), py = PX(e->y);
+    if (px < 24 || px > room_px_w() - 24 || py < 40 || py > room_px_h() - 16) {
+        e->dir = (e->dir + 16) & 31;
+        e->x = Q16(CLAMP(px, 24, room_px_w() - 24));
+        e->y = Q16(CLAMP(py, 40, room_px_h() - 16));
+    }
+}
+
 static void bat_update(Actor* e) {
+    int distance = actor_dist2(e, gPlayer);
+    e->flags &= ~AF_HURTS;
     switch (e->state) {
         case ES_REST:
+            e->z = Q16(12);
             e->frame = F_BAT_REST;
+            if (distance <= 64 * 64 && e->timer > 21)
+                e->timer = 8 + (e->timer & 7);
             if (--e->timer == 0) {
                 e->state = ES_FLY;
                 e->timer = 60 + rand_range(60);
@@ -440,21 +455,19 @@ static void bat_update(Actor* e) {
             }
             break;
         case ES_FLY: {
-            /* wobble around the heading, re-aim at the player now and then */
+            if (distance <= 36 * 36 && actor_combat_layer(e, gPlayer)) {
+                e->state = ES_WINDUP;
+                e->timer = 12;
+                e->dir = toward_player_dir(e);
+                e->frame = F_BAT_FLY2;
+                break;
+            }
             e->v[0] += 3;
             int wob = (SIN(e->v[0] * 8) * 4) >> 14;
             if ((e->timer & 15) == 0)
                 e->dir = toward_player_dir(e);
-            int d = (e->dir + wob) & 31;
-            actor_move_free(e, Q8(1.0), d);
-            /* keep inside the room */
-            int px = PX(e->x), py = PX(e->y);
-            if (px < 24 || px > room_px_w() - 24 || py < 40 || py > room_px_h() - 16) {
-                e->dir = (e->dir + 16) & 31;
-                e->x = CLAMP(px, 24, room_px_w() - 24) << 16;
-                e->y = CLAMP(py, 40, room_px_h() - 16) << 16;
-            }
-            e->z = Q16(12) + ((SIN(gFrame * 6) * 4) >> 14 << 16);
+            bat_move(e, Q8(1.0), (e->dir + wob) & 31);
+            e->z = Q16(11 + ((SIN(gFrame * 6) * 2) >> 14));
             e->frame = (gFrame & 4) ? F_BAT_FLY1 : F_BAT_FLY2;
             if (--e->timer == 0) {
                 e->state = ES_REST;
@@ -462,16 +475,66 @@ static void bat_update(Actor* e) {
             }
             break;
         }
+        case ES_WINDUP:
+            /* Held wings and position make the dive's approach readable. */
+            e->z = Q16(12);
+            e->frame = F_BAT_FLY2;
+            if (--e->timer == 0) {
+                e->state = ES_SWING;
+                e->timer = 16;
+            }
+            break;
+        case ES_SWING:
+            e->z = Q16(6);
+            e->frame = F_BAT_FLY1;
+            bat_move(e, Q8(2.375), e->dir);
+            if (!room_solid_px(PX(e->x), PX(e->y) - 4))
+                e->flags |= AF_HURTS;
+            if (--e->timer == 0) {
+                e->state = ES_RECOVER;
+                e->timer = 30;
+            }
+            break;
+        case ES_RECOVER:
+            bat_move(e, Q8(0.5), e->dir);
+            e->z = MIN(Q16(12), e->z + Q16(0.5));
+            e->frame = (gFrame & 4) ? F_BAT_FLY1 : F_BAT_FLY2;
+            if (--e->timer == 0) {
+                e->state = ES_FLY;
+                e->timer = 60 + rand_range(60);
+                e->dir = toward_player_dir(e);
+            }
+            break;
     }
 }
 
-/* The Octorok port. Walk 30/60/60/90 frames in a 4-way direction, pause
-   24..80, and at a walk's end spit if facing the player, 3 in 4. */
+/* The seed follows a straight lane. A clear lane earns the existing tell
+   and committed shot, even while the Bellflower is between patrol turns. */
+static bool8 spitter_try_shot(Actor* e) {
+    int dx = PX(gPlayer->x) - PX(e->x), dy = PX(gPlayer->y) - PX(e->y);
+    int dir = ABS(dx) > ABS(dy) ? (dx > 0 ? DIR_E : DIR_W) : (dy > 0 ? DIR_S : DIR_N);
+    int distance = MAX(ABS(dx), ABS(dy));
+    if (distance < 20 || distance > 104 || MIN(ABS(dx), ABS(dy)) > 14 ||
+        !actor_combat_layer(e, gPlayer)) return FALSE;
+    int sx = dir == DIR_E ? 1 : dir == DIR_W ? -1 : 0;
+    int sy = dir == DIR_S ? 1 : dir == DIR_N ? -1 : 0;
+    int px = PX(e->x), py = PX(e->y) - 4;
+    for (int along = 8; along < distance; along += 8) {
+        if (room_solid_px(px + along * sx, py + along * sy))
+            return FALSE;
+    }
+    e->dir = dir;
+    e->facing = dir_to_facing(dir);
+    e->state = ES_SPIT;
+    e->timer = 24;
+    return TRUE;
+}
+
 static void spitter_update(Actor* e) {
     static const u8 walk_dur[4] = { 30, 60, 60, 90 };
     switch (e->state) {
         case ES_IDLE:
-            if (--e->timer == 0) {
+            if (--e->timer == 0 && !spitter_try_shot(e)) {
                 e->state = ES_WALK;
                 e->timer = handoff_enemy_fire_delay(walk_dur[rand_range(4)]);
                 /* turn: toward the player half the time, else random */
@@ -485,15 +548,12 @@ static void spitter_update(Actor* e) {
                 e->dir = (e->dir + 16) & 31;
                 e->facing = dir_to_facing(e->dir);
             }
-            if (--e->timer == 0) {
-                int faces = (toward_player_4(e) == e->dir);
-                if (faces && (rand_range(4) != 0)) {
-                    e->state = ES_SPIT;
-                    e->timer = 24;
-                } else {
-                    e->state = ES_IDLE;
-                    e->timer = handoff_enemy_fire_delay(24 + rand_range(57));
-                }
+            e->timer--;
+            if ((e->timer & 15) == 0 && spitter_try_shot(e))
+                break;
+            if (!e->timer) {
+                e->state = ES_IDLE;
+                e->timer = handoff_enemy_fire_delay(24 + rand_range(57));
             }
             break;
         case ES_SPIT:
@@ -658,6 +718,13 @@ static void enemy_common(Actor* e) {
     /* knockback overrides the AI's movement */
     if (e->kb_timer) {
         e->kb_timer--;
+        if (e->type == EN_BAT) {
+            e->flags &= ~AF_HURTS;
+            if (e->state == ES_WINDUP || e->state == ES_SWING) {
+                e->state = ES_RECOVER;
+                e->timer = 30;
+            }
+        }
         if (e->type >= EN_PROTO_ROPE) {
             enemy_prototypes_recoil(e);
             return;

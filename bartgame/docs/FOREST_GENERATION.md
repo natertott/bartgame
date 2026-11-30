@@ -6,9 +6,10 @@ All three item barriers remain unavoidable on the route to the Heart.
 
 ## Pacing a run
 
-`world_generate(seed)` uses the balanced profile. Developers can call
-`world_generate_tuned(seed, &world_profiles[WORLD_FOCUSED])` (or BALANCED /
-WANDERING). The knobs are in `WorldTuning`, in `src/world.h`:
+New games use the Focused profile, with shorter routes between the three
+trials and the Heart. Continuing a run loads its saved maze. The developer
+entry point `world_generate(seed)` uses Balanced by default. `WorldTuning`
+in `src/world.h` defines the profiles available to `world_generate_tuned()`.
 
 | Profile | Required room crossings | Minimum off-spine reward detours | Minimum optional rooms |
 | --- | --- | --- | --- |
@@ -47,6 +48,12 @@ item grants once. Optional combat mysteries retain their sealed-until-won
 exit. No mandatory reward is placed in an optional item-gated pocket.
 
 ## Rooms and wayfinding
+
+For a few moments on room entry, the HUD points toward the current exits
+and any unclaimed required trial. The markers use the actual room approaches,
+including routes without dirt. A trial seal names the coordinates of the
+required reward. Open the Map in the Pack to find that room. The Drain
+Wizard explains the Forest trials and gives the current First Seals clue.
 
 Clearings have rounded boundaries around reserved through-routes. Water
 follows a continuous watershed, with a connected basin where space allows.

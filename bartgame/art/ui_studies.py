@@ -55,17 +55,60 @@ def geometry_recipe(number=None):
 
 
 def appearance_kits(original,index,font):
-    """Three native structures for the selected runtime appearance setting.
-
-    Shape and color remain independent: these preserve semantic indices and
-    never recolor the separately selected Winebound gameplay HUD.
-    """
-    return [kit(original,index,font,style) for style in (6,7,8)]
+    """Quiet continuous rails leave the user's focus on the chosen object."""
+    selected = ('sel', 'srow')
+    structures = []
+    for style, cut in ((6, 2), (7, 0), (8, 4)):
+        tiles = kit(original, index, font, style)
+        for name in tiles:
+            if name.startswith('tabon_'):
+                im, draw = indexed(fill=index['4'])
+                y = 0 if name.endswith('_top') else 7
+                draw.line((0, y, 7, y), fill=index['W'])
+                if '_l_' in name:
+                    draw.line((0, 0, 0, 7), fill=index['G'])
+                tiles[name] = _letters(im,index)
+                continue
+            kind, _, part = name.rpartition('_')
+            if kind == 'empty':
+                im, draw = indexed()
+                if part == 'tl':
+                    draw.line([(1, 4), (1, 1), (4, 1)], fill=index['y'])
+                tiles[name] = _letters(im,index)
+                continue
+            if kind not in ('panel', 'slot', 'row', 'sel', 'srow') or part not in ('tl', 't', 'l'):
+                continue
+            focus = kind in selected
+            field = index['4' if focus else '3' if kind in ('slot', 'row') else '2']
+            im, draw = indexed(fill=field)
+            rim, inner = (index['W'], index['G']) if focus else (index['y'], field)
+            if part == 'tl':
+                if cut:
+                    draw.polygon([(0, 0), (cut, 0), (0, cut)], fill=0)
+                draw.line([(0, 7), (0, cut), (cut, 0), (7, 0)], fill=index['o'])
+                draw.line([(1, 7), (1, cut + 1), (cut + 1, 1), (7, 1)], fill=rim)
+                draw.line([(2, 7), (2, cut + 2), (cut + 2, 2), (7, 2)], fill=inner)
+            elif part == 't':
+                draw.line((0, 0, 7, 0), fill=index['o'])
+                draw.line((0, 1, 7, 1), fill=rim)
+                draw.line((0, 2, 7, 2), fill=inner)
+            else:
+                draw.line((0, 0, 0, 7), fill=index['o'])
+                draw.line((1, 0, 1, 7), fill=rim)
+                draw.line((2, 0, 2, 7), fill=inner)
+            tiles[name] = _letters(im, index)
+        structures.append(tiles)
+    return structures
 
 
 def appearance_palette_colors():
     """Wine, moss and ivory semantic color roles, each at RGB555 precision."""
-    return [['#000000']+[THEMES[style][key] for key in KEYS] for style in (6,7,8)]
+    surfaces = (
+        ('#101018','#181420','#241c2c','#352939','#62404d','#52404b','#9c785c','#e8bf80','#fff2d5','#f1dfc8','#c2ab9d','#fff2dc','#f39288','#ead5b0','#332329'),
+        ('#101a1b','#162020','#1d2b2a','#2d3b34','#45604d','#475543','#839274','#dfc78e','#fff3d0','#e8e6cd','#b2bda5','#fffae5','#ee9682','#e5dbb8','#28372d'),
+        ('#141b27','#202638','#293244','#39465b','#555e79','#50576b','#8b97ac','#ded1b4','#fff3db','#edeafa','#bec5d2','#fffdfa','#ffa99e','#ebe1cb','#303747'),
+    )
+    return [['#000000']+[q(color) for color in roles] for roles in surfaces]
 
 
 def appearance_marks(original,index,font,tiles):
@@ -73,6 +116,11 @@ def appearance_marks(original,index,font,tiles):
     out=[]
     for style,kit_ in zip((6,7,8),appearance_kits(tiles,index,font)):
         markers=marks(original,index,style)
+        im,draw=indexed()
+        draw.polygon([(0,0),(7,3),(7,4),(0,7)],fill=index['o'])
+        draw.polygon([(1,1),(6,3),(6,4),(1,6)],fill=index['W'])
+        draw.line((2,3,5,3),fill=index['G'])
+        markers['pick']=_letters(im,index)
         for name in ('badge_a','badge_b','badge_l'):markers[name]=kit_[name]
         assert set(markers)==set(original)
         out.append({name:markers[name] for name in original})
@@ -317,8 +365,8 @@ def kit(original,index,font,style):
         part=name.rsplit('_',1)[-1]
         if part in ('tl','t','l') and name.startswith(('panel_','slot_','sel_','empty_','row_','srow_','bub_','hud_')):
             result[name]=frame_tile(name,i,style);continue
-        if name in ('fill','slot_fill','bub_fill'):
-            d.rectangle((0,0,7,7),fill=i['p'] if name=='bub_fill' else i['3'] if name=='slot_fill' else i['2'])
+        if name in ('fill','slot_fill','bub_fill','focus_fill'):
+            d.rectangle((0,0,7,7),fill=i[{'fill':'2','slot_fill':'3','bub_fill':'p','focus_fill':'4'}[name]])
         elif name.startswith(('plate_','tab_','tabon_')):
             active=name.startswith('tabon');end='_l_' in name;top=name.endswith('top')
             bg=i['3'] if not active else i['2'];d.rectangle((0,0,7,7),fill=bg)

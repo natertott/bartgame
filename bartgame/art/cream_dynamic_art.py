@@ -14,6 +14,34 @@ import cream_polish_ladders as _CLIMBS
 import cream_polish_water as _WATER
 
 PALETTES = {name:list(bank) for name,bank in _RIND.items()}
+PALETTES.update({
+    # Sunlit tops, with separate banks for the face of the cliffs. Preserve
+    # the original roles that name the top lip, moss and active infection.
+    'cream_floor0': ['#000000','#282830','#585060','#a09070',
+                     '#d8c090','#e0d0a0','#f0e0b0','#f8e8c0',
+                     '#f8f0d0','#385848','#587050','#789068',
+                     '#504058','#786080','#b088b0','#f8f0d8'],
+    'cream_floor1': ['#000000','#282830','#505060','#988870',
+                     '#c8b088','#d8c098','#e0d0a8','#f0e0b8',
+                     '#f8e8c8','#385850','#507860','#789078',
+                     '#504058','#806080','#b880b0','#f8f0d8'],
+    'cream_floor2': ['#000000','#281830','#484058','#988078',
+                     '#c8a890','#d8b8a0','#e0c8a8','#f0d8b8',
+                     '#f8e8c8','#384840','#506858','#788870',
+                     '#583058','#884888','#d078d0','#f8e0f0'],
+    'cream_cliff0': ['#000000','#182830','#283848','#384858',
+                     '#506878','#708890','#98a8a0','#c0c0a8',
+                     '#e0d0b0','#284838','#507058','#80a070',
+                     '#383048','#684878','#a078a8','#f8f0d8'],
+    'cream_cliff1': ['#000000','#182830','#283838','#385050',
+                     '#507068','#789088','#98a898','#c0c0a0',
+                     '#e0d0b0','#284840','#507868','#80a078',
+                     '#403048','#705078','#b078b8','#f8f0d8'],
+    'cream_cliff2': ['#000000','#201828','#382838','#483850',
+                     '#605070','#887088','#a88898','#c8a8a0',
+                     '#e8c8b0','#304038','#506048','#809068',
+                     '#582858','#904890','#d078d8','#f8e0f0'],
+})
 PALETTES['cream_water'] = list(_WATER.PALETTE)
 SPECS = tuple(dict(spec) for spec in _WEATHERED.SPECS)
 STYLE_NAME = 'Weathered Curdstone / continuous strata'

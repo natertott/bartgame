@@ -15,6 +15,7 @@ import traceback
 
 import critical_path as C
 import probe as P
+from release_boundary_review import text_message
 from trading_cards_native import CardReview, SHA, SRAM, loot_roll
 
 
@@ -309,6 +310,36 @@ class TrophyReview(CardReview):
                    P.r8(continued, difficulty) == 2 and not self.value(continued, 'gStartingDraft'),
                    self.state(continued))
 
+    def save_expedition(self):
+        c = self.start('explicit-save-fresh-run', seed=self.args.seed)
+        seed = P.sym('gGame') + self.game_fields['seed']
+        deaths = P.sym('gGame') + self.game_fields['deaths']
+        owned = self.address('LegacyInventory', 'owned')
+        money = self.wallet(c)
+        gear = self.raw(c, owned, 16)
+        self.check('the fresh expedition has neither an earlier checkpoint nor a death',
+                   not P.r8(c, self.has_checkpoint) and P.r16(c, deaths) == 0)
+        self.open_case(c)
+        self.press(c, 'START', 2, 12)
+        self.check('Start at the case opens Run Options', self.mode(c) == 10, self.state(c))
+        self.press(c, 'DOWN', 2, 8)
+        self.press(c, 'DOWN', 2, 8)
+        self.press(c, 'A', 2, 12)
+        self.check('the third Run Options row confirms the actual expedition save',
+                   self.seen_frames(c, 90, lambda: 'Expedition saved.' in text_message(c)),
+                   self.state(c))
+        self.shot(c, '11-expedition-saved')
+        sram = self.raw(c, SRAM, 32768)
+        cold = self.fresh('explicit-save-cold-title', sram, start=False)
+        self.check('the cold title offers Continue after saving without a death',
+                   bool(P.r8(cold, self.has_checkpoint)))
+        self.press(cold, 'START', 2, 12)
+        self.settle(cold, DRAIN)
+        self.check('Continue retains the exact expedition seed, chosen gear and gilt',
+                   P.r32(cold, seed) == self.args.seed and self.raw(cold, owned, 16) == gear
+                   and self.wallet(cold) == money and not P.r16(cold, deaths)
+                   and not self.value(cold, 'gStartingDraft'), self.state(cold))
+
     def run_case(self):
         c = self.start('live-trophy-case', seed=self.args.seed)
         self.browse(c)
@@ -344,12 +375,16 @@ def main():
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--seed', type=lambda value: int(value, 0), default=0xb4a7)
+    parser.add_argument('--expedition-save', action='store_true',
+                        help='Also test the Field Guide Edition Run Options save command')
     args = parser.parse_args()
     review = TrophyReview(args)
     error = None
     try:
         review.configure(args.bundle)
         review.run_case()
+        if args.expedition_save:
+            review.save_expedition()
     except Exception:
         error = traceback.format_exc()
         raise

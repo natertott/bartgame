@@ -15,6 +15,8 @@ sealed case that keeps their names and artwork hidden.
 | Select | Toggle All entries / Found only | |
 | Start | Open Run Options | |
 
+Under **Run Options**, **Save expedition** writes the current gear and route to the cartridge. **Continue** resumes that journey in the Drain. A fresh profile has 127 item exhibits. A returning profile can also display up to twelve retired reward records it had already discovered.
+
 ## Reference study
 
 | Reference | Observed interface | BARTGAME application |

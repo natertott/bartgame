@@ -107,7 +107,7 @@ static void field_board_setup(void){
  gHandoffBoardPlayer=handoff_puzzle(gHandoffPuzzleIndex)->entry;gHandoffPushes=gHandoffBoardSolved=0;
 }
 static void field_quest_start(void){
- HandoffQuest*q=&gHandoffState.quest;char message[300];char*p;int kind=r.plan.quest_kind;
+ HandoffQuest*q=&gHandoffState.quest;char message[300],*p;int kind=r.plan.quest_kind;
  if(!kind||kind==RC_NONE)return;
  clear_bytes(q,sizeof(*q));q->kind=kind;q->state=1;q->difficulty=gHandoffState.difficulty;
  q->stake=q->difficulty<4?0:q->difficulty<8?1:q->difficulty<12?2:3;
@@ -127,8 +127,10 @@ static void field_quest_start(void){
  if(kind==HQ_BLOCKS){field_board_setup();if(!r.board){q->state=0;say("The stones need a wider clearing. The route remains open; return after exploring another approach.");return;}}
  if(kind==HQ_COURIER)q->cargo_held=1;
  p=cat(message,"Quest accepted. Failure costs ");p=cat(p,q->stake==0?"nothing":q->stake==1?"up to 50 gilt":q->stake==2?"up to 100 gilt and half health":"up to 200 gilt, half health and one good charm");p=cat(p,". ");
- p=cat(p,kind==HQ_POT?"Search these marked pots with your sword.":kind==HQ_HUNT?"Defeat the pack within 30 seconds.":kind==HQ_SCAV?"Follow the glint. Catch it, cut its cover, or dig its earth.":kind==HQ_STEALTH?"Reach the far seal without entering the watchers' sight.":kind==HQ_CARRY?"A lifts the sound pot. Carry it through two ambushes to the receiver. Recover it if thrown.":kind==HQ_COURIER?"Carry this parcel to the messenger beside the other region's arrival.":"Push the field stones to open the marked goal. Select safely resets them.");
- if(kind==HQ_COURIER){p=cat(p," Destination: ");p=cat(p,q->target_area==AREA_FOREST?"Forest ":"Cream ");p=num(p,q->target_cell%5+1);p=cat(p,",");p=num(p,q->target_cell/5+1);cat(p,".");}
+ if(kind==HQ_COURIER){
+  p=cat(p,q->target_area==AREA_FOREST?"\nTake the Drain's left ladder.\nFind the messenger in Forest ":"\nTake the Drain's right ladder.\nFind the messenger in Cream ");
+  p=num(p,q->target_cell%5+1);p=cat(p,",");p=num(p,q->target_cell/5+1);cat(p,".");
+ }else cat(p,kind==HQ_POT?"Search these marked pots with your sword.":kind==HQ_HUNT?"Defeat the pack within 30 seconds.":kind==HQ_SCAV?"Follow the glint. Catch it, cut its cover, or dig its earth.":kind==HQ_STEALTH?"Reach the far seal without entering the watchers' sight.":kind==HQ_CARRY?"A lifts the sound pot. Carry it through two ambushes to the receiver. Recover it if thrown.":"Push the field stones to open the marked goal. Select safely resets them.");
  say(message);if(kind==HQ_HUNT){cast_wave();field_refill(MIN(4,q->quota));}
 }
 static void field_icon_load(int frame){
@@ -220,17 +222,19 @@ static void regional_enter(int area,int cell){
 static bool8 regional_interact(void){
  HandoffQuest*q=&gHandoffState.quest;int site=r.plan.field_site;
  if(!regional_scene())return FALSE;
- if(field_door(FALSE))return TRUE;
- if(handoff_mobility_interact())return TRUE;
- if(!field_has(PX(gPlayer->x)/16,PX(gPlayer->y)/16))return FALSE;
- if(gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&gHandoffState.contract_target==site&&gRegionalSpots.has_cache&&near(sx(gRegionalSpots.cache.x),sy(gRegionalSpots.cache.y),24)){
+ bool8 in_field=field_has(PX(gPlayer->x)/16,PX(gPlayer->y)/16);
+ if(in_field&&gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&gHandoffState.contract_target==site&&gRegionalSpots.has_cache&&near(sx(gRegionalSpots.cache.x),sy(gRegionalSpots.cache.y),18)){
   int item=gHandoffState.contract_item;if(gHandoffState.contract_step==4)materialize_goal();else give(item);sfx_play(SFX_CHEST);return TRUE;
  }
- if(q->state==2&&q->kind==HQ_COURIER&&q->target_area==gGame.area&&q->target_cell==gGame.cell&&near(sx(r.giver.x),sy(r.giver.y),24)){
+ if(in_field&&q->state==2&&q->kind==HQ_COURIER&&q->target_area==gGame.area&&q->target_cell==gGame.cell&&near(sx(r.giver.x),sy(r.giver.y),18)){
   q->state=3;q->cargo_held=0;RegionalContentPlan origin;
   if(regional_content_get(q->origin_area,q->origin_cell,&origin))HSET(gHandoffState.completed,origin.field_site);
-  gHandoffState.score+=30;refresh_rank();field_reward(1);handoff_notify(HN_QUEST,q->origin_area,q->origin_cell,0);say("A parcel between the wood and the high cliffs. Delivered safely; your reward is here.");return TRUE;
+  gHandoffState.score+=30;refresh_rank();give(random_reward(1));sfx_play(SFX_CHEST);
+  handoff_notify(HN_QUEST,q->origin_area,q->origin_cell,0);say("Parcel delivered. Reward received.");return TRUE;
  }
+ if(field_door(FALSE))return TRUE;
+ if(handoff_mobility_interact())return TRUE;
+ if(!in_field)return FALSE;
  /* A recovered pot takes priority over its giver's reminder. This also
     handles a throw that lands inside the NPC's interaction radius. */
  if(regional_quest_local()&&q->state==2&&q->kind==HQ_CARRY&&q->cargo_ground&&!gPl.carry&&near(q->cargo_x,q->cargo_y,22)){q->cargo_ground=0;q->cargo_held=1;gPl.carry=CARRY_POT;gPlayer->state=PS_LIFT;gPlayer->timer=0;sfx_play(SFX_ITEM);return TRUE;}
