@@ -1,5 +1,9 @@
 # BARTGAME downloads
 
+## Field Guide Edition
+
+[Download the complete edition](field-guide-edition/bartgame-field-guide-edition.zip) · [Playable ROM](field-guide-edition/bartgame-field-guide.gba) · [Illustrated instruction booklet](field-guide-edition/bartgame-instruction-booklet.pdf) · [Cover, trailer, screenshots and test results](field-guide-edition/README.md)
+
 ## The Drain Trophy Case
 
 [Download the playable GBA ROM](https://raw.githubusercontent.com/natertott/bartgame/cream-art-studies/downloads/trophy-case-936db7c9/bartgame-trophy-case.gba).

@@ -462,6 +462,69 @@ class CardReview(Review):
         P.run(c, 45)
         self.check('a defeated golden encounter never respawns on revisit', not marked())
 
+    def run_red_bridge(self):
+        c = self.start('red-bridge', seed=self.args.seed)
+        red = next(plan for plan in self.plans(c) if plan['fusion_color'] == 2)
+        self.loot_card(c, TRADER_REQUESTS[3], loot_roll(TRADER_REQUESTS[3]), {self.forest_boss(c)})
+        self.forest_kills(c, 15, {self.forest_boss(c)})
+        self.plan_room(c, red)
+        spots = P.sym('gRegionalSpots')
+        x, y, width, height = self.raw(c, spots + self.spot_fields['mechanism_rect'], 4)
+        self.check('the Rind Collector shares a live room with a physical red island',
+                   P.r8(c, spots + self.spot_fields['has_mechanism']) and width >= 5 and height == 5,
+                   dict(plan=red, rectangle=[x, y, width, height]))
+
+        remaining = self.address('HandoffState', 'remaining') + red['field_site'] * 2
+        flags = self.address('HandoffState', 'fusion_flags')
+        reward_position = self.spot(c, 'cache')
+        bridge_x, bank_y = (x + 2) * 16 + 8, (y + 4) * 16 + 12
+
+        def bridge_tile():
+            return C.tt_at(c, x + 2, y + 3)
+
+        def island_claimed():
+            return bool(P.r16(c, remaining) & 0x8000)
+
+        def rewards():
+            return [actor for actor in self.actors(c, 6)
+                    if actor['type'] == 22 and (actor['x'], actor['y']) == reward_position]
+
+        def cross_bridge():
+            self.normal(c)
+            self.nav(c, bridge_x, bank_y)
+            P.hold(c, 'UP', 22)
+            P.run(c, 4)
+            return P.player_pos(c)
+
+        locked = bridge_tile()
+        before = cross_bridge()
+        self.check('ordinary walking cannot reach or claim the island before the trade',
+                   before[1] // 16 != y + 2 and not island_claimed() and not rewards()
+                   and not P.r8(c, flags) & 4, before)
+        self.offer(c, 3)
+        self.check('the accepted Blight Heart card raises the real red bridge',
+                   P.r8(c, flags) & 4 and bridge_tile() != locked,
+                   dict(before=locked, after=bridge_tile()))
+        self.shot(c, 'red-bridge-after-trade')
+
+        after = cross_bridge()
+        prize = rewards()
+        self.check('walking across the bridge spawns one real island reward',
+                   after[1] // 16 == y + 2 and island_claimed() and len(prize) == 1,
+                   dict(position=after, rewards=prize))
+        self.shot(c, 'red-island-reward')
+        self.normal(c)
+        self.nav(c, *reward_position)
+        self.check('Bloom collects the real island reward', self.seen_frames(c, 60, lambda: not rewards()))
+        self.settle(c)
+
+        self.load_room(c, 0, 0)
+        self.plan_room(c, red)
+        self.check('the spent card keeps the bridge open on revisit', P.r8(c, flags) & 4 and bridge_tile() != locked)
+        again = cross_bridge()
+        self.check('a second island crossing cannot spawn another reward',
+                   again[1] // 16 == y + 2 and island_claimed() and not rewards(), again)
+
     def run_cards(self):
         c = self.start('card-run', seed=self.args.seed)
         self.check('new run starts with no cards', not any(self.progress(c)['counts']))
@@ -556,12 +619,16 @@ def main():
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--seed', type=lambda value: int(value, 0), default=0xb4a7)
+    parser.add_argument('--red-bridge', action='store_true', help='Verify the Rind Collector bridge and reward in isolation. Seed 1 places the island.')
     args = parser.parse_args()
     review = CardReview(args)
     error = None
     try:
         review.configure(args.bundle)
-        review.run_cards()
+        if args.red_bridge:
+            review.run_red_bridge()
+        else:
+            review.run_cards()
     except Exception:
         error = traceback.format_exc()
         raise

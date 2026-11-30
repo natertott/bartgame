@@ -38,3 +38,6 @@
 /performance-review/validation/regression/pocket_probe.log -whitespace
 /performance-review/validation/regression/revisit_probe.log -whitespace
 /performance-review/validation/regression/runtime.log -whitespace
+
+# Preserve the printable booklet as a byte-exact binary download.
+/downloads/field-guide-edition/*.pdf binary
