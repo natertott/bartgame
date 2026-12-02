@@ -927,7 +927,35 @@ static const char* ms_use(const MenuItem* item){
     if(item==&sKeys[3])return "Back to the Nun.";
     if(item==&sKeys[4])return "Chart every room.";
     if(item==&sKeys[5])return "Show chests, gates.";
-    switch(item->eq){case EQ_SWORD:return "Cut brush. Turn seeds.";case EQ_SHIELD:return "Block frontal attacks.";case EQ_BOMBS:return "Blast cracked stone.";case EQ_LAMP:return "Burn webs and brush.";case EQ_CLOAK:return "Leap pits and chasms.";case EQ_BOW:return "Arrows stop at walls.";case EQ_HUBCAP:return "Return to the Drain.";default:return item->desc;}
+    switch(item->eq) {
+        case EQ_SWORD: return "Cut brush. Turn seeds.";
+        case EQ_SHIELD: return "Block frontal attacks.";
+        case EQ_BOMBS: return "Blast cracked stone.";
+        case EQ_LAMP: return "Burn webs and brush.";
+        case EQ_CLOAK: return "Leap pits and chasms.";
+        case EQ_BOW: return "Arrows stop at walls.";
+        case EQ_HUBCAP: return "Return to the Drain.";
+        case EQ_REMOTE_BOMBS: return "Throw. Press again to blast.";
+        case EQ_LIGHT_ARROW: return "Pierce foes. Uses arrows.";
+        case EQ_BOOMERANG: return "Stun, hit switches, fetch.";
+        case EQ_MAGIC_BOOMERANG: return "Steer in flight. Fetch loot.";
+        case EQ_MIRROR_SHIELD: return "Reflect shots and beams.";
+        case EQ_GUST_JAR: return "Hold to pull. Release to blow.";
+        case EQ_PACCI_CANE: return "Flip foes. Wake spring holes.";
+        case EQ_MOLE_MITTS: return "Hold near soft soil to dig.";
+        case EQ_PEGASUS_BOOTS: return "Hold. Dash over sinking ground.";
+        case EQ_FIRE_ROD: return "Light torches and melt ice.";
+        case EQ_OCARINA: return "Play to return to the Drain.";
+        case EQ_BOTTLE1:
+        case EQ_BOTTLE2:
+        case EQ_BOTTLE3:
+        case EQ_BOTTLE4: return "Catch water or fairies. Drink.";
+        case EQ_GREEN_SWORD: return "Sword Beam at any HP if learned.";
+        case EQ_RED_SWORD: return "Stronger charged spin.";
+        case EQ_BLUE_SWORD: return "Fiercer charged spin.";
+        case EQ_FOUR_SWORD: return "Charge on pads to split.";
+        default: return item->desc;
+    }
 }
 static int ms_count(const MenuItem* item){
     if(item->eq==EQ_BOMBS||item->eq==EQ_REMOTE_BOMBS)return gPl.bombs;

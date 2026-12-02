@@ -78,3 +78,24 @@ the expanded game ahead of replacing already functional, tested presentation.
    have no active callers. Rebuild, recheck the relevant behavior and asset
    contracts, then capture all sprite sheets and a wide set of real play,
    interface, equipment, regional and ending states from the delivered ROM.
+
+## Changes adopted
+
+| Area | Close review and resolution |
+| --- | --- |
+| Title and Bloom | The aqueduct returns at native resolution with a fixed, opaque choice panel over the scenery. The selected option has an ivory field and pointer. Bloom's light face and coral petals stay visible against both Cream limestone and Forest turf. Leaf highlights follow the body and grips. Roll recovery hands off through a grounded pose. The held blade and shield stay on their separately timed runtime sprites. |
+| Bestiary | Reused idle silhouettes made the Octorok windup difficult to call in all directions. The four Octorok families now crouch and flare before a shot. The Reliquary Snout's charged plate and the Confessor's lighter face and offset cape mark their respective preparations. Blade contact and telegraph timing stay synchronized. |
+| Small art | The card portrait's detached Bloom accent is now connected to the flower. The isolated flecks around the sinking-ripple effect move between frames and are deliberate. Six ambient glitter frames match the baseline. The 183 revised enemy, item, effect and map frames contain no single isolated opaque pixels in an eight-neighbor scan. The 122 expanded inventory frames now contain 115 distinct designs, including separate lit lamps, denominations and ammunition bundles. Empty slots and equivalent empty bottles can share art. |
+| Forest and caves | Blight scratches use quieter, connected clusters. Bright edges follow shore, root and ledge forms. The live mystery tile route now uses its own floor and wall treatment. Stone cave, hollow and thicket floors share a readable value range while the architecture and feet remain distinct. Generated layouts, palette bank counts and entrance positions follow the Field Guide. |
+| Curdled Cream | The walking surface has a pale upper bevel. Broad slate layers and bright handholds clarify which faces offer grip. The dark lower eave of a real drop remains distinct from the safe top. Short connected streaks give the one-, two- and three-tile waterfalls a common texture. Trials, required climbs, descent routes and the summit use the same layouts. |
+| Drain | A walkable grate now has continuous crossbars. Bridge abutments meet the floor. Copper lips anchor the falls and ripples spread in small, offset clusters. Bright lettering distinguishes the physical Trophy Case from adjacent brass fittings. The Wizard's flame and portraits retain their established roles. |
+| HUD and interface | Quarter-heart fills prevent a living Bloom from showing an empty last heart. The composed fills use the existing HUD tiles and leave the Trophy Case text allocation available. The Atlas gives the ivory player arrow and mauve split-heart icon different shapes. Long equipment labels and action hints fit the Pack panel. The seed shop communicates the bag prerequisite and shows the carried amount and capacity when available. |
+| Cards and Trophy Case | Each of the 16 cards carries one to four bottom-edge seals alongside its frame color. Traders keep browse, offer and back instructions visible through refusals. A matching offer has a bright outline and a one-copy explanation. The Trophy Case uses a stronger selection field and a mechanical pointer, short two-line instructions and a full 48-pixel card image. `Copies` sits within the plaque's drawable area and records stay visible after all copies have been traded. |
+| Maintenance | Five verification sources now live under `tools/host`, where a clean build preserves them. `roomdump.py` honors the requested cell and draws the active BG tilemaps. A broken and unreferenced folk preview wrapper was removed with its historical revision recorded. The Bloom test reads the deployed seed's current actor type and distinguishes lift updates from adjacent repeated video frames. |
+
+The production static tile counts are 715/768 Forest, 714/1024 Drain,
+859/1024 Cream, and 253/1024 mystery. Existing profile and resident HUD tile
+limits still apply. The chosen render paths and the stills were tested on mGBA
+0.10.5 at 240×160. The gallery includes both ordinary play and test views of
+particular combat states, loot rolls, seeded rooms or long inventory lists.
+Capture records identify those fixtures.

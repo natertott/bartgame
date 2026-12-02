@@ -18,6 +18,7 @@ import bloom_probe as B
 
 FACES=('n','e','s','w')
 KEYS=('UP','RIGHT','DOWN','LEFT')
+OBJ_IMPACT_BOMB = 21  # bomb_throw.h
 checks=[]
 
 
@@ -150,10 +151,25 @@ def depth_and_guard(c,defs):
                 arrow,_=actor_entry(c,3,3)
                 check(d+' released arrow is drawn once at the hand',arrow is not None)
                 if h and arrow:check(d+' released arrow retains hand-side depth',arrow['index']>h['index'] if f==0 else arrow['index']<h['index'])
-        reset(c,defs,f,2);hold(c,'B');c.run_frame();hold(c);P.run(c,2)
-        h=hero(c);bomb,_=actor_entry(c,6,5)
-        check(d+' planted bomb is the real visible object',h is not None and bomb is not None)
-        if h and bomb:check(d+' held bomb uses facing-correct depth',bomb['index']>h['index'] if f==0 else bomb['index']<h['index'])
+        reset(c,defs,f,2)
+        bombs = P.sym('gPl') + 7
+        stock = P.r8(c, bombs)
+        hold(c, 'B')
+        P.run(c, 4)
+        items = B.sheet_metadata(c, defs['SHEET_ITEMS'])
+        tile = (P.r16(c, B.static_symbol('sItemsTile')) & 65535) + defs['F_ITEMS_BOMBS'] * items['frame_tiles']
+        h = hero(c)
+        held = entry(c, tile, items['shape'], items['size'])
+        _, deployed = actor_entry(c, 6, OBJ_IMPACT_BOMB)
+        check(d+' charging displays an unspent bomb in Bloom’s hands',
+              h is not None and held is not None and deployed is None and P.r8(c, bombs) == stock)
+        if h and held:
+            check(d+' held bomb uses facing-correct depth', held['index'] > h['index'] if f == 0 else held['index'] < h['index'])
+        hold(c)
+        P.run(c, 3)
+        bomb, deployed = actor_entry(c, 6, OBJ_IMPACT_BOMB)
+        check(d+' release draws the actual impact bomb and spends one seed',
+              bomb is not None and deployed is not None and P.r8(c, bombs) == stock - 1)
 
 
 def jumps(c,defs):
@@ -192,6 +208,7 @@ def jumps(c,defs):
 
 def lifts(c,defs):
     rows=[]
+    expected_ages = list(range(12))
     for f,d in enumerate(FACES):
         reset(c,defs,f,1);px,py=P.player_pos(c)
         qx,qy=px,py-6
@@ -206,7 +223,10 @@ def lifts(c,defs):
             if tick==0:hold(c)
             trace.append(snapshot(c))
         check(d+' R lifts the actual local bush',any(t['state']==10 for t in trace) and trace[-1]['state']==11 and trace[-1]['carry']==1)
-        check(d+' lift lasts twelve updates',sum(t['state']==10 for t in trace)==12,sum(t['state']==10 for t in trace))
+        # An emulator frame can repeat the entry pose before the clock advances.
+        lift_ages = [t['timer'] for t in trace if t['state'] == 10]
+        check(d+' lift visits twelve consecutive update ages',
+              lift_ages in (expected_ages, [0, *expected_ages]), lift_ages)
         body='E' if f==3 else d.upper()
         expected={defs['F_HERO_LIFT_'+body+str(i)] for i in range(3)}
         check(d+' lift has bend, raise and settle poses',expected<={t['pose'] for t in trace},sorted({t['pose'] for t in trace}))
