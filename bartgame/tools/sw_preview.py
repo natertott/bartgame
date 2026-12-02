@@ -1,5 +1,7 @@
-"""Preview the Drain's hall as painted (art/sw_hall.py), before it is cut
-into metatiles, at 3x, with optional crops.
+"""Preview the archived Drain hall painting from art/sw_hall.py.
+
+This is a source composition from the earlier art pipeline. For the current
+Drain, use the native ROM capture tools.
 
     python3 tools/sw_preview.py OUT.png [--tick T] [--scale 3] [--crop x,y,w,h] [--grid]
 """
@@ -45,4 +47,4 @@ if grid:
                 r, gg, b = px[x, y]
                 px[x, y] = (min(255, r + 60), gg, b)
 im.save(args[0])
-print('wrote', args[0], im.size)
+print('wrote archived Drain source preview', args[0], im.size)

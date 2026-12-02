@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 import forest_trees_terrain as PREVIOUS
 import forest_concepts_v2_terrain as BASE
 import forest_tree_study as TREES
+import forest_cohesion_mystery as MYSTERY
 
 BANKS = BASE.BANKS
 supports = BASE.supports
@@ -25,19 +26,19 @@ def palette(name, variant=1):
         return list(TREE_PALETTE)
     colors = BASE.palette(name, 1)
     if name == 'ground':
-        colors[2:7] = ['#183028', '#284830', '#386840', '#487850', '#689058']
-        colors[7:12] = ['#503820', '#705038', '#987048', '#a88050', '#c0a068']
+        colors[2:7] = ['#203830', '#386048', '#507850', '#608858', '#78a070']
+        colors[7:12] = ['#584030', '#806048', '#a08058', '#b09060', '#c8a870']
     elif name == 'water':
         # The reservoir is blue-green, with short silver/green reflections.
-        colors[2:9] = ['#183040', '#205068', '#286878', '#408898',
-                       '#70b0b8', '#a8d0c8', '#d0e8d8']
+        colors[2:9] = ['#203848', '#286080', '#387890', '#5098a8',
+                       '#78b8c0', '#a8d8d0', '#d0e8d8']
         # Exterior pixels are transparent. These living greens are used only
         # by lily pads, not as a baked green rectangle around every bank.
         colors[9:12] = palette('ground', variant)[3:6]
     elif name == 'decay_mix':
         # Match the ground bank's earth positions exactly. All path stages
         # share native indices/pixel payloads and only their grass changes.
-        colors[3:7] = ['#404838', '#585848', '#686850', '#889068']
+        colors[3:7] = ['#484048', '#605858', '#706858', '#888068']
         ground = palette('ground', variant)
         colors[7:12] = ground[7:12]
         colors[12] = ground[4]
@@ -75,20 +76,20 @@ def _ground(n=0, sick=False, root=False):
     # Few connected, horizontal leaf/soil marks. These source variants are
     # selected spatially by the generator; no every-tile V-shaped glyph.
     if n % 4 == 1:
-        d.line([(3, 10), (5, 9), (7, 10)], fill=3)
-        d.line([(4, 11), (6, 11)], fill=5)
+        d.line([(2, 10), (5, 9), (8, 10)], fill=3)
+        d.line([(3, 9), (5, 9), (6, 8)], fill=5)
     elif n % 4 == 2:
-        d.polygon([(8, 6), (10, 4), (13, 4), (14, 5),
+        d.polygon([(8, 6), (10, 5), (13, 5), (14, 6),
                    (12, 7), (8, 7)], fill=5)
-        d.line([(10, 7), (13, 6)], fill=3)
+        d.line([(10, 7), (12, 7)], fill=3)
     elif n % 4 == 3:
-        d.line([(5, 12), (8, 11), (10, 12)], fill=3)
+        d.line([(6, 12), (8, 12), (9, 11)], fill=3)
     if root:
-        d.line([(1, 13), (4, 11), (8, 12)], fill=7)
-        d.line([(2, 13), (4, 12), (6, 12)], fill=8)
+        d.line([(0, 13), (4, 12), (7, 12), (10, 9), (13, 10)], fill=3)
+        d.line([(6, 12), (8, 10), (8, 7)], fill=5)
         if sick and n % 3 == 0:
-            d.line([(3, 12), (5, 11), (7, 12)], fill=13)
-            d.point((5, 11), fill=14)
+            d.line([(7, 12), (9, 10), (11, 9)], fill=13)
+            d.point((10, 9), fill=14)
     return image
 
 
@@ -98,7 +99,7 @@ def _edge_mask(mask, corners):
     px = result.load()
     # Two to four native pixels of uneven living fringe; connected surfaces
     # do not acquire an outline at an internal metatile seam.
-    depth = (3, 3, 2, 2, 3, 2, 3, 3)
+    depth = (3, 3, 3, 2, 2, 3, 4, 3)
     for y in range(16):
         for x in range(16):
             west, north = x < 8, y < 8
@@ -126,9 +127,9 @@ def path_adjacency(mask, corners=0, sick=False):
             if not fp[x, y]:
                 # Low soil tones attach to the grass lip. Interior travel
                 # stays quiet across adjoining cells and four orientations.
-                if y > 0 and fp[x, y-1] and x % 8 in (1, 2, 3, 4):
+                if y > 0 and fp[x, y-1] and x % 8 in (1, 2, 5, 6):
                     p[x, y] = 8
-                elif x > 0 and fp[x-1, y] and y % 8 in (3, 4, 5):
+                elif x > 0 and fp[x-1, y] and y % 8 in (3, 4):
                     p[x, y] = 10
                 continue
             p[x, y] = 4
@@ -173,12 +174,12 @@ def _water(mask=0, corners=0, phase=0, kind='water'):
     # Small, broad surface sheets rather than vertical roots or a repeated
     # white zig-zag cage. Each eight-pixel quarter remains independently
     # reusable by the 47 valid blob orientations.
-    d.line([(1+phase % 2, 4), (4+phase % 2, 4), (6, 3)], fill=4)
-    d.line([(10, 12), (13, 12), (14-phase % 2, 11)], fill=4)
+    d.line([(1+phase % 2, 4), (3+phase % 2, 3), (6, 3)], fill=4)
+    d.line([(9, 12), (11, 12), (14-phase % 2, 11)], fill=4)
     if phase % 2:
-        d.line([(2, 5), (4, 5)], fill=5)
+        d.line([(2, 4), (4, 4)], fill=5)
     else:
-        d.line([(11, 13), (13, 13)], fill=5)
+        d.line([(10, 12), (12, 12)], fill=5)
     p = image.load()
     for y in range(16):
         for x in range(16):
@@ -246,13 +247,13 @@ def _bridge(vertical=False):
 
 def _ledge(name):
     image, d = _new(fill=4)
-    d.rectangle((0, 4, 15, 12), fill=8)
-    d.line([(0, 4), (4, 3), (7, 4), (12, 3), (15, 4)], fill=7)
-    d.line([(0, 2), (4, 2), (7, 3), (11, 2), (15, 2)], fill=5)
-    d.line([(0, 13), (4, 14), (8, 13), (12, 14), (15, 13)], fill=2)
-    d.line([(3, 6), (5, 6), (5, 10)], fill=9)
-    d.line([(11, 5), (10, 8), (12, 11)], fill=7)
-    d.line([(1, 12), (6, 12), (10, 13), (14, 12)], fill=3)
+    surface = [(0, 3), (4, 3), (8, 2), (11, 2), (15, 3)]
+    d.polygon(surface + [(15, 12), (11, 12), (8, 13), (4, 12), (0, 12)], fill=7)
+    d.polygon([(0, 5), (5, 5), (8, 4), (12, 4), (15, 5),
+               (15, 9), (11, 8), (7, 10), (3, 9), (0, 9)], fill=8)
+    d.line(surface, fill=6)
+    d.line([(0, 13), (4, 13), (8, 14), (12, 13), (15, 13)], fill=2)
+    d.line([(2, 7), (5, 7), (7, 6)], fill=9)
     if name == 'ledge_s_w':
         d.polygon([(0, 0), (3, 0), (3, 4), (2, 7), (3, 11),
                    (2, 14), (0, 15)], fill=4)
@@ -341,6 +342,8 @@ def _group(kind):
 
 @lru_cache(None)
 def _paint(name, phase):
+    if MYSTERY.owns(name):
+        return MYSTERY.paint(name)
     if owns(name):
         return Image.new('P', (16, 16), 0), TREES.PALETTE_NAME
     if name in ('moss0', 'moss1', 'moss2', 'moss_shade'):

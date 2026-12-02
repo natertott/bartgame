@@ -169,7 +169,10 @@ static void exhibit_map(const Exhibit* selected) {
             }
         }
         int side = MAX(width, height);
-        int extent = side <= 16 ? side * 2 : MIN(side, gArcadeDetail ? 48 : 40);
+        /* Keep the card's fine border and letter-sized details at 1:1. */
+        int extent = side;
+        if (gArcadePage != TAB_CARDS)
+            extent = side <= 16 ? side * 2 : MIN(side, gArcadeDetail ? 48 : 40);
         int w = width * extent / side, h = height * extent / side;
         int left = (gArcadeDetail ? 30 : 36) - w / 2;
         int top = 50 - h; /* Pixels bottom-align to the brass shelf at y82. */
@@ -299,8 +302,11 @@ static void draw_notes(const Exhibit* selected) {
     bg0_canvas(&plaque, 2, 12, 8, 3);
     centered(&plaque, 0, 5, 64, status(selected), GOLD);
     if (gArcadePage == TAB_CARDS && selected->found) {
-        int x = vwf_text(&plaque, 2, 18, "Held ", IVORY);
-        number(&plaque, x, 18, trading_card_count(gArcadeEntry), IVORY);
+        char value[12];
+        vwf_num(value, trading_card_count(gArcadeEntry), 0);
+        int start = (64 - vwf_width("Copies ") - vwf_width(value)) / 2;
+        int x = vwf_text(&plaque, start, 14, "Copies ", IVORY);
+        vwf_text(&plaque, x, 14, value, IVORY);
     }
     vwf_flush(&plaque, FALSE);
 
@@ -351,12 +357,12 @@ static void draw_footer(void) {
     Canvas foot;
     if (gArcadeDetail) {
         bg0_canvas(&foot, 5, 17, 19, 2);
-        centered(&foot, 0, sNoteLimit ? 0 : 4, 152, "Left/Right  Exhibit    B  Back", IVORY);
-        if (sNoteLimit) centered(&foot, 0, 8, 152, "Up/Down  Notes", GOLD);
+        centered(&foot, 0, 0, 152, "Left/Right  Exhibit    B  Back", IVORY);
+        centered(&foot, 0, 8, 152, sNoteLimit ? "Up/Down Notes   L/R Tabs" : "L/R Tabs", GOLD);
     } else {
         bg0_canvas(&foot, 2, 17, 26, 2);
-        centered(&foot, 0, 0, 208, "L/R Tabs   Up/Down Browse   A Inspect   B Exit", IVORY);
-        centered(&foot, 0, 8, 208, "Left/Right Page   Select Filter   Start Options", GOLD);
+        centered(&foot, 0, 0, 208, "L/R Tabs   A Inspect   B Exit", IVORY);
+        centered(&foot, 0, 8, 208, "D-pad Browse   Select Filter   Start Options", GOLD);
     }
     vwf_flush(&foot, FALSE);
 }

@@ -462,6 +462,8 @@ Author small icons at their final size rather than clipping large illustrations.
 Verify ten hearts, half/empty hearts, all three equipment slots, zero and maximum
 gilt, conditional ammunition updates, minimap exploration/current-room tracking,
 immediate damage/equipment updates, and contrast on bright and dark areas.
+Fill a visible quarter of a heart when Bloom has a few remaining HP. Keep the
+near-empty state clearly distinct from the empty state.
 
 Five optional interface studies explore thin relic linework, stained vellum,
 black glass, wine-colored reliquary materials and salvaged ledger construction.
@@ -499,6 +501,13 @@ positions. Distinct pictograms, letter cues, outlines and a legend carry the
 meaning together. Selected room, current player, healing and boss markers must
 remain distinguishable. Never pile unrelated events at the room center or
 invent a feature's coordinates. Map/Astrolabe/discovery permissions still apply.
+
+Card rarity keeps its green, cyan, indigo and gold sequence. The illustrated
+card and its thumbnail carry one to four matching seals. Use a readable
+label for rarity wherever cards can be inspected. Put the held copy count in
+the same place while browsing, and keep the action prompt visible after
+refusals. The Trophy Case displays native card art and tracks discoveries
+independently of copies held in the current expedition.
 
 Enemy concepts start from behavior rather than an inherited monster name.
 Give ground pursuit, flight, projectile release, elastic hops and heavy

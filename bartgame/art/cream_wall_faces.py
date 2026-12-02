@@ -13,7 +13,10 @@ def shelf(draw, lip):
     draw.polygon(lip + [(end_x - 2, end_y + 2), (x + 2, y + 2)], fill=5)
     draw.line(lip, fill=6)
     if end_x - x >= 12:
-        draw.line((x + 3, y - 1, x + 7, y - 1), fill=7)
+        draw.line((x + 4, y - 2, x + 8, y - 2), fill=7)
+        draw.line((x + 3, y - 1, x + 8, y - 1), fill=7)
+    else:
+        draw.line((x + 3, y + 2, end_x - 3, end_y + 2), fill=4)
 
 
 def bands():

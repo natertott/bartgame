@@ -83,11 +83,8 @@ static void footer(const char* controls, const char* response) {
     Canvas foot;
     ui_frame(gBg3, UI_BG3, 1, 16, 28, 3, FR_ROW);
     bg0_canvas(&foot, 2, 16, 26, 3);
-    if (response) {
-        vwf_block(&foot, 0, 2, 208, 9, response, UI_INK_GOLD, 2);
-    } else {
-        center(&foot, 7, controls, UI_INK_CREAM);
-    }
+    if (response) center(&foot, 2, response, UI_INK_HIGH);
+    center(&foot, response ? 13 : 7, controls, UI_INK_CREAM);
     vwf_flush(&foot, FALSE);
 }
 
@@ -103,26 +100,29 @@ static void show_portrait(int x, int portrait, int bank, const char* name) {
 
 static void trade(void) {
     static const char* const refusal[] = {
-        "Fine print, wrong frog. Have another look.",
-        "I'd trade for lunch, but this card isn't even edible.",
-        "Tempting. My collection has a different hole in it.",
-        "The card is lovely. The answer is still no."
+        "Wrong card. Check what I want.",
+        "Wrong card for my collection.",
+        "Tempting, but I want the card above.",
+        "Lovely card. I need a different one."
     };
     Canvas choices;
     int offer = gCardUiSelected;
     int wanted = gCardUiRequest;
+    bool8 matches = sOwned && offer == wanted;
+    int offer_frame = FR_SLOT;
+    if (sOwned) offer_frame = matches ? FR_SROW : FR_SEL;
     char number[6];
 
     header("TRADING CARDS");
     show_portrait(1, 0, 0, "Bloom");
     show_portrait(21, sPortrait, 1, sTraderName);
     ui_frame(gBg3, UI_BG3, 9, 3, 12, 6, FR_SLOT);
-    ui_frame(gBg3, UI_BG3, 9, 9, 12, 6, sOwned ? FR_SEL : FR_SLOT);
+    ui_frame(gBg3, UI_BG3, 9, 9, 12, 6, offer_frame);
     bg0_canvas(&choices, 9, 3, 12, 12);
     vwf_text(&choices, 8, 5, "Wants", UI_INK_GOLD);
     thumbnail(wanted, 10, 5, 2);
     vwf_block(&choices, 36, 16, 55, 9, gTradingCards[wanted].name, UI_INK_HIGH, 2);
-    vwf_text(&choices, 36, 34, sRarity[gTradingCards[wanted].rarity], UI_INK_DIM);
+    vwf_text(&choices, 36, 34, sRarity[gTradingCards[wanted].rarity], UI_INK_CREAM);
     vwf_text(&choices, 8, 53, "Your offer", UI_INK_GOLD);
     if (sOwned) {
         int next = vwf_text(&choices, 63, 53, vwf_num(number, sCursor + 1, 0), UI_INK_CREAM);
@@ -130,14 +130,15 @@ static void trade(void) {
         vwf_text(&choices, next, 53, vwf_num(number, sOwned, 0), UI_INK_CREAM);
         thumbnail(offer, 10, 11, 3);
         vwf_block(&choices, 36, 64, 55, 9, gTradingCards[offer].name, UI_INK_HIGH, 2);
-        next = vwf_text(&choices, 36, 82, "Owned ", UI_INK_DIM);
+        next = vwf_text(&choices, 36, 82, "Copies ", UI_INK_CREAM);
         vwf_text(&choices, next, 82, vwf_num(number, trading_card_count(offer), 0), UI_INK_CREAM);
     } else {
         vwf_block(&choices, 8, 68, 80, 9, "No cards to offer yet.", UI_INK_DIM, 2);
     }
     vwf_flush(&choices, FALSE);
-    footer(sOwned ? "Up/Down browse    A offer    B back" : "B back",
-           sRefused ? refusal[sTrader % ARRAY_COUNT(refusal)] : NULL);
+    const char* status = sRefused ? refusal[sTrader % ARRAY_COUNT(refusal)] : NULL;
+    if (matches) status = "Match. Trade uses one copy.";
+    footer(sOwned ? "D-pad browse    A offer    B back" : "B back", status);
 }
 
 static void collection(void) {
@@ -152,11 +153,11 @@ static void collection(void) {
     if (sOwned) ui_frame(gBg3, UI_BG3, 2, 5 + (sCursor - first) * 2, 12, 2, FR_SROW);
     bg0_canvas(&list, 2, 4, 12, 12);
     vwf_text(&list, 4, 0, "Card", UI_INK_GOLD);
-    vwf_text(&list, 76, 0, "Qty", UI_INK_GOLD);
+    vwf_text(&list, 64, 0, "Copies", UI_INK_GOLD);
     if (sOwned > LIST_ROWS) {
-        int next = vwf_text(&list, 49, 0, vwf_num(number, first / LIST_ROWS + 1, 0), UI_INK_DIM);
-        next = vwf_text(&list, next, 0, "/", UI_INK_DIM);
-        vwf_text(&list, next, 0, vwf_num(number, (sOwned + LIST_ROWS - 1) / LIST_ROWS, 0), UI_INK_DIM);
+        int next = vwf_text(&list, 42, 0, vwf_num(number, first / LIST_ROWS + 1, 0), UI_INK_CREAM);
+        next = vwf_text(&list, next, 0, "/", UI_INK_CREAM);
+        vwf_text(&list, next, 0, vwf_num(number, (sOwned + LIST_ROWS - 1) / LIST_ROWS, 0), UI_INK_CREAM);
     }
     for (int row = 0; row < LIST_ROWS && first + row < sOwned; row++) {
         int id = sCards[first + row];
@@ -341,11 +342,9 @@ void card_ui_update(void) {
             if (!card_traders_accept(sTrader, offer)) textbox_open("The trader has put their cards away.");
             return;
         }
-        sRefused = !sRefused;
-        if (sRefused) {
-            gCardUiRefusals++;
-            sfx_play(SFX_BUMP);
-        }
+        sRefused = TRUE;
+        if (gCardUiRefusals < 255) gCardUiRefusals++;
+        sfx_play(SFX_BUMP);
     }
     redraw();
 }

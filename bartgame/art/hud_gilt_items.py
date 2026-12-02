@@ -43,10 +43,10 @@ def hud(name):
         d.polygon([(6,2),(9,2),(10,4),(9,6),(6,6),(5,5)],fill=2)
         d.line([(8,1),(5,1),(3,4),(4,6)],fill=7)
         d.polygon([(3,7),(6,9),(5,12),(2,14),(1,13)],fill=6)
-        d.polygon([(3,8),(6,9),(5,12),(2,14),(1,13)],fill=6)
         d.polygon([(8,9),(10,8),(13,13),(10,12),(9,14),(7,13)],fill=5)
         d.line([(8,10),(7,13)],fill=3)
-        d.line([(4,8),(3,11),(2,12)],fill=7)
+        d.line([(5,8),(4,9),(3,12),(2,12)],fill=7,width=2)
+        d.line([(3,5),(4,3),(6,2)],fill=15)
         d.rectangle((7,7,8,8),fill=12)
     elif name=='key':
         d.line((6,6,13,13),fill=1,width=5);d.ellipse((0,0,9,9),fill=1)
@@ -100,7 +100,7 @@ def hud(name):
     elif name=='bow':
         d.line([(3,0),(8,2),(12,6),(14,10),(11,13),(7,15)],fill=1,width=4)
         d.line([(3,1),(8,3),(11,6),(13,10),(10,13),(7,14)],fill=6,width=2)
-        d.line((3,1,7,14),fill=11)
+        d.line((3,1,7,14),fill=12)
         d.line((11,7,12,10),fill=8,width=2);d.line((4,1,6,2),fill=11)
     elif name in ('arrow1','arrow5','arrow10'):
         count=1 if name=='arrow1' else 2 if name=='arrow5' else 3
@@ -342,7 +342,7 @@ def menu(name):
     elif name=='bow':
         d.line([(7,2),(16,6),(23,12),(27,20),(22,25),(15,30)],fill=1,width=4)
         d.line([(7,3),(16,7),(22,12),(26,20),(21,25),(15,29)],fill=6,width=2)
-        d.line((7,3,15,29),fill=11)
+        d.line((7,3,15,29),fill=12)
         d.line((23,15,25,20),fill=8,width=4);d.point((12,5),fill=12)
     elif name=='hubcap':
         d.ellipse((2,2,29,29),fill=1);d.ellipse((4,4,27,27),fill=5)

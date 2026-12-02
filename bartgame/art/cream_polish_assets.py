@@ -41,7 +41,15 @@ def shade(stage=0,variant=0,vertical=0,lateral=1):
             if lateral==0:coverage=min(4,x//2)
             if lateral==2:coverage=min(4,(15-x)//2)
             if vertical==2:coverage=min(coverage,max(0,4-max(0,y-4)//3))
-            inside=bayer[y&1][x&1]<coverage
+            if S.DYNAMIC:
+                # One connected cast shadow. Feather with uneven native
+                # clusters instead of a repeated screen-door rectangle.
+                edge = (4, 4, 3, 3, 2, 2, 2, 3)[y & 7]
+                within_sides = (lateral != 0 or x >= edge) and (lateral != 2 or x <= 15-edge)
+                toe = (10, 10, 11, 12, 11, 11, 10, 10)[x & 7]
+                inside = within_sides and (vertical != 2 or y <= toe)
+            else:
+                inside=bayer[y&1][x&1]<coverage
             if inside:
                 v=im.getpixel((x,y))
                 im.putpixel((x,y), 4 if v>=5 else 3)
@@ -102,11 +110,12 @@ def build():
         tables['floor_toe'].append([shades[v][0][1] for v in range(2)])
         tables['landing_path'].append([[shades[v+4][1 if p<3 else 2][p%3] for p in range(6)] for v in range(4)])
         falls=[]
+        fall = S.D.fall if S.DYNAMIC else W.fall
         for width in range(1,4):
             kinds=[]
             for k,kind in enumerate(('top','mid','bottom')):
                 kinds.append([add('fall_s%d_w%d_k%d_x%d'%(s,width,k,x),None,'cream_water',frames=[
-                    W.fall(S.WATER_STYLE,0 if S.DYNAMIC else s,width,kind,phase).crop((x*16,0,x*16+16,16)) for phase in range(W.PHASES)])
+                    fall(S.WATER_STYLE,0 if S.DYNAMIC else s,width,kind,phase).crop((x*16,0,x*16+16,16)) for phase in range(W.PHASES)])
                     for x in range(width)]+[None]*(3-width))
             falls.append(kinds)
         tables['fall'].append(falls)

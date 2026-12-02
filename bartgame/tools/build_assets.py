@@ -34,15 +34,15 @@ import sword_studies  # noqa: E402
 import sewer_concepts as SC  # noqa: E402
 import ui_studies as UI_STUDIES  # noqa: E402
 import forest_concepts as FOREST_CONCEPTS  # noqa: E402
+import forest_cohesion_mystery  # noqa: E402
 import cream_terrain  # noqa: E402
 import handoff_items  # noqa: E402
 import trading_card_assets  # noqa: E402
 import trading_card_portraits  # noqa: E402
 
 # Some canonical IDs (moss, a torch, a boulder) are shared between regions.
-# A forest refinement must not repaint the Drain or mystery-room kit. Read
-# the preceding selected painters in an isolated process so module globals
-# and cached images cannot leak between the two native art configurations.
+# Read the preceding selected painters for unchanged shared art. Isolate
+# their module globals and cached images from the current Forest configuration.
 protected31 = None
 if FOREST_CONCEPTS.COHESION_ROUND:
     baseline_env = dict(os.environ, BART_FOREST='31')
@@ -282,8 +282,13 @@ if FOREST_CONCEPTS.VARIANT >= 6:
     _, forest_terrain = FOREST_CONCEPTS.painters()
     forest_v2_pulses = forest_terrain.pulse_palettes(FOREST_CONCEPTS.LOCAL_VARIANT)
 for si, (sname, pred) in enumerate(SETS):
-    area_metatiles = ([protected31['by_name'].get(mt['name'], mt) for mt in tiles.METATILES]
-                     if protected31 and sname != 'forest' else tiles.METATILES)
+    area_metatiles = tiles.METATILES
+    if protected31 and sname != 'forest':
+        area_metatiles = [
+            mt if sname == 'myst' and forest_cohesion_mystery.owns(mt['name'])
+            else protected31['by_name'].get(mt['name'], mt)
+            for mt in area_metatiles
+        ]
     area_palette_colors = dict(protected31['palettes'] if protected31 and sname != 'forest'
                                else palettes.BG_PALETTES)
     if sname == 'cream':

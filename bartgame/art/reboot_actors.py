@@ -103,9 +103,14 @@ def _raised(face,step=0,stage=2):
             d.line([(sx,sy),(8 if gx<16 else 23,17),(gx,gy)],fill=10,width=1)
         else:_arm(d,shoulder,grip)
     _head(im,face,dy=1 if stage==0 else 0)
-    # The palms touch the bottom-aligned16px load at worldy−24.
+    # Palms support the bottom-aligned 16px load at world y−24. The
+    # inner fingers reach under a narrow load's base, such as a rock.
     if stage==2:
-        d.point((11,8),fill=10);d.point((21,8),fill=10)
+        for x, inward in ((11,1),(21,-1)):
+            tip=(x + 2*inward, 7)
+            d.line([(x,8),tip],fill=1,width=3)
+            d.line([(x,8),tip],fill=10)
+            d.point(tip,fill=12)
     return im
 
 
@@ -127,11 +132,20 @@ def _tool(face,phase=1,kind='use',step=0):
 
 
 def _roll(phase=2,face='e'):
-    # One contiguous curled flower; no detached dust or speed strokes.
-    if phase in (0,6):
-        im=_normal(face,0)
-        # Directional entry/exit keep the head/feet relationship intact.
+    # The tuck and the landing squash bracket the curled poses. Both
+    # roots stay planted while Bloom enters or leaves the roll.
+    if phase == 6:
+        return _normal(face)
+    if phase in (0, 5):
+        im = blank(32, 32)
+        d = ImageDraw.Draw(im)
+        compression = 1 if phase == 0 else 2
+        _body(d, squat=compression)
+        _arm(d, (14, 24 + compression), (11, 26), False)
+        _arm(d, (18, 24 + compression), (21, 26))
+        _head(im, face, dy=compression + 1)
         return im
+    # One contiguous curled flower; no detached dust or speed strokes.
     im=blank(32,32);d=ImageDraw.Draw(im)
     cx=16;cy=25
     d.ellipse((cx-6,cy-6,cx+5,cy+5),fill=1)
@@ -166,7 +180,7 @@ def hero_frame(name):
         return _normal(face,step,bob=-1 if step==-1 else 0)
     if name.startswith('roll_'):
         if name.startswith(('roll_n','roll_s')):
-            return _roll(0 if name.endswith('1') else 6,face)
+            return _roll(int(name[-1])-1,face)
         return _roll(int(name.rsplit('_',1)[1])-1,'e')
     if name.startswith('carry_'):
         step=-1 if name.endswith('1') else 1 if name.endswith('2') else 0
@@ -603,11 +617,19 @@ def glitter_frame(name):
 def effect_frame(name):
     im=blank(16,16);d=ImageDraw.Draw(im)
     if name.startswith('puff'):
-        p=int(name[-1]);r=(3,5,6)[p-1]
-        for cx,cy in ((8,8),(5,10),(10,11)):
-            d.ellipse((cx-r//2,cy-r//2,cx+r//2,cy+r//2),fill=3 if p==3 else 5)
-            d.line([(cx-r//2+1,cy-r//2),(cx,cy-r//2)],fill=7)
-        if p==3:d.ellipse((5,8,10,12),fill=0)
+        p=int(name[-1])
+        if p==1:
+            d.polygon([(4,11),(4,8),(6,7),(7,5),(10,5),(12,8),(12,11),(9,12),(6,12)],fill=8)
+            d.line([(5,9),(7,8),(8,6),(10,6)],fill=11,width=2)
+            d.line((6,11,10,11),fill=5)
+        elif p==2:
+            d.polygon([(2,11),(3,7),(6,7),(7,4),(10,4),(11,6),(13,7),(14,10),(12,13),(5,13)],fill=7)
+            d.line([(3,9),(6,8),(8,5),(10,5)],fill=10,width=2)
+            d.line([(5,12),(9,11),(12,11)],fill=5)
+        else:
+            d.arc((2,3,14,14),198,313,fill=9,width=2)
+            d.arc((2,3,14,14),35,160,fill=7,width=2)
+            d.line([(5,5),(7,4),(9,4)],fill=10)
     elif name=='clang':
         d.line([(8,2),(8,14)],fill=10);d.line([(2,8),(14,8)],fill=10)
         d.line([(5,5),(11,11)],fill=8);d.line([(5,11),(11,5)],fill=8)
@@ -615,9 +637,11 @@ def effect_frame(name):
     elif name.startswith('blast'):
         p=int(name[-1]);r=(4,6,7)[p-1]
         pts=[(8+round((r if i%2==0 else r//2)*math.cos(i*math.pi/4)),8+round((r if i%2==0 else r//2)*math.sin(i*math.pi/4))) for i in range(8)]
-        d.polygon(pts,fill=5 if p==3 else 9)
+        d.polygon(pts,fill=8 if p==3 else 9)
         if p<3:d.ellipse((8-r//2,8-r//2,8+r//2,8+r//2),fill=12)
-        else:d.ellipse((5,5,11,11),fill=0)
+        else:
+            d.ellipse((5,5,11,11),fill=0)
+            d.line([(2,8),(5,7),(7,5),(8,2)],fill=10)
     elif name.startswith('flame'):
         p=int(name[-1]);d.polygon([(5,14),(3,10),(5,6),(6,2),(9,6),(11,4+p),(13,10),(11,14)],fill=9)
         d.polygon([(6,13),(5,10),(7,7),(9,10),(10,13)],fill=11)
@@ -637,11 +661,13 @@ def projectile_frame(name):
     if name=='seed':
         d.ellipse((2,1,6,6),fill=1);d.ellipse((3,2,5,5),fill=7);d.point((3,2),fill=11)
     elif name=='spore':
-        d.polygon([(3,0),(6,2),(7,5),(4,7),(1,5),(0,2)],fill=1)
-        d.ellipse((2,2,5,5),fill=9);d.point((2,2),fill=12)
+        d.polygon([(1,3),(2,2),(5,2),(6,3),(7,5),(5,6),(2,6),(0,5)],fill=1)
+        d.line([(1,4),(3,3),(5,3),(6,4)],fill=11,width=2)
+        d.line((3,5,5,5),fill=9);d.point((3,3),fill=12)
     elif name=='shard':
-        d.polygon([(4,0),(7,3),(3,7),(0,5)],fill=1)
-        d.line([(4,1),(5,3),(2,5)],fill=11);d.point((4,1),fill=12)
+        d.polygon([(5,0),(6,3),(3,7),(1,5),(3,2)],fill=1)
+        d.line([(5,1),(5,3),(3,5)],fill=12)
+        d.line((4,3,2,5),fill=10);d.point((3,6),fill=8)
     else:raise ValueError(name)
     return im
 

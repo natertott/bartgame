@@ -182,20 +182,22 @@ def confessor(name):
                  (cx - 1, 24 + y), (cx + 1, 19 + y)]
     right_fold = [(cx, 13 + y), (cx + 4, 10 + y), (min(15, cx + 7), 14 + y),
                   (min(15, cx + 6), 23 + y), (cx + 4, 22 + y), (cx + 2, 26 + y), (cx, 23 + y)]
-    draw.polygon(left_fold, fill=5, outline=1)
-    draw.polygon(right_fold, fill=4, outline=1)
+    draw.polygon(left_fold, fill=6, outline=1)
+    draw.polygon(right_fold, fill=5, outline=1)
     draw.polygon([(cx - 6, 16 + y), (cx - 4, 12 + y), (cx - 2, 14 + y), (cx - 1, 18 + y),
-                  (cx - 3, 23 + y), (cx - 4, 20 + y), (cx - 6, 21 + y)], fill=6)
-    draw.line([(cx - 5, 16 + y), (cx - 4, 14 + y), (cx - 3, 16 + y)], fill=7)
-    draw.line([(cx + 3, 15 + y), (cx + 5, 16 + y), (cx + 4, 20 + y)], fill=5, width=2)
+                  (cx - 3, 23 + y), (cx - 4, 20 + y), (cx - 6, 21 + y)], fill=7)
+    draw.line([(cx - 5, 16 + y), (cx - 4, 14 + y), (cx - 3, 16 + y)], fill=8)
+    draw.line([(cx + 3, 15 + y), (cx + 5, 16 + y), (cx + 4, 20 + y)], fill=6, width=2)
     if face == 'n':
         draw.line([(cx, 14 + y), (cx - 1, 18 + y), (cx, 23 + y)], fill=3, width=2)
 
     head = cx + int(face == 'e')
     path(draw, [(head - 2, 7 + y), (head - 4, 4 + y), (head - 5, 4 + y)], 7)
     path(draw, [(head + 2, 7 + y), (head + 4, 4 + y), (head + 5, 4 + y)], 6)
-    draw.ellipse((head - 4, 5 + y, head + 3, 14 + y), fill=3, outline=1)
-    draw.line([(head - 3, 8 + y), (head - 1, 6 + y), (head + 1, 6 + y)], fill=6)
+    draw.ellipse((head - 4, 5 + y, head + 3, 14 + y), fill=4, outline=1)
+    draw.polygon([(head - 3,8+y),(head - 1,6+y),(head + 1,6+y),
+                  (head + 1,8+y),(head - 1,9+y),(head - 3,11+y)],fill=6)
+    draw.line([(head - 2, 8 + y), (head - 1, 7 + y), (head, 7 + y)], fill=7)
     if face != 'n':
         for x in ((head + 2,) if face == 'e' else (head - 2, head + 1)):
             draw.line((x, 9 + y, x, 10 + y), fill=15)

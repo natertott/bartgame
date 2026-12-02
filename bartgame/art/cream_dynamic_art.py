@@ -8,7 +8,7 @@ between repeats.  Wall returns use short planes, not full-height bright bars.
 from PIL import Image, ImageDraw
 
 from cream_style_rind import PALETTES as _RIND
-from cream_style_depth import floor, cave
+from cream_style_depth import cave
 import cream_polish_walls_b as _WEATHERED
 import cream_polish_ladders as _CLIMBS
 import cream_polish_water as _WATER
@@ -17,32 +17,33 @@ PALETTES = {name:list(bank) for name,bank in _RIND.items()}
 PALETTES.update({
     # Sunlit tops, with separate banks for the face of the cliffs. Preserve
     # the original roles that name the top lip, moss and active infection.
-    'cream_floor0': ['#000000','#282830','#585060','#a09070',
-                     '#d8c090','#e0d0a0','#f0e0b0','#f8e8c0',
+    'cream_floor0': ['#000000','#282830','#585060','#b0a080',
+                     '#d8c8a0','#e0d0a8','#f0e0b8','#f8e8c8',
                      '#f8f0d0','#385848','#587050','#789068',
                      '#504058','#786080','#b088b0','#f8f0d8'],
-    'cream_floor1': ['#000000','#282830','#505060','#988870',
-                     '#c8b088','#d8c098','#e0d0a8','#f0e0b8',
+    'cream_floor1': ['#000000','#282830','#505060','#a89878',
+                     '#d0b898','#d8c0a0','#e8d0b0','#f0e0b8',
                      '#f8e8c8','#385850','#507860','#789078',
                      '#504058','#806080','#b880b0','#f8f0d8'],
-    'cream_floor2': ['#000000','#281830','#484058','#988078',
-                     '#c8a890','#d8b8a0','#e0c8a8','#f0d8b8',
+    'cream_floor2': ['#000000','#281830','#484058','#a08880',
+                     '#c0a898','#d0b8a0','#e0c8b0','#f0d8c0',
                      '#f8e8c8','#384840','#506858','#788870',
                      '#583058','#884888','#d078d0','#f8e0f0'],
     'cream_cliff0': ['#000000','#182830','#283848','#384858',
-                     '#506878','#708890','#98a8a0','#c0c0a8',
+                     '#486070','#688088','#98a8a0','#c8c8b0',
                      '#e0d0b0','#284838','#507058','#80a070',
                      '#383048','#684878','#a078a8','#f8f0d8'],
     'cream_cliff1': ['#000000','#182830','#283838','#385050',
-                     '#507068','#789088','#98a898','#c0c0a0',
+                     '#486860','#688880','#98a898','#c8c0a8',
                      '#e0d0b0','#284840','#507868','#80a078',
                      '#403048','#705078','#b078b8','#f8f0d8'],
     'cream_cliff2': ['#000000','#201828','#382838','#483850',
-                     '#605070','#887088','#a88898','#c8a8a0',
+                     '#584860','#806880','#a88898','#c8b0a0',
                      '#e8c8b0','#304038','#506048','#809068',
                      '#582858','#904890','#d078d8','#f8e0f0'],
 })
 PALETTES['cream_water'] = list(_WATER.PALETTE)
+PALETTES['cream_water'][4:8] = ['#185888', '#2878b0', '#4098c8', '#68c0d8']
 SPECS = tuple(dict(spec) for spec in _WEATHERED.SPECS)
 STYLE_NAME = 'Weathered Curdstone / continuous strata'
 LADDER_DESIGNS = (6, 7, 8)
@@ -62,6 +63,25 @@ def _canvas(stage=0,size=(16,16),fill=3,floor_bank=False):
     return image,ImageDraw.Draw(image)
 
 
+def floor(stage=0, variant=0, path=False):
+    image, draw = _canvas(stage, fill=4, floor_bank=True)
+    impression = variant % 4
+    if path:
+        # Broad worn curd connects in every horizontal room lane.
+        draw.polygon(((0,6),(6,5),(10,5),(15,6),(15,10),(10,10),(6,11),(0,10)), fill=5)
+    if impression == 1:
+        draw.line((2, 11, 5, 10, 8, 10), fill=3)
+        draw.line((3, 11, 6, 11), fill=5)
+    elif impression == 2:
+        draw.line((9, 4, 12, 4, 14, 5), fill=5)
+    elif impression == 3:
+        draw.line((3, 5, 7, 4, 10, 4), fill=5)
+        if stage:
+            draw.line((10, 12, 13, 11, 14, 12), fill=10)
+            draw.point((12, 11), fill=11)
+    return image
+
+
 def panel(style=3,stage=0,kind='shelf',variant=0):
     """The selected complete Weathered master, unchanged from study4."""
     return _WEATHERED.panel(3,stage,kind,variant)
@@ -79,18 +99,16 @@ def backing(style=3,stage=0):
     interior.  The quiet top/bottom join remains intentionally subordinate.
     """
     image,draw=_canvas(stage,(128,48))
-    draw.polygon([(0,7),(18,7),(27,5),(48,5),(57,8),(75,8),
-                  (86,6),(111,6),(121,7),(127,7),(127,17),
-                  (111,17),(102,19),(81,19),(73,16),(53,16),
-                  (45,14),(28,14),(18,17),(0,17)],fill=4)
-    draw.polygon([(0,31),(15,31),(27,28),(50,28),(60,32),(84,32),
-                  (93,29),(115,29),(127,31),(127,40),(111,40),
-                  (101,42),(79,42),(68,38),(47,38),(39,40),
-                  (18,40),(9,39),(0,40)],fill=4)
+    draw.polygon([(0,8),(20,8),(30,6),(48,6),(60,8),(78,8),
+                  (88,7),(110,7),(127,8),(127,17),(106,17),
+                  (91,19),(75,18),(57,14),(43,14),(22,17),(0,17)],fill=4)
+    draw.polygon([(0,31),(13,31),(29,28),(47,28),(63,32),(78,32),
+                  (95,30),(111,30),(127,31),(127,39),(108,39),
+                  (99,41),(77,41),(65,38),(43,38),(28,40),(13,39),(0,39)],fill=4)
     # Connected horizontal seams cross the repeat without a dark vertical
     # interruption.  They are narrow recesses, not another bright ledge.
-    draw.line([(0,21),(14,21),(23,23),(43,23),(52,21),(63,21)],fill=2)
-    draw.line([(95,21),(115,21),(127,21)],fill=2)
+    draw.line([(0,21),(14,21),(24,23),(43,23),(51,22),(66,22)],fill=2)
+    draw.line([(91,20),(103,21),(127,21)],fill=2)
     draw.line([(29,41),(39,42),(49,41),(59,42)],fill=2)
     # One deposit belongs to a real recessed seam, rather than each cell.
     draw.line([(91,22),(97,21),(103,23),(101,25),(96,25)],fill=9)
@@ -232,8 +250,21 @@ def masked_ladder(design=0,stage=0,kind='mid',floor_foot=False):
 
 
 def fall(style=1,stage=0,width=1,kind='mid',phase=0):
-    """The selected Whitewater Ribbons family, already four native phases."""
-    return _WATER.fall(1,stage,width,kind,phase)
+    """Preserve Whitewater Ribbons and carry wakes down its joined streams."""
+    water = _WATER.fall(1, stage, width, kind, phase)
+    draw = ImageDraw.Draw(water)
+    if kind == 'mid':
+        # Brief wakes stay attached to the existing broad blue ribbons. All
+        # widths still have exactly the same wet stone at their outer banks.
+        for column in range(width):
+            x = column * 16 + 6
+            y = (phase * 4 + column * 2) % 16
+            for step in range(3):
+                draw.point((x, (y + step) % 16), fill=7)
+    elif kind == 'bottom':
+        for x in range(5 + phase, water.width - 4, 16):
+            draw.line((x-1,14,x+2,14), fill=8)
+    return water
 
 
 def pool(style=1,stage=0,phase=0):

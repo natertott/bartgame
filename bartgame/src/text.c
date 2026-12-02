@@ -401,10 +401,16 @@ static void shop_detail(void) {
     vwf_clear(&sShopDesc, 0);
     n = vwf_block(&sShopDesc, 0, 0, 82, 10, it->desc, UI_INK_CREAM, 3);
     if (it->effect)
-        vwf_block(&sShopDesc, 0, n * 10 + 1, 82, 10, it->effect, UI_INK_RED, 4 - n);
-    if (it->own != OWN_NONE) {
+        vwf_block(&sShopDesc, 0, n * 10 + 1, 82, 10, it->effect, UI_INK_HIGH, 4 - n);
+    if (it->own == OWN_BOMBS && !(gPl.items & ITEM_BOMBS)) {
+        vwf_text(&sShopDesc, 0, 41, "Needs seed bag", UI_INK_RED);
+    } else if (it->own != OWN_NONE) {
+        bool8 seeds = it->own == OWN_BOMBS;
+        int capacity = seeds ? legacy_bomb_capacity() : legacy_arrow_capacity();
         int x = vwf_text(&sShopDesc, 0, 41, "Owned: ", UI_INK_CREAM);
-        vwf_text(&sShopDesc, x, 41, vwf_num(buf, it->own == OWN_BOMBS ? gPl.bombs : gPl.arrows, 0), UI_INK_HIGH);
+        x = vwf_text(&sShopDesc, x, 41, vwf_num(buf, seeds ? gPl.bombs : gPl.arrows, 0), UI_INK_HIGH);
+        x = vwf_text(&sShopDesc, x, 41, "/", UI_INK_DIM);
+        vwf_text(&sShopDesc, x, 41, vwf_num(buf, capacity, 0), UI_INK_DIM);
     }
 }
 
@@ -519,6 +525,29 @@ bool8 shop_active(void) {
 }
 
 /* ---------------------------------------------------------------- HUD -- */
+static int hud_heart_level(int hp) {
+    return hp > 0 ? CLAMP(hp / 2, 1, 4) : 0;
+}
+
+static void hud_heart(Canvas* canvas, int x, int y, int level) {
+    static const u8 fill_width[] = {0, 3, 5, 6, 8};
+    const u16* filled = hud_tiles + (HT_HEART_FULL - HUD_TILE_BASE) * 16;
+    const u16* empty = hud_tiles + (HT_HEART_EMPTY - HUD_TILE_BASE) * 16;
+    int xx, yy;
+    /* Both HUDs use the same resident tiles. Compose the two new partial
+       fills when health changes so the modal text pool keeps every tile. */
+    if (level == 2)
+        filled = empty = hud_tiles + (HT_HEART_HALF - HUD_TILE_BASE) * 16;
+    for (yy = 0; yy < 8; yy++) {
+        for (xx = 0; xx < 8; xx++) {
+            const u16* tile = xx < fill_width[level] ? filled : empty;
+            int ink = (tile[yy * 2 + xx / 4] >> ((xx & 3) * 4)) & 15;
+            if (ink || !BART_HUD_VARIANT)
+                vwf_pixel(canvas, x + xx, y + yy, ink);
+        }
+    }
+}
+
 #if BART_HUD_VARIANT
 /* Gilt instruments: native sixteen-pixel equipment, legible button seals and
    a twenty-pixel map grid. Only local pods have a backing; x116..147 stays
@@ -600,16 +629,6 @@ static void hud_gleam(int x,int width,int phase) {
         vwf_pixel(&sPurse,px,1,VI_IVORY);
         if(step>0)vwf_pixel(&sPurse,px-1,1,VI_GOLD_LIGHT);
         if((phase&7)==0)vwf_pixel(&sPurse,px,0,VI_GOLD_LIGHT);
-    }
-}
-
-static void hud_heart(int x,int y,int fill) {
-    int tile=fill>=8?HT_HEART_FULL:fill>=4?HT_HEART_HALF:HT_HEART_EMPTY;
-    int xx,yy;
-    for(yy=0;yy<8;yy++)for(xx=0;xx<8;xx++) {
-        int at=(tile-HUD_TILE_BASE)*16+yy*2+xx/4;
-        int ink=(hud_tiles[at]>>((xx&3)*4))&15;
-        if(ink)vwf_pixel(&sPurse,x+xx,y+yy,ink);
     }
 }
 
@@ -797,9 +816,9 @@ static void hud_refresh(void) {
     }
     if(reset || sHudHp!=gPl.hp) {
         for(i=0;i<hearts;i++) {
-            int current=gPl.hp-i*8,old=sHudHp-i*8;
-            int a=current>=8?2:current>=4?1:0,b=old>=8?2:old>=4?1:0;
-            if(reset || a!=b)hud_heart(2+(i%10)*8,i<10?2:11,current);
+            int level=hud_heart_level(gPl.hp-i*8);
+            if(reset || level!=hud_heart_level(sHudHp-i*8))
+                hud_heart(&sPurse,2+(i%10)*8,i<10?2:11,level);
         }
         if(gPl.hp_max>160) {
             if(!reset){hud_restore(95,13,115,19);hud_restore(120,13,142,19);}
@@ -1061,20 +1080,6 @@ static void hud_pod(int x,int width) {
 #endif
 }
 
-static void hud_heart(int x,int fill) {
-    int tile=fill>=8?HT_HEART_FULL:fill>=4?HT_HEART_HALF:HT_HEART_EMPTY;
-    int xx,yy;
-    for(yy=0;yy<8;yy++)for(xx=0;xx<8;xx++) {
-        int at=(tile-HUD_TILE_BASE)*16+yy*2+xx/4;
-        int ink=(hud_tiles[at]>>((xx&3)*4))&15;
-        vwf_pixel(&sPurse,x+xx,2+yy,ink);
-    }
-}
-
-static int vitals_heart_style(int hp) {
-    return hp>=8?2:hp>=4?1:0;
-}
-
 /* Native3x5 figures keep even the full16-bit gilt amount in a small footprint.
    Their one-pixel dark outline survives both pale stone and black caves. */
 static void hud_digits(int origin_x,int origin_y,unsigned value) {
@@ -1155,10 +1160,12 @@ static void hud_refresh(void) {
     bool8 reset=sPurseGilt<0 || sHudHp<0 || sHudHpMax!=gPl.hp_max;
     bool8 dirty=reset;
     if(reset)memcpy32(sPurse.px,sVitalsBase,sizeof(sVitalsBase));
-    for(i=0;i<hearts;i++)
-        if(reset || vitals_heart_style(gPl.hp-i*8)!=vitals_heart_style(sHudHp-i*8)) {
-            hud_heart(2+i*8,gPl.hp-i*8);dirty=TRUE;
+    for(i=0;i<hearts;i++) {
+        int level=hud_heart_level(gPl.hp-i*8);
+        if(reset || level!=hud_heart_level(sHudHp-i*8)) {
+            hud_heart(&sPurse,2+i*8,2,level);dirty=TRUE;
         }
+    }
     if(reset || sPurseGilt!=gPl.gilt) {
         vitals_line(93,1,115,9,0);
         hud_digits(94,3,gPl.gilt);dirty=TRUE;

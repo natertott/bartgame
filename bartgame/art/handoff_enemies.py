@@ -259,22 +259,43 @@ def _jelly(c,kind):
 
 
 def _octorok(c,kind):
-    p=c.pose;r=5;c.shadow(5)
+    p=c.pose;c.shadow(5)
+    telling=REFRESH and p=='tell'
+    firing=REFRESH and p=='attack'
+    settling=REFRESH and p=='recover'
     for s in (-1,1):
         y=-1+c.step*s
         c.poly([(s*2,-4),(s*6,-4),(s*7,y),(s*4,y+1),(s*3,-1)],1)
         c.line([(s*3,-3),(s*5,-2),(s*6,y)],6)
-    c.volume((-5,-12,5,-2),5 if not c.form else 6,7,3)
-    c.eyes(0,-8,3)
+    # The pressure tell swells sideways as the head lowers into its feet.
+    # The release pushes the nozzle forward on the committed lane.
+    radius=6 if telling else 5
+    top=-10 if telling else -13 if firing else -11 if settling else -12
+    c.volume((-radius,top,radius,-2),5 if not c.form else 6,7,3)
+    c.eyes(0,top+4,3,telling)
     if c.side:
-        x=c.side*5;c.rect((min(x,x+c.side*2),-7,max(x,x+c.side*2),-4),1)
-        c.line([(x,-6),(x+c.side*2,-6)],11)
-        if p=='attack':c.dot((x+c.side*2,-5),15)
+        x=c.side*5;tip=x+c.side*2
+        if telling or firing:
+            y=-6 if telling else -7
+            c.ell((min(x-c.side,tip),y-2,max(x-c.side,tip),y+2),1)
+            c.line([(x,y-1),(tip,y-1)],11)
+            c.line([(tip-c.side,y),(tip-c.side,y+1)],15 if firing else 8)
+        else:
+            c.rect((min(x,tip),-7,max(x,tip),-4),1)
+            c.line([(x,-6),(tip,-6)],11)
+            if p=='attack':c.dot((tip,-5),15)
     else:
-        y=-12 if c.face=='n' else -4
-        c.ell((-2,y-2,2,y+2),1);c.line([(-1,y-1),(1,y-1)],11)
+        y=top if c.face=='n' else -4
+        if c.face=='s' and firing:y=-3
+        width=3 if telling else 2
+        c.ell((-width,y-2,width,y+2),1)
+        c.line([(-width+1,y-1),(width-1,y-1)],11)
         if p=='attack':c.ell((-1,y,1,y+1),15)
-    if kind=='OCTOROK2':c.poly([(-4,-11),(-5,-14),(-1,-13),(1,-14),(4,-11)],12)
+        elif telling:c.line([(-1,y),(1,y)],8)
+    if kind=='OCTOROK2':
+        crest=1 if telling or settling else 0
+        c.poly([(-4,-11+crest),(-5,-14+crest),(-1,-13+crest),
+                (1,-14+crest),(4,-11+crest)],12)
 
 
 def _rope(c):
@@ -694,6 +715,14 @@ def _statue(c,eye=False):
 def _tube(c,rupee=False):
     p=c.pose;c.shadow(8)
     if rupee and p=='buried':
+        if REFRESH:
+            # Match the loose coin's footprint and height while disguised.
+            c.ell((-4,-10,4,0),1)
+            c.ell((-3,-9,3,-1),9)
+            c.ell((-3,-9,2,-2),11)
+            c.line([(-2,-6),(-2,-7),(-1,-9)],15)
+            if c.form:c.line([(-1,-5),(1,-5)],12)
+            return
         c.poly([(0,-12),(5,-7),(4,-2),(0,1),(-4,-2),(-5,-7)],1)
         c.poly([(0,-10),(3,-7),(2,-3),(0,-1),(-2,-3),(-3,-7)],11 if c.form==0 else 14 if c.form==1 else 7)
         c.line([(-1,-8),(0,-9),(0,-2)],15)

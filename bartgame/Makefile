@@ -14,6 +14,7 @@ LD      := $(PREFIX)gcc
 OBJCOPY := $(PREFIX)objcopy
 GBAFIX  := ../tools/bin/gbafix
 PYTHON  := python3
+HOSTCC  ?= cc
 
 BUILD   := build
 GEN     := $(BUILD)/gen
@@ -169,7 +170,8 @@ ART       := $(wildcard art/reboot_*.py) art/reboot_contracts.json tools/build_a
              $(wildcard art/forest_trees*.py) $(wildcard art/forest_cohesion*.py) \
              $(wildcard art/hud_gilt*.py) $(wildcard art/enemy_prototypes*.py) \
              art/arcade_cabinet.py $(wildcard art/cream_*.py) $(wildcard art/handoff_*.py) \
-             $(wildcard art/trading_card_*.py) art/trophy_case_art.py
+             $(wildcard art/trading_card_*.py) art/trophy_case_art.py \
+             docs/enemy-prototypes/source_catalogue.json
 
 OBJS := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC_C)) \
         $(patsubst src/%.c,$(BUILD)/%.o,$(SRC_IWRAM)) \
@@ -272,9 +274,11 @@ clean:
 
 # The maze generator compiled for the host: twenty thousand seeds checked
 # for reachability (keys before gates, no lock in the way) and quests.
-verify-world:
-	gcc -O2 -fno-builtin -w -I src -I build/gen -o build/host/gates build/host/gates.c src/world.c src/util.c
-	./build/host/gates
-	gcc -O2 -fno-builtin -w -I src -I build/gen -o build/host/pacing build/host/pacing.c src/world.c src/util.c
-	./build/host/pacing
+verify-world: $(BUILD)/host/gates $(BUILD)/host/pacing
+	$(BUILD)/host/gates
+	$(BUILD)/host/pacing
+
+$(BUILD)/host/%: tools/host/%.c src/world.c src/util.c $(wildcard src/*.h) $(GEN)/assets.h
+	@mkdir -p $(@D)
+	$(HOSTCC) -O2 -fno-builtin -w -Isrc -I$(GEN) -o $@ $< src/world.c src/util.c
 .PHONY: verify-world

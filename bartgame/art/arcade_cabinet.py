@@ -47,7 +47,7 @@ def paint(frame='idle'):
     d.rectangle((6, 22, 24, 29), fill=7)
     d.line((7, 22, 22, 22), fill=10)
     d.line((7, 23, 7, 27), fill=9)
-    d.rectangle((8, 23, 22, 27), fill=10)
+    d.rectangle((8, 23, 22, 27), fill=11)
     glyphs = {
         'C': ('011', '100', '100', '100', '011'),
         'A': ('010', '101', '111', '101', '101'),
@@ -72,7 +72,7 @@ def paint(frame='idle'):
     # not a door, chest or loose pickup. Both pages share one physical spine.
     d.polygon([(12, 35), (14, 35), (15, 36), (16, 35), (19, 35),
                (19, 39), (16, 39), (15, 40), (14, 39), (12, 39)], fill=1)
-    d.rectangle((12, 35, 14, 38), fill=11)
+    d.rectangle((12, 35, 14, 38), fill=12)
     d.rectangle((16, 35, 18, 38), fill=12 if bright else 11)
     d.line((15, 36, 15, 39), fill=14)
     d.line((12, 35, 14, 35), fill=12)
@@ -101,6 +101,8 @@ def paint(frame='idle'):
     # inventory item is painted on the floor around the machine.
     d.rectangle((6, 51, 24, 59), fill=3)
     d.line((6, 51, 6, 58), fill=5)
+    d.line((7, 51, 11, 51), fill=8)
+    d.line((21, 51, 23, 51), fill=7)
     d.rectangle((12, 51, 20, 58), fill=2)
     d.line((12, 51, 19, 51), fill=6)
     d.line((13, 52, 18, 52), fill=1)

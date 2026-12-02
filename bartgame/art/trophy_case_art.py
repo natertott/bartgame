@@ -1,12 +1,12 @@
-"""Native brass, oxidized metal and velvet for the Drain trophy case."""
+"""Brass, indigo glass and copper focus in the Drain trophy case."""
 from PIL import Image, ImageDraw
 
 
 PALETTE = (
-    '#000000', '#101820', '#182828', '#203030',
-    '#304840', '#406058', '#282030', '#382830',
-    '#584050', '#503828', '#886038', '#b88850',
-    '#d8b878', '#f0d8a8', '#584838', '#888878',
+    '#000000', '#101828', '#202838', '#283848',
+    '#384858', '#506870', '#202038', '#684038',
+    '#805050', '#482830', '#986040', '#c08858',
+    '#e8c080', '#f8f0c8', '#785848', '#c0b8a8',
 )
 
 
@@ -32,8 +32,8 @@ def tab(selected=False):
     bevel(draw, (0, 1, 55, 14), 7 if selected else 3,
           11 if selected else 5, 10 if selected else 4)
     if selected:
-        draw.line((2, 2, 14, 2), fill=12)
-        draw.line((22, 13, 33, 13), fill=12)
+        draw.line((3, 2, 52, 2), fill=12)
+        draw.line((54, 4, 54, 11), fill=11)
     return image
 
 
@@ -44,9 +44,9 @@ def row(selected=False):
     draw.line((111, 0, 111, 15), fill=1)
     if selected:
         bevel(draw, (2, 0, 109, 14), 7, 11, 9)
-        draw.line((3, 1, 22, 1), fill=12)
-        draw.polygon([(4, 5), (8, 7), (4, 9)], fill=11)
-        draw.line((4, 7, 6, 6), fill=13)
+        draw.line((3, 1, 27, 1), fill=12)
+        draw.polygon([(4, 4), (9, 7), (4, 10)], fill=13)
+        draw.line((105, 3, 105, 11), fill=11)
     else:
         draw.rectangle((2, 0, 109, 13), fill=3)
         draw.line((2, 14, 109, 14), fill=4)
@@ -62,8 +62,8 @@ def cabinet():
     draw.line([(237, 7), (237, 153), (233, 157), (6, 157),
                (2, 153), (2, 111)], fill=2)
     draw.rectangle((5, 6, 234, 153), fill=1)
-    bevel(draw, (7, 4, 232, 15), 7, 11, 9)
-    bevel(draw, (7, 136, 232, 153), 7, 11, 9)
+    bevel(draw, (7, 4, 232, 15), 6, 11, 9)
+    bevel(draw, (7, 136, 232, 153), 6, 11, 9)
     for y in (9, 144):
         pin(draw, 12, y)
         pin(draw, 227, y)

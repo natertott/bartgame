@@ -135,7 +135,7 @@ def helmasaur(pose, face):
     im, d = _canvas()
     if pose == 'buried':
         pose = 'idle'  # Not a burrowing species; unused closed resting pose.
-    dy = 1 if pose in ('walk2','recover') else 0
+    dy = 1 if pose in ('walk2','recover','hurt') else 0
     _oval(d, (3,3+dy,12,13+dy), 13, 14, 2)
     # Four connected beetle feet carry its weight; walking alternates stance.
     for x,y,end in ((4,7,1),(11,7,14),(4,11,2),(11,11,13)):
@@ -146,7 +146,11 @@ def helmasaur(pose, face):
     back = {'n':(5,9,10,13),'e':(3,6,6,12),
             's':(5,3,10,6),'w':(9,6,12,12)}[face]
     d.ellipse(back, fill=15)
-    if pose == 'hurt':d.point((back[0]+1,back[1]+1), fill=12)
+    if pose == 'hurt':
+        # A fold across the vulnerable red shell makes impact visible.
+        x0,y0,x1,y1=back
+        d.line([(x0+1,y0+1),((x0+x1)//2,y0+2),(x1-1,y1-1)], fill=12)
+        d.point((x0+1,y1-1), fill=8)
     plate = {'n':(3,1,12,9),'e':(7,3,15,13),
              's':(3,6,12,15),'w':(0,3,8,13)}[face]
     _oval(d, plate, 9, 11, 7)
@@ -166,8 +170,15 @@ def helmasaur(pose, face):
     if pose == 'tell':
         d.line((px0+2,py0+1,px1-2,py0+1), fill=12)
     if pose == 'attack':
-        x,y = {'n':(7,0),'e':(15,8),'s':(7,15),'w':(0,8)}[face]
-        d.point((x,y), fill=10)
+        # The charge braces the front rim instead of flashing a loose pixel.
+        rim = {
+            'n': [(5,2),(7,1),(9,2),(10,4)],
+            'e': [(11,4),(13,5),(14,8),(13,10)],
+            's': [(5,12),(7,14),(9,13),(10,11)],
+            'w': [(4,4),(2,5),(1,8),(2,10)],
+        }[face]
+        d.line(rim, fill=10, width=2)
+        d.line(rim[:2], fill=12)
     return im
 
 

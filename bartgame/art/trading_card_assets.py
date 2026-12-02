@@ -6,13 +6,13 @@ from reboot_actors import ink_rows
 
 RARITIES = ('common', 'uncommon', 'rare', 'ultra_rare')
 RARITY_RAMPS = (
-    ('#284838', '#508858', '#a0c878'),
-    ('#183848', '#3088a8', '#88d8e0'),
-    ('#202848', '#5058b8', '#a8b8f0'),
-    ('#604020', '#b88028', '#f0d070'),
+    ('#204038', '#408068', '#a0d088'),
+    ('#184058', '#3088a8', '#a0e0e0'),
+    ('#282858', '#5060b0', '#a8b8f0'),
+    ('#603828', '#b88040', '#f8e0a0'),
 )
-OUTLINE = '#101820'
-PAPER = '#f8f0d8'
+OUTLINE = '#202840'
+PAPER = '#f8f0c8'
 GROUND_PALETTE = ('#000000', OUTLINE, PAPER, '#405048',
                   *(color for ramp in RARITY_RAMPS for color in ramp))
 
@@ -101,8 +101,8 @@ class Painting:
     def arc(self, box, start, end, color, width=1):
         self.draw.arc(self.box(box), start, end, fill=color, width=max(1, round(width * self.scale)))
 
-    def frame(self):
-        """A clipped paper corner and the same fine rim at either size."""
+    def frame(self, rarity):
+        """Clipped corners, a rarity rim, and one to four inset paper seals."""
         last = self.image.width - 1
         for x,y,dx,dy in ((0,0,1,1),(last,0,-1,1),(0,last,1,-1),(last,last,-1,-1)):
             self.draw.polygon([(x,y),(x+dx,y),(x,y+dy)], fill=0)
@@ -110,6 +110,12 @@ class Painting:
                            (last-2,last),(2,last),(0,last-2),(0,2)], outline=1)
         self.draw.polygon([(3,1),(last-3,1),(last-1,3),(last-1,last-3),
                            (last-3,last-1),(3,last-1),(1,last-3),(1,3)], outline=14)
+        step = 4 if last > 24 else 3
+        first = (last - rarity * step - 1) // 2
+        end = first + rarity * step + 2
+        self.draw.rectangle((first - 1, last - 4, end, last - 1), fill=1)
+        for x in range(first, end - 1, step):
+            self.draw.rectangle((x, last - 3, x + 1, last - 2), fill=14)
 
 
 def bloom(p):
@@ -120,11 +126,12 @@ def bloom(p):
     p.line([(24,34),(28,40),(34,42)], 9, 2)
     p.polygon([(22,34),(13,30),(10,31),(14,37),(22,37)], 9, 1)
     p.polygon([(25,34),(33,28),(38,28),(34,35),(26,38)], 10, 1)
-    for box in ((8,12,23,26),(10,6,25,20),(20,4,33,18),
+    for box in ((8,12,23,26),(10,6,25,20),(20,3,33,18),
                 (28,9,39,23),(24,18,37,31),(12,20,26,31)):
         p.ellipse(box, 6, 1)
         x,y,right,bottom = box
         p.arc((x+2,y+2,right-2,bottom-2), 185, 312, 8, 2)
+    p.polygon([(20,7),(26,5),(30,10),(26,13),(21,12)], 8)
     p.ellipse((16,13,32,26), 12, 1)
     p.ellipse((18,15,29,22), 13)
     p.line([(21,18),(21,20)], 1, 2)
@@ -369,7 +376,7 @@ FOREST = ('#203038', '#304838', '#486050')
 GROTTO = ('#202030', '#303040', '#484858')
 STONE = ('#282830', '#404048', '#585850')
 HEIRLOOM = ('#202830', '#383040', '#484058')
-PETAL = ('#683038', '#a83840', '#d85848', '#f89858')
+PETAL = ('#683040', '#a84850', '#e07050', '#f8b070')
 VERDIGRIS = ('#304028', '#486840', '#709050', '#a8b868')
 BARK = ('#483030', '#785038', '#b88858')
 BRASS = ('#583828', '#886038', '#b88848', '#e8c078')
@@ -381,7 +388,8 @@ ROT = ('#883068', '#c04890', '#e088b8', '#f8e0e8')
 
 # Keep these in trading_cards.h's stable card ID order.
 CARDS = (
-    (bloom, 'forest', _palette(FOREST, PETAL, ('#283828','#507038','#809850'), LIGHT)),
+    (bloom, 'forest', _palette(FOREST, PETAL, ('#205058','#308070','#70b880'),
+                               ('#e8b080','#f8f0c8','#f8d898',PAPER))),
     (peddler, 'stone', _palette(STONE, VERDIGRIS, BARK, LIGHT)),
     (blightseeds, 'heirloom', _palette(HEIRLOOM, VIOLET, BARK, ROT)),
     (healthy_tree, 'forest', _palette(FOREST, VERDIGRIS, BARK, LIGHT)),
@@ -404,6 +412,6 @@ def illustrations(size):
     for card, (subject, background, palette) in enumerate(CARDS):
         painting = Painting(size, background)
         subject(painting)
-        painting.frame()
-        rarity = RARITY_RAMPS[card // 4][2]
-        yield painting.image, palette[:14] + (rarity, palette[15])
+        rarity = card // 4
+        painting.frame(rarity)
+        yield painting.image, palette[:14] + (RARITY_RAMPS[rarity][2], palette[15])

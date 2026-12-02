@@ -2414,3 +2414,27 @@ ascent, cave trials and summit battle, on candidate ROM SHA-256
 The square cover gives Bloom the petal head, disc face, leaf mantle, sword and bark shield seen in the game. Its original illustrated landscape joins the Drain arch, the mountain and the buried Heart around one sightline to the Grail. The new print illustration was made with ImageGen for the cover and booklet. The GBA plays its native pixel art.
 
 The pocket-sized booklet sets ink-colored type on warm paper with teal plates and brass rules. Its equipment register, creature register and card plates read graphics and names from the linked retail ROM. Play instructions use mGBA screenshots of the same build. The separate gameplay trailer captures the running emulator with its sound.
+
+## 2026-12-02 — Drain field readability
+
+The Field Guide hub keeps its wet blue masonry and the selected layout. The
+new grate crossbars read as an iron cover that Bloom can walk across. Stone
+landings connect the bridge deck to the floor. The twin falls emerge from
+copper lips, with short moving bands in each stream and a quieter basin
+surface. The channel uses six staggered ripple variations within the
+original clock. The ladders keep their arrows and gain a pale threshold.
+Lighter copper and ivory separate fittings from the wet stone. The
+physical cabinet's brighter CASE plate and book display identify it from
+the approach. The Peddler and Wizard portrait silhouettes already read at
+native size and each forms one connected shape.
+
+`art/sewer_final.py` and `art/arcade_cabinet.py` make the changes at native
+size using the existing field and OBJ banks. The room, overlay and object
+lists and the generated type, collision, prop and glitter tables match the
+Field Guide baseline byte for byte. The Drain now uses 714 of 1,024 subtiles
+with 34 packed animation sequences. The art-only mGBA candidate passed all
+65 `tools/trophy_case_native.py --expedition-save` assertions and was walked
+from the spawn across the grate and bridge to both ladders and the cabinet.
+The candidate combined Field Guide source `8e253e6e` with these two painter
+changes and produced ROM SHA-256
+`ea20f9be39dbebfa094337e7ec1f0b1515c2a401452f19d88c4555d6091f0629`.

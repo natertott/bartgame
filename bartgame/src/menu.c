@@ -119,7 +119,7 @@ static const MenuItem sKeys[] = {
 };
 #define KEY_COUNT ((int)(sizeof(sKeys) / sizeof(sKeys[0])))
 
-static const char* const sArchName[ARCH_COUNT] = { "a glade", "a grove", "ruins", "a pond", "a thicket", "a boneyard", "the Heart's glade", "the way in" };
+static const char* const sArchName[ARCH_COUNT] = { "a glade", "a grove", "ruins", "a pond", "a thicket", "a boneyard", "Heart's glade", "the way in" };
 static const char* const sTabName[PG_COUNT] = { "Items", "Key Items", "Map" };
 
 static bool8 owned(const MenuItem* it) {
@@ -904,15 +904,15 @@ static void ms_textfit(int x,int y,int w,const char* text,int ink){
    break at a native glyph instead of escaping the information panel. */
 static void ms_wrap(MSRect r,const char* text,int base,int pitch){
     const u8* s=(const u8*)text;int x=r.x,y=r.y,ink=base;
-    while(*s&&y+8<=r.y+r.h){
+    while(*s&&y+VWF_HEIGHT<=r.y+r.h){
         int ww=0;const u8* end=s;
         if(*s<32){ink=vwf_ink(*s++,base);continue;}
         if(*s==' '){if(x>r.x)x+=vwf_advance(' ');
             s++;continue;}
         while(*end&&*end!=' '){if(*end>=32)ww+=vwf_advance(*end);end++;}
-        if(x>r.x&&x+ww>r.x+r.w){x=r.x;y+=pitch;if(y+8>r.y+r.h)break;}
+        if(x>r.x&&x+ww-1>r.x+r.w){x=r.x;y+=pitch;if(y+VWF_HEIGHT>r.y+r.h)break;}
         while(s<end){int ch=*s++,a;if(ch<32){ink=vwf_ink(ch,base);continue;}a=vwf_advance(ch);
-            if(x+a>r.x+r.w){x=r.x;y+=pitch;if(y+8>r.y+r.h)return;}
+            if(x+a-1>r.x+r.w){x=r.x;y+=pitch;if(y+VWF_HEIGHT>r.y+r.h)return;}
             x+=ms_glyph(x,y,ch,ink);
         }
     }
@@ -1041,7 +1041,7 @@ static void ms_tool_exhibit(MSRect r,const MenuItem* item){
             ms_text(x+width-4-vwf_width(label),y+23,label,MAP_INK_CREAM);
         }
     }
-    ms_textfit(MAX(r.x+4,cx-vwf_width(item->name)/2),r.y+5,r.w-8,item->name,UI_INK_HIGH);
+    ms_textfit(MAX(r.x+3,cx-vwf_width(item->name)/2),r.y+5,r.w-6,item->name,UI_INK_HIGH);
     ms_wrap((MSRect){r.x+6,r.y+59,r.w-12,r.h-62},ms_use(item),UI_INK_CREAM,9);
 }
 
@@ -1072,7 +1072,7 @@ static const struct { const char* name; u8 rows[7]; } sMapSymbol[MM_COUNT] = {
     {"Task",  {28,28,28,28,8,0,8}},
     {"Chest", {62,99,127,73,127,99,62}},
     {"Shrine",{54,127,127,62,28,8,0}},
-    {"Heart", {65,65,65,127,65,65,65}},
+    {"Heart", {54,119,111,54,22,12,8}},
     {"Folk",  {127,64,64,124,64,64,64}},
     {"Relic", {8,28,62,127,62,28,8}},
     {"Gate",  {127,85,85,85,85,85,127}},
@@ -1091,6 +1091,8 @@ static void ms_marker(int x,int y,int kind,int ink){
     int dx,dy,ax,ay;
     const u8* rows;
     if(kind<0||kind>=MM_COUNT)return;
+    if(kind==MM_YOU)ink=MAP_INK_CREAM;
+    else if(kind==MM_HEART)ink=MAP_INK_BLIGHT_LIT;
     rows=sMapSymbol[kind].rows;
     /* Contour follows the symbol, leaving the map visible in negative space. */
     for(dy=0;dy<7;dy++)for(dx=0;dx<7;dx++)if(rows[dy]&(1<<(6-dx)))
@@ -1297,11 +1299,13 @@ static void ms_map_info(MSRect r){
     if(!ms_valid(r))return;
     ms_frame(r,0);
     if(r.h<=24){ms_textfit(r.x+4,r.y+4,r.w-8,"You Door Task Folk Chest Heal Relic Heart Gate",UI_INK_CREAM);return;}
+    if(gGame.area==AREA_FOREST&&gGame.cell==sMapCur)events|=1<<MM_YOU;
     ms_wrap((MSRect){r.x+4,r.y+4,r.w-8,18},known(sMapCur)?sArchName[c->arch]:"Unknown wood",UI_INK_HIGH,9);y=r.y+24;
     for(i=0;i<MM_COUNT&&y+8<=r.y+r.h-3;i++)if(events&(1<<i)){
         int dx,dy;const u8* rows=sMapSymbol[i].rows;
+        int ink=i==MM_YOU?UI_INK_PALE:i==MM_HEART?UI_INK_RED:UI_INK_GOLD;
         /* UI palette copy of exactly the same native map pictogram. */
-        for(dy=0;dy<7;dy++)for(dx=0;dx<7;dx++)if(rows[dy]&(1<<(6-dx)))ms_pixel(r.x+4+dx,y+dy,UI_INK_GOLD);
+        for(dy=0;dy<7;dy++)for(dx=0;dx<7;dx++)if(rows[dy]&(1<<(6-dx)))ms_pixel(r.x+4+dx,y+dy,ink);
         ms_textfit(r.x+14,y,r.w-18,sMapSymbol[i].name,UI_INK_CREAM);
         y+=9;
     }

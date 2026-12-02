@@ -1536,9 +1536,10 @@ What was got wrong on the way:
 - BEHIND: the OAM order around her.
 All the probes, the comparison build's critical path and verify-world
 pass. The captures and GIFs are in `docs/drain/` (`keepers_sheet.png`,
-`peddler.gif`, `gatekeeper.gif`); `tools/folk_preview.py` renders the
-frames, or the pair in the hall. The dialogue portraits are still the
-pack's, left for the dialogue-box pass.
+`peddler.gif`, `gatekeeper.gif`). The contact sheet and hall source
+preview were rendered with `bartgame/tools/folk_preview.py` in
+the archived revision `dc014244`. The dialogue portraits still came
+from the earlier pack at this stage.
 
 ### BARTGAME: the Drain redrawn from scratch (Oct 2026)
 

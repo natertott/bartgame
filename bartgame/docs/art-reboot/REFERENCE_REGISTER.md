@@ -489,3 +489,12 @@ instructions, and the *Kirby and the Forgotten Land* developer interview.
 The [case study](../TROPHY_CASE.md) records the layouts, controls and
 collection practices used for the design. The cabinet and all exhibit art
 come from BARTGAME's native source.
+
+## Field Guide Edition polish — 2026-12-02
+
+The [comparative review](POLISH_REVIEW.md) records the play-screen and map
+observations from the Minish Cap instruction booklet pp. 10–15 and Nintendo's
+E3 screenshot gallery, the Metroid Fusion instruction booklet pp. 13–17,
+and the Advance Wars unit and terrain screens. It links the material actually
+consulted and describes how the layout lessons inform BARTGAME's original
+sprites, traversal cues and collection interfaces.

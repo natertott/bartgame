@@ -151,8 +151,9 @@ def obj_rows(rs):return [''.join('.' if ch=='.' else '%x'%INDEX[ch] for ch in r)
 def mark(name):
     im,d=image(16,16);o=1;g=8;cream=9;dim=5;red=13;green=15
     if name=='here':
-        for b in [(5,1,10,5),(2,4,6,9),(9,4,13,9),(4,9,10,13)]:d.ellipse(b,fill=o);d.ellipse((b[0]+1,b[1]+1,b[2]-1,b[3]-1),fill=red)
-        d.rectangle((5,5,10,10),fill=cream);d.point((6,7),fill=o);d.point((9,7),fill=o)
+        d.polygon([(7,0),(14,8),(10,8),(10,14),(5,14),(5,8),(1,8)],fill=o)
+        d.polygon([(7,2),(12,7),(9,7),(9,13),(6,13),(6,7),(3,7)],fill=red)
+        d.polygon([(7,3),(10,6),(8,6),(8,11),(7,11),(7,6),(5,6)],fill=cream)
     elif name=='door':
         d.polygon([(3,14),(3,6),(5,2),(10,2),(12,6),(12,14)],fill=o);d.line([(4,13),(4,6),(6,3),(9,3),(11,6),(11,13)],fill=dim,width=2);d.line([(4,14),(11,14)],fill=g)
     elif name=='folk':
@@ -168,7 +169,9 @@ def mark(name):
         if name=='boss':d.line([(8,3),(6,6),(9,8),(7,12)],fill=o)
         else:d.point((4,4),fill=cream)
     elif name=='crack':
-        d.rectangle((1,2,14,13),fill=o);d.rectangle((2,3,13,12),fill=dim);d.line([(9,2),(7,5),(9,7),(5,10),(6,13)],fill=o,width=2);d.line([(10,3),(8,5)],fill=cream)
+        d.rectangle((1,2,14,13),fill=o);d.rectangle((2,3,13,12),fill=dim)
+        d.line([(9,3),(7,5),(9,7),(5,10),(6,12)],fill=cream,width=2)
+        d.line([(8,4),(6,6),(8,8),(4,10)],fill=o)
     elif name=='web':
         for x,y in [(1,1),(14,1),(1,14),(14,14),(7,1),(7,14)]:d.line([(7,7),(x,y)],fill=cream)
         d.line([(3,3),(7,2),(12,3),(13,7),(12,12),(7,13),(3,12),(2,7),(3,3)],fill=cream)
@@ -176,7 +179,8 @@ def mark(name):
     elif name=='lock':
         d.arc((4,1,11,10),180,360,fill=g,width=2);d.rectangle((2,6,13,14),fill=o);d.rectangle((3,7,12,13),fill=g);d.rectangle((7,9,8,11),fill=o);d.point((4,7),fill=cream)
     elif name=='chasm':
-        d.ellipse((1,3,14,12),fill=dim);d.ellipse((2,4,13,10),fill=o);d.line([(4,12),(11,12)],fill=g)
+        d.ellipse((1,3,14,12),fill=dim);d.ellipse((2,4,13,10),fill=o)
+        d.line([(3,9),(5,11),(10,11),(12,9)],fill=cream)
     elif name=='thorn':
         d.line([(5,14),(7,10),(6,7),(9,3)],fill=green,width=2)
         for x,y in [(5,11),(7,7),(9,4)]:d.polygon([(x-3,y-2),(x+2,y),(x,y+2)],fill=o);d.point((x-1,y),fill=green)
@@ -186,17 +190,28 @@ def mark(name):
 
 def dot(name):
     im,d=image();o=1;g=8;c=9;r=13;s=5
-    if name=='here':d.polygon([(3,0),(7,3),(4,7),(0,4)],fill=o);d.polygon([(3,1),(6,3),(4,6),(1,4)],fill=r);d.point((3,2),fill=c)
+    if name=='here':
+        d.polygon([(3,0),(7,4),(5,4),(5,7),(2,7),(2,4),(0,4)],fill=o)
+        d.polygon([(3,1),(5,3),(4,3),(4,6),(3,6),(3,3),(1,3)],fill=r)
+        d.line((3,2,3,5),fill=c);d.point((4,3),fill=c)
     elif name=='door':d.rectangle((1,3,6,7),fill=o);d.arc((1,0,6,7),180,360,fill=s,width=2);d.line([(1,7),(6,7)],fill=g)
     elif name=='quest':d.rectangle((2,0,5,7),fill=o);d.line([(3,1),(3,4)],fill=g,width=2);d.point((3,6),fill=c)
     elif name=='chest':d.rectangle((0,2,7,6),fill=o);d.rectangle((1,3,6,5),fill=g);d.line([(0,4),(7,4)],fill=o);d.point((3,4),fill=c)
-    elif name in ('boss','relic'):
-        d.polygon([(3,0),(7,3),(4,7),(0,4)],fill=o);d.polygon([(3,1),(6,3),(4,6),(1,4)],fill=r if name=='boss' else g);d.point((3,3),fill=c)
+    elif name=='boss':
+        d.polygon([(1,1),(2,1),(3,2),(5,1),(6,1),(7,2),(7,4),(3,7),(0,4),(0,2)],fill=o)
+        d.polygon([(1,2),(2,2),(3,3),(5,2),(6,2),(6,4),(3,6),(1,4)],fill=r)
+        d.line([(4,2),(3,4),(4,4),(3,6)],fill=o);d.point((1,3),fill=c)
+    elif name=='relic':
+        d.polygon([(3,0),(7,3),(4,7),(0,4)],fill=o);d.polygon([(3,1),(6,3),(4,6),(1,4)],fill=g);d.point((3,3),fill=c)
     elif name=='folk':d.ellipse((2,0,5,3),fill=c);d.polygon([(3,3),(6,7),(1,7)],fill=15)
-    elif name=='crack':d.rectangle((0,1,7,6),fill=s);d.line([(4,1),(2,3),(5,4),(3,6)],fill=o)
+    elif name=='crack':
+        d.rectangle((0,1,7,6),fill=o);d.rectangle((1,2,6,5),fill=s)
+        d.line([(4,1),(2,3),(5,4),(3,6)],fill=c)
     elif name=='web':d.line([(0,0),(7,7)],fill=c);d.line([(0,7),(7,0)],fill=c);d.rectangle((2,2,5,5),outline=c)
     elif name=='lock':d.arc((2,0,5,5),180,360,fill=g);d.rectangle((1,3,6,7),fill=g);d.point((3,5),fill=o)
-    elif name=='chasm':d.ellipse((0,1,7,6),fill=s);d.ellipse((1,2,6,5),fill=o)
+    elif name=='chasm':
+        d.ellipse((0,1,7,6),fill=s);d.ellipse((1,2,6,5),fill=o)
+        d.line([(1,5),(3,6),(5,6),(6,5)],fill=c)
     elif name=='thorn':d.line([(2,7),(4,4),(3,1)],fill=15,width=2);d.line([(1,2),(6,5)],fill=15)
     else:raise KeyError(name)
     return hexrows(im)

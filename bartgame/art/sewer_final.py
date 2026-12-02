@@ -18,7 +18,18 @@ RECIPE = {'style':1,'floor':1,'masonry':3,'water':2,'metal':2,
 DRAIN_PALETTE = ('#000000','#102028','#304850','#486878',
                  '#587888','#709090','#90b0b0','#b8d0c8',
                  '#102838','#205058','#488080','#90b8b0',
-                 '#604830','#987040','#d8a848','#f8e0a8')
+                 '#604030','#a87048','#e0a860','#f8e8c0')
+
+# Six variations keep the banks quiet and avoid a high-contrast line repeating
+# in the same position across the whole channel.
+RIVER_RIPPLES = (
+    ((1, 4, 7), (6, 11, 5)),
+    ((4, 7, 6), (1, 13, 4)),
+    ((5, 3, 5), (2, 10, 8)),
+    ((1, 7, 8), (7, 13, 4)),
+    ((3, 4, 6), (5, 11, 6)),
+    ((6, 5, 5), (2, 12, 7)),
+)
 
 
 def palette():
@@ -105,7 +116,11 @@ def _ladder(g,o):
     # User-requested arrow ABOVE the ladder, entirely below the compact HUD.
     d.polygon([(151,14),(156,19),(153,19),(153,24),(149,24),
                (149,19),(146,19)],fill=15)
-    d.line((144,71,160,71),fill=14)
+    # Floor and rungs meet at a broad lintel of worn pale stone.
+    d.rectangle((141,70,162,73),fill=2)
+    d.line((142,70,161,70),fill=6)
+    d.line((145,70,152,70),fill=7)
+    d.line((142,71,161,71),fill=5)
     # Original foreground cells remain the only occluding cells.
     for y in range(0,48):
         for x in range(128,176):
@@ -124,8 +139,89 @@ def _cistern(g,phase,period):
     for x,y in ((214,38),(265,38),(211,62),(268,62)):
         d.rectangle((x-1,y-1,x+1,y+1),fill=12)
         d.point((x-1,y-1),fill=14)
-    # Preferred option2 split-water construction, kept independent of metal.
-    F._basin(g,2,phase,period)
+    _pool(d, phase, period)
+
+
+def _pool(d, phase, period):
+    """Two spillways strike distinct pools of foam inside one stone lip."""
+    d.ellipse((192, 63, 287, 104), fill=12)
+    d.ellipse((193, 63, 286, 101), fill=13)
+    d.ellipse((197, 66, 282, 97), fill=8)
+    d.arc((194, 64, 285, 100), 173, 266, fill=14, width=2)
+    d.arc((202, 66, 277, 98), 18, 163, fill=9, width=2)
+    d.arc((202, 69, 277, 92), 186, 262, fill=9)
+    d.arc((207, 74, 274, 94), 28, 150, fill=10)
+    d.line((205, 68, 218, 66), fill=15)
+    cycle = int(phase) * 8 // max(1, int(period))
+    for left, right, top, offset in ((227, 235, 52, 0), (243, 253, 49, 3)):
+        d.rectangle((left - 1, top - 3, right + 1, top), fill=12)
+        d.line((left, top - 3, right, top - 3), fill=14)
+        d.line((left, top - 2, left + 3, top - 2), fill=13)
+        d.polygon([(left, top), (right, top), (right, 81), (right + 1, 84),
+                   (right - 2, 87), (left, 87), (left - 2, 84), (left, 81)], fill=9)
+        d.polygon([(left + 1, top), (right - 2, top), (right - 1, 82),
+                   (right + 1, 84), (left - 1, 85), (left + 1, 81)], fill=10)
+        for index, x in enumerate((left + 1, right - 2)):
+            y = top + (cycle * 3 + index * 11 + offset) % 23
+            d.line((x, y, x, y + 4), fill=11)
+        d.line((left - 1, 84, left + 3, 83), fill=11)
+        d.line((left + 3, 83, right - 2, 83), fill=11)
+        d.line((right - 2, 83, right, 84), fill=11)
+        reach = (cycle + offset) % 4
+        d.line((left + reach, 89, right - 1, 89), fill=10)
+        d.line((left + 2 + reach, 91, right, 91), fill=9)
+
+
+def _river_cell(phase, period, variant):
+    """Short, broken reflections travel in a slow and staggered cycle."""
+    image = Image.new('P', (16, 16), 8)
+    d = ImageDraw.Draw(image)
+    cycle = int(phase) * 8 // max(1, int(period))
+    for i, (x, y, length) in enumerate(RIVER_RIPPLES[variant]):
+        step = (cycle + 2 * i + variant) % 8
+        offset = (0, 1, 1, 2, 2, 1, 1, 0)[step]
+        start = x + offset
+        end = start + length - 1
+        d.line((start, y, end, y), fill=9)
+        d.line((start + 2, y + 1, end - 1, y + 1), fill=9)
+        if i == 0 and step in (1, 2, 3, 4):
+            d.line((start + 2, y, min(start + 4, end), y), fill=10)
+    return image
+
+
+def _bridge_landings(d):
+    """Stone where the fixed walking lane leaves the timber deck."""
+    for y in (137, 208):
+        d.polygon([(225, y), (252, y), (254, y + 2), (254, y + 6),
+                   (225, y + 6), (223, y + 4), (223, y + 2)], fill=2)
+        d.polygon([(226, y + 1), (252, y + 1), (253, y + 5),
+                   (225, y + 5)], fill=4)
+        d.line((226, y + 1, 252, y + 1), fill=5)
+        d.line((229, y + 2, 235, y + 2), fill=6)
+
+
+def _floor_grate(g, d):
+    """A flush grate with load-bearing crossbars above narrow openings."""
+    d.ellipse((207, 225, 273, 255), fill=2)
+    d.ellipse((207, 225, 272, 252), fill=4)
+    d.ellipse((211, 228, 269, 249), fill=2)
+    d.ellipse((213, 229, 267, 248), fill=8)
+    clip = Image.new('1', (55, 18))
+    ImageDraw.Draw(clip).ellipse((0, 0, 54, 17), fill=1)
+    iron = Image.new('P', clip.size, 8)
+    bars = ImageDraw.Draw(iron)
+    for x in range(2, 55, 6):
+        bars.line((x, 0, x, 17), fill=5)
+        bars.line((x + 1, 0, x + 1, 17), fill=3)
+    for y in (4, 12):
+        bars.line((0, y, 54, y), fill=6)
+        bars.line((0, y + 1, 54, y + 1), fill=4)
+    g.paste(iron, (213, 230), clip)
+    d.arc((209, 226, 271, 251), 183, 258, fill=6)
+    d.arc((209, 226, 271, 251), 13, 162, fill=3)
+    for x, y in ((214, 235), (266, 239)):
+        d.rectangle((x - 1, y - 1, x + 1, y + 1), fill=2)
+        d.point((x - 1, y - 1), fill=6)
 
 
 def _north_pipe(g,phase,period):
@@ -258,7 +354,8 @@ def complete_layers(phase=0,period=8):
     d.rectangle((16,144,463,207),fill=8)
     for y in (160,176,288,304):
         for x in range(16 if y<200 else 0,464 if y<200 else 480,16):
-            g.paste(T.water_tile(2,phase,x//16+y//16*7,period),(x,y))
+            variant = (5 * (x // 16) + 3 * (y // 16)) % len(RIVER_RIPPLES)
+            g.paste(_river_cell(phase, period, variant), (x, y))
     for x in range(16,464,16):
         g.paste(T._bank_tile(1,'n',x//16),(x,144))
         g.paste(T._bank_tile(1,'s',x//16),(x,192))
@@ -267,6 +364,7 @@ def complete_layers(phase=0,period=8):
     bd=ImageDraw.Draw(bridge)
     bd.line((3,19,9,25),fill=5,width=2) # preferred second-study repair
     _stamp(g,bridge,(224,144))
+    _bridge_landings(d)
     _cistern(g,phase,period)
     _north_pipe(g,phase,period)
     _ladder(g,o)
@@ -279,7 +377,7 @@ def complete_layers(phase=0,period=8):
     F._crate(d,400,65,2);F._crate(d,424,65,3);F._barrel(d,440,72,3)
     for x,y,w,h in ((165,108,28,13),(367,116,29,13),(49,223,32,14),(388,245,27,14),(425,92,18,6)):
         T._slime(d,x,y,w,h,1)
-    T._grate(d,(207,225,273,255),1)
+    _floor_grate(g, d)
     for (x,y),n in T.DEBRIS_SITES.items():
         _stamp(g,T._debris(1 if n%2==0 else 5,n),(x*16,y*16))
     # Selected upper2/5 rail silhouette and lower4 weathered rail.

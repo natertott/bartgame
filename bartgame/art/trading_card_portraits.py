@@ -2,14 +2,15 @@
 
 from PIL import Image, ImageDraw
 
-import reboot_core
+from reboot_bloom import PALETTE as BLOOM_PALETTE
 import sewer_concepts
 import sewer_concepts_npcs
 
 
 SIZE = (48, 64)
-BLOOM = list(reboot_core.PALETTES['hero'])
-BLOOM[13:15] = ['#709848', '#A0B860']
+BLOOM = list(BLOOM_PALETTE)
+BLOOM[1] = '#203048'
+BLOOM[13] = '#509880'
 PEDDLER = sewer_concepts_npcs.peddler_palette(
     (sewer_concepts.RECIPE or {'peddler': 1})['peddler'])
 MOSS = [

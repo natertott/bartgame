@@ -1,5 +1,2 @@
-build/*
-!build/host/
-build/host/*
-!build/host/*.c
+build/
 build_pt/
