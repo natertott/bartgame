@@ -134,7 +134,7 @@ class Canvas:
         for (x, y) in ellipse_px(cx, cy, rx, ry):
             self.put(x, y, c)
 
-    def to_image(self, colors=COLORS):
+    def to_image(self):
         from PIL import Image
         im = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
         p = im.load()
@@ -143,7 +143,7 @@ class Canvas:
             for x in range(self.w):
                 c = row[x]
                 if c is not None:
-                    r, g, b = colors[c]
+                    r, g, b = COLORS[c]
                     p[x, y] = (r | r >> 5, g | g >> 5, b | b >> 5, 255)
         return im
 

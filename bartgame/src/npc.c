@@ -20,11 +20,22 @@
 #include "react.h"
 #include "game.h"
 #include "npc.h"
+#include "journal.h"
 #include "myst.h"
+#include "trading_cards.h"
+#include "legacy_items.h"
+#include "handoff_events.h"
 
 static Actor* sTalking;
 static u8 sDlgState; /* 0 none, 1 text, 2 shop menu, 3 after-menu text */
 static u8 sPendingReward;
+
+/* Concept-only frog diction. The normal release keeps its original dialogue. */
+#if BART_SEWER_VARIANT
+#define PEDDLER_SAYS(original, simple) simple
+#else
+#define PEDDLER_SAYS(original, simple) original
+#endif
 
 static const u8 sFrames[NPC_COUNT] = { F_NPC_SAGE, F_NPC_MERCHANT, F_NPC_HERMIT, F_NPC_NUN, F_NPC_GARDENER, F_NPC_HERMIT };
 
@@ -40,6 +51,10 @@ static const u8 sFrames[NPC_COUNT] = { F_NPC_SAGE, F_NPC_MERCHANT, F_NPC_HERMIT,
    so a whole repertoire costs the VRAM of one frame. */
 #define KEEPER_BLINK 6
 static Rng sKeepRng;
+#if BART_SEWER_VARIANT
+/* One two-tile image, reused across the north bank; no actors or collision. */
+static u16 sRailTile;
+#endif
 
 static struct {
     Actor* a;
@@ -72,6 +87,10 @@ static void keeper_frame(int sheet, int frame, u16 tile, bool8 now) {
 static void keeper_spawn(Actor* a) {
     rng_seed(&sKeepRng, 0x6B33 + a->type);
     if (a->type == NPC_MERCHANT) {
+#if BART_SEWER_VARIANT
+        if (gGame.area == 0 && !sRailTile)
+            sRailTile = sprite_load_sheet(SHEET_SEWERRAIL);
+#endif
         sPed.a = a;
         sPed.head_tile = sprite_alloc(sheets[SHEET_PEDDLER_HEAD].frame_tiles);
         sPed.body_tile = sprite_alloc(sheets[SHEET_PEDDLER_BODY].frame_tiles);
@@ -142,6 +161,12 @@ static void peddler_update(void) {
         sPed.step = &peddler_acts[peddler_act_at[act]];
         sPed.t = 0;
     }
+#if BART_SEWER_VARIANT
+    /* The upper torso follows the same one-pixel breathing phase as the
+       separate head. The authored pose leaves the feet planted. */
+    if (body == F_PEDDLER_BODY_REST && (((gFrame + 17) >> 6) & 1))
+        body = F_PEDDLER_BODY_BREATHE;
+#endif
     /* his eyes follow the hero round to his left */
     if (face == F_PEDDLER_HEAD_OPEN && PX(gPlayer->x) < PX(a->x) - 24 && PX(gPlayer->y) < PX(a->y) + 96)
         face = F_PEDDLER_HEAD_LEFT;
@@ -190,17 +215,20 @@ static void gatekeeper_update(void) {
 /* his head over his body, breathing; her wisp over her */
 static void peddler_draw(void) {
     Actor* a = sPed.a;
-    int sx = PX(a->x) - 32 - gCamX, sy = PX(a->y) - gCamY;
+    int sx = PX(a->x) - sheets[SHEET_PEDDLER_BODY].w/2 - gCamX;
+    int hx = PX(a->x) - sheets[SHEET_PEDDLER_HEAD].w/2 - gCamX;
+    int sy = PX(a->y) - gCamY;
     int breath = ((gFrame + 17) >> 6) & 1;
     if (!sPed.head_tile || !sPed.body_tile)
         return; /* no tiles to hold him: better unseen than drawn from another's */
-    draw_sprite(sx, sy - 48 + breath, SHEET_PEDDLER_HEAD, sPed.head_tile, 0, 0, a->prio, PAL_OBJ_PEDDLER);
-    draw_sprite(sx, sy - 32, SHEET_PEDDLER_BODY, sPed.body_tile, 0, 0, a->prio, PAL_OBJ_PEDDLER);
+    draw_sprite(hx, sy - 26 + breath, SHEET_PEDDLER_HEAD, sPed.head_tile, 0, 0, a->prio, PAL_OBJ_PEDDLER);
+    draw_sprite(sx, sy - sheets[SHEET_PEDDLER_BODY].h, SHEET_PEDDLER_BODY, sPed.body_tile, 0, 0, a->prio, PAL_OBJ_PEDDLER);
 }
 
 static void gatekeeper_draw(void) {
     Actor* a = sGate.a;
-    int sx = PX(a->x) - 32 - gCamX, sy = PX(a->y) - 64 - gCamY;
+    int sx = PX(a->x) - sheets[SHEET_GATEKEEPER].w/2 - gCamX;
+    int sy = PX(a->y) - sheets[SHEET_GATEKEEPER].h - gCamY;
     if (!sGate.tile || !sGate.wisp_tile)
         return;
     draw_sprite(sx + WISP_X, sy + WISP_Y, SHEET_WISP, sGate.wisp_tile, (gFrame / 6) & 3, 0, a->prio, PAL_OBJ_GATEKEEPER);
@@ -221,13 +249,16 @@ Actor* npc_spawn(int type, int px, int py) {
         a->frame = 0;
     }
     gDbg[3] = a->kind;
-    a->hitbox = HB_TALL;
+    a->hitbox = HB_PERSON;
     a->flags = AF_SOLID;
     a->prio = 2;
     return a;
 }
 
 void npc_room_reset(void) {
+#if BART_SEWER_VARIANT
+    sRailTile = 0;
+#endif
     sPed.a = NULL;
     sGate.a = NULL;
     sTalking = NULL;
@@ -272,6 +303,19 @@ static void npcs_draw_pass(bool8 front) {
 }
 
 void npcs_draw_front(void) {
+#if BART_SEWER_VARIANT
+    /* Foreground strips join at the edges and leave the physical bridge
+       opening completely clear. draw_sprite culls off-screen instances. */
+    if (gGame.area == 0 && sRailTile) {
+        int x;
+        for (x = 16; x < 464; x += 16) {
+            if (x >= 224 && x < 256)
+                continue;
+            draw_sprite(x - gCamX, 136 - gCamY, SHEET_SEWERRAIL,
+                        sRailTile, 0, 0, 2, PAL_OBJ_FX);
+        }
+    }
+#endif
     npcs_draw_pass(TRUE);
 }
 
@@ -331,7 +375,11 @@ static void reward_drop(Actor* a, int kind) {
 
 /* who speaks: a name in gold and a portrait beside the words */
 static const char* const sNames[NPC_COUNT] = {
+#if BART_SEWER_VARIANT
+    "The Drain Wizard", "The Billious Peddler", "The Hermit Knight", "The Weeping Nun", "The Blind Gardener", "A Stranger"
+#else
     "The Pale Gatekeeper", "The Billious Peddler", "The Hermit Knight", "The Weeping Nun", "The Blind Gardener", "A Stranger"
+#endif
 };
 static const u8 sPortraits[NPC_COUNT] = {
     F_FACE_GATEKEEPER, F_FACE_PEDDLER, F_FACE_HERMIT, F_FACE_NUN, F_FACE_GARDENER, F_FACE_HERMIT
@@ -344,65 +392,76 @@ static void start_text(const char* s) {
 }
 
 static void talk_sage(void) {
-    Cell* goal = &gWorld.cells[gWorld.goal];
-    (void)goal;
-    if (!(gPl.items & ITEM_BOMBS))
-        start_text("Ahh... you " INK_HIGH "bloomed" INK_BASE ". In the muck, from a seed the dead king swallowed.|The wood above has taken the blight into its heart. " INK_HIGH "Three doors" INK_BASE " it keeps: one cracked, one webbed, one a chasm.|What opens them lies in chests before them. Cut what you can. " INK_GOLD "R" INK_BASE " rolls. Go up the drain, little bloom.");
-    else if (!(gPl.items & ITEM_CLOAK))
-        start_text("The blight keeps its keys close to its locks. Look for chests in the dead ends. The wood is a maze, but every maze is a tree.");
-    else
-        start_text("You carry the seed, the flame and the petal. The Heart waits in the deepest glade. Cut it out.");
+    char text[180];
+    static const char forest[] = "Three Forest trials guard the Heart.\nWin each and collect its gift.|";
+    static const char heart[] = "The Heart waits in the deepest glade.\nThe Forest seals know your steps.|";
+    const char* advice = heart;
+    for(int i=0;i<3;i++) {
+        int cell=gWorld.key_cell[i];
+        if(cell>=CELLS||!(gWorld.cells[cell].flags&CF_ITEM_TAKEN)||!(gWorld.myst_flags[cell]&MF_WON)) {
+            advice=forest;
+            break;
+        }
+    }
+    int length=advice==forest?sizeof(forest)-1:sizeof(heart)-1;
+    memcpy(text,advice,length);
+    handoff_chain_text(text+length,sizeof(text)-length);
+    start_text(text);
 }
 
 static const ShopItem sShop[3] = {
-    { "Healing Petal", "A preserved bloom, still sweet.", "Restores 2 hearts.", 10, F_ITEMS_HEART, OWN_NONE },
-    { "Blightseeds", "Seeds that burst and open cracked walls.", "Five seeds.", 15, F_ITEMS_BOMBS, OWN_BOMBS },
-    { "Arrows", "Thorn-tipped, fletched with crow. For the bow.", "A bundle of ten.", 10, F_ITEMS_ARROW10, OWN_ARROWS },
+    { "Healing Petal", PEDDLER_SAYS("A preserved bloom, still sweet.", "A snack. Makes you feel better."), "Restores 2 hearts.", 10, F_ITEMS_HEART, OWN_NONE },
+    { "Blightseeds", PEDDLER_SAYS("Seeds that burst and open cracked walls.", "Seeds. They go boom."), "Five seeds.", 15, F_ITEMS_BOMBS, OWN_BOMBS },
+    { "Arrows", PEDDLER_SAYS("Thorn-tipped, fletched with crow. For the bow.", "Pointy sticks. For your bow."), "A bundle of ten.", 10, F_ITEMS_ARROW10, OWN_ARROWS },
 };
+
+static ShopItem sCounter[ARRAY_COUNT(sShop)];
 
 /* the third ware, arrows, is on the counter once the hero has the bow */
 static void talk_merchant(void) {
-    shop_open(F_FACE_PEDDLER, "Fine goods for foul places. Touch nothing you can't afford, little petal.", sShop,
+    for (int i = 0; i < ARRAY_COUNT(sShop); i++) {
+        sCounter[i] = sShop[i];
+        sCounter[i].price = handoff_shop_price(sShop[i].price);
+    }
+    shop_open(F_FACE_PEDDLER, PEDDLER_SAYS("Fine goods for foul places. Press Select by my counter if you bring cards.", "I sell things. Press Select by my counter to trade cards."), sCounter,
               (gPl.items2 & ITEM2_BOW) ? 3 : 2);
     sDlgState = 2;
 }
 
 static void finish_shop(int choice) {
-    if (choice == 0) {
-        if (gPl.gilt >= 10) {
-            gPl.gilt -= 10;
-            player_heal(16);
-            sfx_play(SFX_HEART);
-            start_text("Hmph. Chew it, don't savour it. Nothing comes for free in the sewers, little petal.");
-        } else {
-            start_text("Ten gilt. You have less. Look with your eyes, not your hands.");
-        }
-    } else if (choice == 1) {
-        if (!(gPl.items & ITEM_BOMBS)) {
-            start_text("Seeds? You would not know how to plant them. Find the chest first.");
-        } else if (gPl.gilt >= 15) {
-            gPl.gilt -= 15;
-            gPl.bombs += 5;
-            if (gPl.bombs > 30)
-                gPl.bombs = 30;
-            sfx_play(SFX_PICKUP);
-            start_text("Five seeds. Keep them from the damp.");
-        } else {
-            start_text("Fifteen gilt. The dead pay better than you. Everything here is mine, and it stays mine.");
-        }
-    } else if (choice == 2) {
-        if (gPl.gilt >= 10) {
-            gPl.gilt -= 10;
-            gPl.arrows += 10;
-            if (gPl.arrows > 50)
-                gPl.arrows = 50;
-            sfx_play(SFX_PICKUP);
-            start_text("Ten arrows. Aim for the soft parts. Everything has soft parts.");
-        } else {
-            start_text("Ten gilt the bundle. Come back when the dead have paid you.");
-        }
-    } else {
+    if (choice < 0 || choice >= ARRAY_COUNT(sShop)) {
         sDlgState = 0;
+        return;
+    }
+    if ((choice == 0 && gPl.hp >= gPl.hp_max) ||
+        (choice == 1 && (gPl.items & ITEM_BOMBS) && gPl.bombs >= legacy_bomb_capacity()) ||
+        (choice == 2 && gPl.arrows >= legacy_arrow_capacity())) {
+        start_text(choice == 0 ? "You're in full bloom. Save your gilt." :
+                   choice == 1 ? "Your seed bag is full. Come back after a good loud bang." :
+                                 "No room in that quiver. Keep your gilt.");
+        return;
+    }
+    if (choice == 1 && !(gPl.items & ITEM_BOMBS)) {
+        start_text("Those seeds need a bag. Earn one at the seed trial.");
+        return;
+    }
+    if (gPl.gilt < sCounter[choice].price) {
+        start_text("I count every coin, petal. Come back with a little more gilt.");
+        return;
+    }
+    gPl.gilt -= sCounter[choice].price;
+    if (choice == 0) {
+        player_heal(16);
+        sfx_play(SFX_HEART);
+        start_text("There. Colour in your cheeks again.");
+    } else if (choice == 1) {
+        legacy_item_grant(LI_BOMBS5, 1);
+        sfx_play(SFX_PICKUP);
+        start_text("Seeds for your bag. Keep them out of the damp.");
+    } else {
+        legacy_item_grant(LI_ARROWS10, 1);
+        sfx_play(SFX_PICKUP);
+        start_text("Fresh thorns. Aim for the soft parts.");
     }
 }
 
@@ -419,6 +478,7 @@ static void talk_hermit(Actor* a) {
     }
     if (enemies_alive() == 0) {
         c->flags |= CF_QUEST_DONE;
+        trading_card_reward(CARD_REWARD_QUEST, AREA_FOREST, gGame.cell);
         sPendingReward = 1;
         reward_drop(a, PK_KEY);
         reward_drop(a, PK_GILT_BIG);
@@ -438,8 +498,10 @@ static void talk_nun(Actor* a) {
     }
     if (gPl.items & ITEM_RELIC) {
         c->flags |= CF_QUEST_DONE;
+        trading_card_reward(CARD_REWARD_QUEST, AREA_FOREST, gGame.cell);
         gPl.items &= ~ITEM_RELIC;
         gPl.hp_max += 8;
+        journal_note_item(JI_HEART_CONTAINER);
         gPl.hp = gPl.hp_max;
         sfx_play(SFX_SECRET);
         start_text("My relic! Here, the only gift I have: a heart that was once a saint's.|It beats on your stalk now. A " INK_HIGH "heart container" INK_BASE ".");
@@ -462,6 +524,7 @@ static void talk_gardener(Actor* a) {
     }
     if (room_torches_unlit() == 0) {
         c->flags |= CF_QUEST_DONE;
+        trading_card_reward(CARD_REWARD_QUEST, AREA_FOREST, gGame.cell);
         reward_drop(a, PK_KEY);
         reward_drop(a, PK_GILT_BIG);
         sfx_play(SFX_SECRET);

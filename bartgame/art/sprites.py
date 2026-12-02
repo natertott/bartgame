@@ -1,64 +1,225 @@
-"""Original indexed sprite artwork in the engine's sheet and frame order."""
+"""Every current sprite family is authored by the native reboot painters.
 
-import pack
-import refresh_enemies
-import refresh_folk
-import refresh_hero
-import refresh_items
-import sw_folk
-import ui_kit
+The contract file supplies identifiers and ordering, never reference pixels.
+Missing families or frames are errors rather than old-art fallbacks.
+"""
+import json
+import os
+from pathlib import Path
+import reboot_actors
+import reboot_items
+import reboot_ui
+import sewer_concepts as SC
 
+CONTRACTS=json.loads((Path(__file__).with_name('reboot_contracts.json')).read_text())
+VALID_SHAPES={(8,8),(16,16),(32,32),(64,64),(16,8),(32,8),(32,16),(64,32),
+              (8,16),(8,32),(16,32),(32,64)}
+SHEETS=[]
+COVERAGE=[]
+owned={}
+for module in (reboot_actors,reboot_items,reboot_ui):
+    provided=module.build_sheets(CONTRACTS)
+    assert isinstance(provided,dict),module.__name__
+    for name,sheet in provided.items():
+        assert name not in owned,('two sprite owners',name)
+        owned[name]=(module.__name__,sheet)
 
-SHEETS = []
+def take(name,order=None):
+    owner,sheet=owned.pop(name)
+    assert sheet['name']==name
+    assert (sheet['w'],sheet['h']) in VALID_SHAPES,(name,sheet['w'],sheet['h'])
+    if order is not None:
+        assert set(sheet['frames'])==set(order),(name,set(sheet['frames'])^set(order))
+        sheet['frames']={frame:sheet['frames'][frame] for frame in order}
+    for frame,rows in sheet['frames'].items():
+        assert len(rows)==sheet['h'] and all(len(row)==sheet['w'] for row in rows),(name,frame)
+        assert set(''.join(rows))<=set('.0123456789abcdef'),(name,frame)
+        COVERAGE.append({'sheet':name,'frame':frame,'owner':owner,'canvas':[sheet['w'],sheet['h']]})
+    SHEETS.append(sheet)
 
-# The engine counts across the directional clips. The pack's hero strip
-# is laid out for artwork editing and has a different order.
-HERO_ORDER = '''
-    idle_s walk_s1 walk_s2 idle_n walk_n1 walk_n2 idle_e walk_e1 walk_e2
-    atk_s atk_n atk_e atk_s1 atk_n1 atk_e1 atk_s3 atk_n3 atk_e3
-    roll_1 roll_2 roll_3 roll_4 roll_5 roll_6 roll_7 hurt_s hurt_n hurt_e
-    jump_s jump_n jump_e itemget
-    carry_s carry_s1 carry_s2 carry_n carry_n1 carry_n2 carry_e carry_e1 carry_e2
-    drown_1 drown_2 drown_3 fall_1 fall_2 fall_3 guard_s guard_n guard_e
-'''.split()
+for contract in CONTRACTS['sheets']:
+    assert contract['name'] in owned,('unpainted family',contract['name'])
+    take(contract['name'],contract['frames'])
+for name in ('huditems','glitter'):
+    assert name in owned,('missing new family',name)
+    take(name)
+assert not owned,('unregistered new families',sorted(owned))
 
+# Enemy alternatives retain all physical IDs and append presentation poses.
+# Profile11 is the selected production set; zero retains pre-selection art.
+import enemy_studies as ENEMY_STUDIES
+ENEMY_VARIANT = ENEMY_STUDIES.VARIANT
+ENEMY_STUDIES.apply(SHEETS, COVERAGE)
 
-def add_sheet(name, pal, w, h, frames, order=None):
-    order = list(frames if order is None else order)
-    assert set(frames) == set(order), (name, sorted(set(frames) ^ set(order)))
-    ordered = {frame: frames[frame] for frame in order}
-    for frame, rows in ordered.items():
-        assert len(rows) == h and all(len(row) == w for row in rows), (name, frame)
-    SHEETS.append({'name': name, 'pal': pal, 'w': w, 'h': h, 'frames': ordered})
+# Optional environment props share their ground/carry identity, while enemy,
+# Bloom, equipment and UI source frames retain their selected artwork.
+import forest_concepts as FOREST_CONCEPTS
+FOREST_CONCEPTS.apply_sprites(SHEETS, COVERAGE)
+FOREST_LANDMARK_SHEET = None
+if FOREST_CONCEPTS.VARIANT >= 6:
+    import forest_concepts_v2_props as F2P
+    local_variant = FOREST_CONCEPTS.ENV_VARIANT
+    chest = next(sheet for sheet in SHEETS if sheet['name'] == 'interactivechest')
+    for frame in ('wooden_b_closed', 'wooden_b_open'):
+        image, bank = F2P.paint_frame('interactivechest', frame, local_variant)
+        assert image.mode == 'P' and image.size == (32, 32), frame
+        chest['frames'][frame] = FOREST_CONCEPTS.rows(image)
+        chest['frame_pal'][frame] = bank
+        COVERAGE.append({'sheet': 'interactivechest', 'frame': frame,
+                         'owner': 'forest_concepts_v2_props', 'canvas': [32,32],
+                         'forest_concept': FOREST_CONCEPTS.VARIANT})
+    frames, banks = {}, {}
+    for frame in ('relic', 'shrine_available', 'shrine_spent', 'keylock'):
+        image, bank = F2P.landmark(frame, local_variant)
+        assert image.mode == 'P' and image.size == (16,32), frame
+        frames[frame] = FOREST_CONCEPTS.rows(image); banks[frame] = bank
+        COVERAGE.append({'sheet': 'forestlandmark', 'frame': frame,
+                         'owner': 'forest_concepts_v2_props', 'canvas': [16,32],
+                         'forest_concept': FOREST_CONCEPTS.VARIANT})
+    FOREST_LANDMARK_SHEET = {'name':'forestlandmark','w':16,'h':32,'pal':banks['relic'],
+                            'frames':frames,'frame_pal':banks}
 
+# HUD0 preserves the historical ten-pixel drawings; HUD1 uses the separately
+# authored native15–16px paintings installed by reboot_items above.
+import ui_studies as UI_STUDIES
+HUD_VARIANT=int(os.environ.get('BART_HUD','1'))
+assert HUD_VARIANT in (0,1), ('BART_HUD must be0..1',HUD_VARIANT)
+for sheet in SHEETS:
+    if sheet['name'] == 'huditems' and not HUD_VARIANT:
+        for frame in sheet['frames']:
+            image = UI_STUDIES.hud_icon(frame)
+            assert image.mode == 'P' and image.size == (16, 16), frame
+            assert set(image.getdata()) <= set(range(16)), frame
+            sheet['frames'][frame] = [
+                ''.join(format(image.getpixel((x, y)), 'x') for x in range(16))
+                for y in range(16)]
+for row in COVERAGE:
+    if row['sheet'] == 'huditems':
+        row['owner'] = 'hud_gilt_items' if HUD_VARIANT else 'ui_studies'
+        row['hud_variant'] = HUD_VARIANT
+        row['ui_study'] = UI_STUDIES.VARIANT
 
-refresh_frames = {
-    'hero': refresh_hero.FRAMES,
-    **refresh_items.FRAMES,
-    **refresh_enemies.FRAMES,
-    **refresh_folk.FRAMES,
-}
-for name in ('hero', 'sword', 'shield', 'items', 'beetle', 'bat', 'slime', 'spitter',
-             'knight', 'ksword', 'fx', 'proj', 'npc', 'boss', 'lift', 'arrow', 'mouth',
-             'marks', 'dots', 'cursor', 'pick32', 'icon32'):
-    layout = pack.META['sheets'][name]
-    order = HERO_ORDER if name == 'hero' else layout['frames']
-    add_sheet(name, layout['group'], layout['w'], layout['h'], refresh_frames[name], order)
+if HUD_VARIANT:
+    for row in COVERAGE:
+        if row['sheet'] in ('items','pick32','icon32','huditems'):
+            row['owner']='hud_gilt_items'
+            row['hud_variant']=HUD_VARIANT
 
-add_sheet('uimarks', 'uikit', 8, 8, {k: ui_kit.obj_rows(v) for k, v in ui_kit.OBJ_MARKS.items()})
+# Comparison-only Drain keepers use the same streamed canvases and frame IDs.
+if SC.VARIANT:
+    import sewer_concepts_npcs as SCN
+    def concept_rows(image):
+        assert image.mode=='P' and set(image.getdata())<=set(range(16))
+        return [''.join(format(image.getpixel((x,y)),'x') for x in range(image.width))
+                for y in range(image.height)]
+    painters={'peddler_head':(SCN.peddler_head,SC.RECIPE['peddler']),
+              'peddler_body':(SCN.peddler_body,SC.RECIPE['peddler']),
+              'gatekeeper':(SCN.wizard,SC.RECIPE['wizard']),
+              'wisp':(SCN.flame,SC.RECIPE['wizard'])}
+    for sheet in SHEETS:
+        if sheet['name'] in painters:
+            painter,style=painters[sheet['name']]
+            for name in sheet['frames']:
+                image=painter(style,name)
+                assert image.size==(sheet['w'],sheet['h']),(sheet['name'],name,image.size)
+                sheet['frames'][name]=concept_rows(image)
+            if sheet['name']=='peddler_body':
+                # A second resting pose compresses the upper body with the
+                # existing head bob while keeping all original act IDs intact.
+                name='breathe'
+                assert name not in sheet['frames'] and len(sheet['frames'])==14
+                image=painter(style,name)
+                assert image.size==(32,32),(sheet['name'],name,image.size)
+                sheet['frames'][name]=concept_rows(image)
+                if 'frame_pal' in sheet:
+                    sheet['frame_pal'][name]=sheet['frame_pal']['rest']
+                COVERAGE.append({'sheet':'peddler_body','frame':name,
+                                 'owner':'sewer_concepts_npcs','canvas':[32,32],
+                                 'sewer_concept':SC.VARIANT})
+        elif sheet['name']=='face':
+            for name in ('peddler','gatekeeper'):
+                style=SC.RECIPE['peddler' if name=='peddler' else 'wizard']
+                rows=concept_rows(SCN.portrait(style,name))
+                assert len(rows)==48 and all(len(row)==48 for row in rows)
+                sheet['frames'][name]=[row+'0'*16 for row in rows]+['0'*64]*16
+    for row in COVERAGE:
+        if row['sheet'] in painters or row['sheet']=='face' and row['frame'] in ('peddler','gatekeeper'):
+            row['owner']='sewer_concepts_npcs'
+            row['sewer_concept']=SC.VARIANT
 
+# Step-and-cut is the approved production swing. Explicit BART_SWING values
+# retain the comparison profiles and the pre-selection legacy path (0).
+SWING_VARIANT=int(os.environ.get('BART_SWING','3'))
+assert 0<=SWING_VARIANT<=5,('BART_SWING must be 0..5',SWING_VARIANT)
+SWING_PROFILE=None
+SWING_GEOMETRY=None
+if SWING_VARIANT:
+    import sword_studies
+    SWING_PROFILE=sword_studies.profile(SWING_VARIANT)
+    SWING_GEOMETRY=sword_studies.geometry(SWING_VARIANT)
+    for sheet_name,painter,palette in (('hero',sword_studies.body_frame,'hero'),
+                                       ('bloomfx',sword_studies.fx_frame,'iron')):
+        sheet=next(s for s in SHEETS if s['name']==sheet_name)
+        for face in ('n','e','s','w'):
+            for phase in range(8):
+                frame='study_%s%d'%(face,phase)
+                assert frame not in sheet['frames']
+                image=painter(SWING_VARIANT,face,phase)
+                assert image.size==(32,32),(sheet_name,frame,image.size)
+                sheet['frames'][frame]=sword_studies.ink_rows(image)
+                if 'frame_pal' in sheet:
+                    sheet['frame_pal'][frame]=palette
+                COVERAGE.append({'sheet':sheet_name,'frame':frame,'owner':'sword_studies',
+                                 'canvas':[32,32],'study':SWING_VARIANT})
 
-def face_frame(pal, rows):
-    """Pack a 48x48 portrait into the runtime's 64x64 sprite."""
-    idx = {key: format(i + 1, 'x') for i, (key, _) in enumerate(pal)}
-    assert len(rows) == 48 and all(len(row) == 48 for row in rows)
-    return [''.join('.' if ch == '.' else idx[ch] for ch in row) + '.' * 16
-            for row in rows] + ['.' * 64] * 16
+# The fixed BG map reuses its north-bank floor IDs elsewhere. A tiny shared
+# decorative OBJ strip supplies a continuous handrail without changing that
+# layout or painting bars onto unrelated floor cells.
+if SC.VARIANT:
+    import sewer_concepts_terrain as SCT
+    if SC.VARIANT == 9:
+        import sewer_final as SF
+        image = SF.rail_sprite() if hasattr(SF, 'rail_sprite') else SCT.rail_sprite(2)
+    else:
+        image=SCT.rail_sprite(SC.RECIPE['metal'])
+    assert image.mode=='P' and image.size==(16,8),('sewerrail',image.mode,image.size)
+    SHEETS.append({'name':'sewerrail','w':16,'h':8,'pal':'fx',
+                   'frames':{'rail':concept_rows(image)}})
+    COVERAGE.append({'sheet':'sewerrail','frame':'rail','owner':'sewer_concepts_terrain',
+                     'canvas':[16,8],'sewer_concept':SC.VARIANT})
 
+# Append after the historical final Drain strip so every previous sheet ID stays stable.
+if FOREST_LANDMARK_SHEET is not None:
+    SHEETS.append(FOREST_LANDMARK_SHEET)
 
-add_sheet('face', 'portrait', 64, 64,
-          {name: face_frame(pal, rows) for name, pal, rows in refresh_folk.FACES},
-          ('bloom_surprised', 'peddler', 'gatekeeper', 'hermit', 'nun', 'gardener'))
+# Approved mechanic additions append without renumbering older sheets.
+import enemy_prototypes
+for sheet in enemy_prototypes.build_sheets():
+    SHEETS.append(sheet)
+    for frame in sheet['frames']:
+        COVERAGE.append({'sheet': sheet['name'], 'frame': frame,
+                         'owner': 'enemy_prototypes', 'canvas': [16, 16],
+                         'production': True})
 
-for name, pal, w, h, frames in sw_folk.SHEETS:
-    add_sheet(name, pal, w, h, refresh_frames[name], frames)
+from arcade_cabinet import build_sheet as arcade_sheet
+SHEETS.append(arcade_sheet())
+for frame in SHEETS[-1]['frames']:
+    COVERAGE.append({'sheet': 'arcade', 'frame': frame, 'owner': 'arcade_cabinet',
+                     'canvas': [32, 64], 'production': True})
+
+import cream_actors
+import handoff_items
+import handoff_enemies
+import handoff_events
+import handoff_mobility
+import handoff_objects
+import trading_card_assets
+for owner,module in (('cream_actors',cream_actors),('handoff_items',handoff_items),
+                     ('handoff_enemies',handoff_enemies),('handoff_events',handoff_events),
+                     ('handoff_mobility',handoff_mobility),('handoff_objects',handoff_objects),
+                     ('trading_card_assets',trading_card_assets)):
+    for sheet in module.build_sheets():
+        SHEETS.append(sheet)
+        for frame in sheet['frames']:
+            COVERAGE.append({'sheet':sheet['name'],'frame':frame,'owner':owner,
+                             'canvas':[sheet['w'],sheet['h']],'production':True})

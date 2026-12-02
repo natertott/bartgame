@@ -1,4 +1,4 @@
-"""Preview the Drain's hall as painted, before it is cut
+"""Preview the Drain's hall as painted (art/sw_hall.py), before it is cut
 into metatiles, at 3x, with optional crops.
 
     python3 tools/sw_preview.py OUT.png [--tick T] [--scale 3] [--crop x,y,w,h] [--grid]
@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'art'))
 from PIL import Image  # noqa: E402
 
-import refresh_drain  # noqa: E402
+import sw_hall  # noqa: E402
 
 args = sys.argv[1:]
 
@@ -30,9 +30,9 @@ crop = opt('--crop', None)
 grid = '--grid' in args
 if grid:
     args.remove('--grid')
-g, o = refresh_drain.paint(tick)
-im = g.to_image(refresh_drain.COLORS)
-im.alpha_composite(o.to_image(refresh_drain.COLORS))
+g, o = sw_hall.paint(tick)
+im = g.to_image()
+im.alpha_composite(o.to_image())
 if crop:
     x, y, w, h = (int(v) for v in crop.split(','))
     im = im.crop((x, y, x + w, y + h))

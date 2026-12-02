@@ -1,9 +1,16 @@
 #ifndef TEXT_H
 #define TEXT_H
+#include "assets.h" /* selected native HUD geometry */
+#ifndef HUD_HEIGHT_PIXELS
+#define HUD_HEIGHT_PIXELS 12
+#endif
 #include "gba.h"
 #include "vwf.h"
 
 void text_init(void);
+/* Reload fixed BG0 tiles after an atlas borrows charblock2. Keeps active
+   canvases, text-pool allocation, appearance and gameplay state intact. */
+void text_restore_resident(void);
 void text_flush(void);
 void bg0_clear(void);
 void bg0_put(int tx, int ty, u16 tile);
@@ -50,9 +57,12 @@ void shop_close(void);
 int shop_result(void); /* -2 open, -1 left, else the choice */
 bool8 shop_active(void);
 
-/* the HUD and the mini-map: hud_draw lays the panels and draws its
-   sprites, so it goes first in OAM */
+/* Hearts/gilt use twelve top rows; selected gilt item pods use twenty.
+   The open center remains transparent. The native minimap has20px of room
+   pitch in a24px frame (legacy HUD0 keeps16px). HUD OAM precedes the world;
+   the pause menu retains the detailed map. */
 void hud_draw(void);
 void minimap_render(void);
+void hud_invalidate_icons(void); /* a full-screen native gear page borrowed HUD OBJ tiles */
 
 #endif

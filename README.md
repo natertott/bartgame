@@ -1,3 +1,37 @@
+# BARTGAME
+
+Latest art review: [five polished Cream variations, 15 ladder studies, blue
+waterfalls and real mGBA footage](cream-polish-review/README.md).
+
+The original standalone GBA game is in **[bartgame/](bartgame/README.md)**.
+See the [native art reboot and actual mGBA recordings](art-review/reboot/README.md),
+[playable ROM downloads](downloads/README.md), and
+[art direction for all nine planned areas](bartgame/docs/art-reboot/ART_BIBLE.md).
+The standalone build uses original native artwork and needs no commercial ROM.
+
+New optional art studies: [five native Curdled Cream directions, actual mGBA rooms and live climbs](cream-art-review/README.md). Production art remains unchanged while these are reviewed.
+
+Latest Cream refinement: [Fractured Rind — larger rock formations, clear drop
+ledges and actual landing shadows, with playable ROM and mGBA footage](cream-depth-review/README.md).
+
+Latest playable release: [regional handoff integration, ROM and actual mGBA gallery](regional-handoff-review/README.md).
+Restored events, quests, fusions and mechanisms now live in the generated
+Forest and Cream. The Cream entrance is a second Forest-style wall ladder.
+Existing artwork, Forest trials, chosen sword and original music remain.
+The [earlier entrance repair](curdled-cream-review/door-fix/README.md) and
+[first Cream release](curdled-cream-review/README.md) retain their historical evidence.
+
+Latest forest: [composed brooks, ponds, trails and woodland details,
+with matched actual mGBA rooms](art-review/forest-room-cohesion/README.md).
+
+Latest HUD: [larger native items and buttons, gold shimmer, and blinking minimap](art-review/hud-gilt/README.md).
+
+Latest engine: [measured performance diagnosis and actual mGBA comparisons](performance-review/README.md).
+
+The upstream Minish Cap decompilation documentation is preserved below.
+
+---
+
 # The Legend of Zelda: The Minish Cap
 
 

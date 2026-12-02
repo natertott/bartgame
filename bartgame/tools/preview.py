@@ -37,16 +37,6 @@ def paint(im, x0, y0, rows, pal, scale):
                     px[x0 + x * scale + dx, y0 + y * scale + dy] = c
 
 
-def paint_metatile(im, x, y, metatile, scale):
-    art = metatile.get('art') or metatile['frames'][0]
-    if 'qpals' not in metatile:
-        paint(im, x, y, art, BG[metatile['pal']], scale)
-        return
-    for (dx, dy), bank in zip(((0, 0), (8, 0), (0, 8), (8, 8)), metatile['qpals']):
-        quarter = [row[dx:dx + 8] for row in art[dy:dy + 8]]
-        paint(im, x + dx * scale, y + dy * scale, quarter, BG[bank], scale)
-
-
 def main():
     what = sys.argv[1]
     if what == 'tiles':
@@ -57,7 +47,8 @@ def main():
         s = 4
         im = Image.new('RGB', (cols * 18 * s, rows_n * 18 * s), (60, 20, 60))
         for i, m in enumerate(tiles.METATILES):
-            paint_metatile(im, (i % cols) * 18 * s + s, (i // cols) * 18 * s + s, m, s)
+            art = m.get('art') or m['frames'][0]
+            paint(im, (i % cols) * 18 * s + s, (i // cols) * 18 * s + s, art, BG[m['pal']], s)
         im.save(out)
         print('\n'.join('%3d %s' % (i, m['name']) for i, m in enumerate(tiles.METATILES)))
     elif what == 'sheet':
@@ -67,24 +58,26 @@ def main():
         names = list(sh['frames'])
         im = Image.new('RGB', (len(names) * (sh['w'] + 2) * s, (sh['h'] + 2) * s), (60, 20, 60))
         for i, fn in enumerate(names):
-            pal = palettes.FACE_PALETTES[i] if name == 'face' else OBJ[sh['pal']]
-            paint(im, i * (sh['w'] + 2) * s + s, s, sh['frames'][fn], pal, s)
+            paint(im, i * (sh['w'] + 2) * s + s, s, sh['frames'][fn], OBJ[sh['pal']], s)
         im.save(out)
         print(' '.join(names))
     elif what == 'room':
         name, out = sys.argv[2], sys.argv[3]
         r = next(x for x in rooms.ROOMS if x['name'] == name)
-        mts = {m['name']: i for i, m in enumerate(tiles.METATILES)}
+        mts = {m['name']: m for m in tiles.METATILES}
         s = 2
         im = Image.new('RGB', (r['w'] * 16 * s, r['h'] * 16 * s), (0, 0, 0))
         for layer in (r['ground'], r['overlay']):
             if not layer:
                 continue
-            for cell, mt in enumerate(rooms.expand(layer, r['w'], r['h'], mts)):
-                if mt == 0xFFFF:
-                    continue
-                y, x = divmod(cell, r['w'])
-                paint_metatile(im, x * 16 * s, y * 16 * s, tiles.METATILES[mt], s)
+            for y, row in enumerate(layer):
+                for x in range(r['w']):
+                    mn = rooms.LEGEND[row[x * 2:x * 2 + 2]]
+                    if mn is None:
+                        continue
+                    m = mts[mn]
+                    art = m.get('art') or m['frames'][0]
+                    paint(im, x * 16 * s, y * 16 * s, art, BG[m['pal']], s)
         im.save(out)
 
 

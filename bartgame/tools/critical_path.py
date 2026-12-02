@@ -1,7 +1,7 @@
 """Walk the maze's critical path in the real ROM: every key gate opened
 with its key item, in order, until the goal room.
 
-  KEYS     each key chest opens and grants its item
+  TRIALS   three earned mystery rewards grant the barrier-opening items
   CRACK    a bomb beside the cracked wall opens it
   WEB      the lamp burns the web
   CHASM    the cloak leaps the chasm
@@ -143,6 +143,15 @@ def cross(c, side, frames=160):
     return cell(c), before
 
 
+def wait_play(c, expected_area=1, frames=600):
+    """Room generation can span video frames. Inspect only a settled room."""
+    for _ in range(frames):
+        if gstate(c)==1 and area(c)==expected_area:
+            return True
+        c.run_frame()
+    return False
+
+
 def walk_until_new_room(c, key, frames):
     """hold the key until the room changes (or frames run out), then let
     the transition finish with nothing held: the hero stays at the door
@@ -155,8 +164,7 @@ def walk_until_new_room(c, key, frames):
         if cell(c) != start:
             break
     c.clear_keys(k)
-    for _ in range(60):
-        c.run_frame()
+    wait_play(c,1)
 
 
 def side_between(a, b):
@@ -203,6 +211,126 @@ def open_chest(c):
         if tt_at(c, tx, ty) == mt('CHEST_OPEN'):
             return True
     return False
+
+
+def enter_trial(c):
+    """Walk into this forest cell's actual generated mystery mouth."""
+    import myst_probe as M
+    mouths = M.tiles_of(c, lambda m: m['type'] == 'MYST')
+    if not mouths:
+        return False
+    tx,ty=mouths[0]
+    heal(c); clear_enemies(c)
+    teleport(c,tx*16+8,(ty+1)*16+14)
+    for _ in range(40):
+        P.hold(c,'UP',2)
+        if area(c)==2:
+            break
+    return wait_play(c,2)
+
+
+def trial_attack_position(c, enemy, turn):
+    """Choose a safe sword approach using the current actor/room geometry.
+
+    Positioning is a fixture, as it is for crossing the maze. Facing and
+    damage still use real controls. In particular, never place Bloom in a
+    monster's contact box or on the trial's retreat doorway: knockback at
+    that doorway can leave the event before it has been completed.
+    """
+    R=P.sym('gRoom'); types=P.sym('metatile_type')
+    w,h,g=room_tiles(c)
+    hitboxes=P.sym('gHitboxes'); actors=P.sym('gActors')
+
+    def body_box(index, x, y):
+        hb=P.r8(c,actors+index*64+34)
+        values=[P.r8(c,hitboxes+hb*4+i) for i in range(4)]
+        ox,oy,hw,hh=[v-256 if v>=128 else v for v in values]
+        return (x+ox-hw,y+oy-hh,x+ox+hw-1,y+oy+hh-1)
+
+    bodies=[]
+    for i in range(1,96):
+        a=P.actor(c,i)
+        if a['kind']==2:
+            bodies.append(body_box(i,a['x'],a['y']-a['z']))
+
+    # Horizontal flanks give the small avatar clearance from contact
+    # damage. The north-facing fallback also keeps the head below the
+    # target, with the live distal blade reaching its contact box.
+    candidates=[(enemy['x']-24,enemy['y']+6,'RIGHT'),
+                (enemy['x']+24,enemy['y']+6,'LEFT'),
+                (enemy['x']-5,enemy['y']+30,'UP')]
+    for x,y,key in candidates[turn%3:]+candidates[:turn%3]:
+        # Include the next directional-input step around the 10x8 feet.
+        safe=True
+        for px in (x-7,x+6):
+            for py in (y-10,y+1):
+                if not (0<=px<w*16 and 0<=py<h*16):
+                    safe=False; continue
+                tile=g[(px//16,py//16)]
+                if P.r8(c,R+4098+(py//8)*64+px//8) or tile==0xffff or P.r8(c,types+tile) not in (0,15,20,25):
+                    safe=False
+        if not safe:
+            continue
+        hx0,hy0,hx1,hy1=body_box(0,x,y)
+        # A four-pixel margin also covers AI movement during positioning
+        # and the one-frame directional tap that establishes facing.
+        if any(not (hx1+4<ex0 or ex1+4<hx0 or hy1+4<ey0 or ey1+4<hy0)
+               for ex0,ey0,ex1,ey1 in bodies):
+            continue
+        return x,y,key
+    return None
+
+
+def earn_trial(c, claim=True):
+    """Solve an actual required event and claim its chest. Combat drives
+    sword hits through the game, with healing/debug positioning to isolate
+    event completion; enemy HP and the reward flags are never written."""
+    import myst_probe as M
+    if not enter_trial(c):
+        return False
+    W=P.sym('gWorld'); here=cell(c)
+    packed=P.r8(c,W+M.MYST_OFF+here)
+    kind=M.KINDS[packed&15]
+    if not (P.r8(c,W+M.FLAGS_OFF+here)&4):
+        if M.tiles_of(c,lambda m:m['type']=='CHEST'):
+            return False  # a required gift cannot be a free chest
+        if kind=='switches':
+            for tx,ty in M.tiles_of(c,lambda m:m['name']=='myst_switch',1):
+                heal(c); teleport(c,tx*16+8,ty*16+12); P.run(c,8)
+        elif kind in ('waves','miniboss'):
+            for turn in range(240):
+                heal(c)
+                if area(c)!=2 or cell(c)!=here:
+                    return False  # do not mistake a forest fight for the trial
+                if M.tiles_of(c,lambda m:m['type']=='CHEST'):
+                    break
+                # Let actual knockback/attack recovery finish before the
+                # next positioning fixture, rather than resetting state
+                # while a pending knockback can still move the avatar.
+                if P.actor(c,0)['state']!=0 or P.r8(c,P.sym('gActors')+29):
+                    P.run(c,16)
+                    continue
+                enemy=find_actor(c,2)
+                if enemy:
+                    approach=trial_attack_position(c,enemy,turn)
+                    if approach is None:
+                        P.run(c,16)
+                        continue
+                    x,y,key=approach
+                    teleport(c,x,y)
+                    P.hold(c,key,1)
+                    P.press(c,'B',2,16)
+                else:
+                    P.run(c,60)
+        else:
+            return False  # deliberately no item-dependent trial in this pool
+    won=area(c)==2 and cell(c)==here and bool(P.r8(c,W+M.FLAGS_OFF+here)&4)
+    if not won or not claim:
+        return won
+    if not M.open_chest(c):
+        return False
+    dismiss(c)
+    return M.leave(c)==1
 
 
 def pl(c, off, w=False):
@@ -297,9 +425,9 @@ def main():
 
     # 1. bombs
     ok = go_to(w['key_cell'][0])
-    check('KEYS: reached the bombs chest room', ok, 'cell %d' % cell(c))
-    open_chest(c)
-    check('KEYS: the chest grants the bombs', pl(c, ITEMS) & 2, 'items 0x%02x bombs %d' % (pl(c, ITEMS), pl(c, BOMBS)))
+    check('TRIAL: reached the seed trial room', ok, 'cell %d' % cell(c))
+    check('TRIAL: its event is completed and claimed', earn_trial(c))
+    check('KEYS: the earned chest grants the bombs', pl(c, ITEMS) & 2, 'items 0x%02x bombs %d' % (pl(c, ITEMS), pl(c, BOMBS)))
     P.snap(c, os.path.join(S, 'cp1.png'))
     # 2. the crack: go to the gate cell, bomb it
     gc, gs = w['gate_cell'][0], w['gate_side'][0]
@@ -316,9 +444,9 @@ def main():
     check('CRACK: the bomb opened it', new == ny_of(gc, gs), 'cell %d -> %d' % (before, new))
     # 3. lamp
     ok = go_to(w['key_cell'][1])
-    check('KEYS: reached the lamp chest room', ok, 'cell %d' % cell(c))
-    open_chest(c)
-    check('KEYS: the chest grants the lamp', pl(c, ITEMS) & 4, 'items 0x%02x' % pl(c, ITEMS))
+    check('TRIAL: reached the candle trial room', ok, 'cell %d' % cell(c))
+    check('TRIAL: its event is completed and claimed', earn_trial(c))
+    check('KEYS: the earned chest grants the lamp', pl(c, ITEMS) & 4, 'items 0x%02x' % pl(c, ITEMS))
     gc, gs = w['gate_cell'][1], w['gate_side'][1]
     ok = go_to(gc)
     check('WEB: reached the web', ok, 'cell %d' % cell(c))
@@ -330,9 +458,9 @@ def main():
     check('WEB: the lamp burned it', new == ny_of(gc, gs), 'cell %d -> %d' % (before, new))
     # 4. cloak
     ok = go_to(w['key_cell'][2])
-    check('KEYS: reached the cloak chest room', ok, 'cell %d' % cell(c))
-    open_chest(c)
-    check('KEYS: the chest grants the cloak', pl(c, ITEMS) & 8, 'items 0x%02x' % pl(c, ITEMS))
+    check('TRIAL: reached the cape trial room', ok, 'cell %d' % cell(c))
+    check('TRIAL: its event is completed and claimed', earn_trial(c))
+    check('KEYS: the earned chest grants the cloak', pl(c, ITEMS) & 8, 'items 0x%02x' % pl(c, ITEMS))
     gc, gs = w['gate_cell'][2], w['gate_side'][2]
     ok = go_to(gc)
     check('CHASM: reached the chasm', ok, 'cell %d' % cell(c))

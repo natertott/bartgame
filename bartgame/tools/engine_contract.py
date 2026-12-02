@@ -9,8 +9,8 @@ OUTDIR/engine_asset_contract.json
     its id, areas, type, collision per 8x8 quarter, layer, frames and
     their time, palette group and slot, its four hardware 8x8 entries per
     area (piece, flips, bank, as in build/gen/assets.c), whether the game
-    lays it and where its art comes from. Use BART_TILES=pack after
-    make pack-tiles to document the earlier terrain pipeline.
+    lays it and where its art comes from; every pack entry the importer
+    reads (key, file, size, shape, frames, the metatiles it draws).
 OUTDIR/key_migration.json
     every delivery key across the three tile specs (v1 the first, which
     the art pack V3 was drawn for; v2 the painted drafts, the 41-page
@@ -36,7 +36,7 @@ import spec_data as V3  # noqa: E402
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
-GEN = os.path.join(ROOT, 'build_pt' if palettes.PACK_TILES else 'build', 'gen')
+GEN = os.path.join(ROOT, 'build', 'gen')
 REPO = os.path.join(ROOT, '..')
 
 
@@ -124,9 +124,9 @@ MYST_EXTRA = {'torch', 'torch_lit', 'boulder', 'chest', 'chest_open', 'sparkle',
 
 def areas_of(n):
     out = []
-    if not n.startswith(('sw_', 'swh_', 'cave_', 'hollow_', 'thicket_', 'myst_')):
+    if not n.startswith(('sw_', 'cave_', 'hollow_', 'thicket_', 'myst_')):
         out.append('forest')
-    if n.startswith('swh_') or n in hub:
+    if n.startswith('sw_') or n in hub:
         out.append('sewer')
     if n.startswith(('cave_', 'hollow_', 'thicket_', 'myst_')) or n in MYST_EXTRA:
         out.append('myst')
@@ -134,40 +134,27 @@ def areas_of(n):
 
 
 QUARTERS = (('tl', 8), ('tr', 4), ('bl', 2), ('br', 1))
-
-
-def art_source(name):
-    if name.startswith('swh_'):
-        return {'kind': 'original', 'file': 'art/refresh_drain.py'}
-    if name.startswith('sw_') and name not in hub:
-        return {'kind': 'unused'}
-    if palettes.PACK_TILES:
-        return PACK_TILE.get(name) or {'kind': 'comparison', 'file': 'art/tiles.py'}
-    return {'kind': 'original', 'file': 'art/refresh_terrain.py'}
-
-
 mts = []
 for i, m in enumerate(tiles.METATILES):
     n = m['name']
     coll = m.get('coll', tiles.default_coll(m['type']))
     frames = len(m['frames']) if 'frames' in m else 1
-    area_names = areas_of(n)
-    laid = n in hub or (bool(area_names) and (n in SPEC_KEY or n in ALIAS or n == 'black'))
+    laid = n in SPEC_KEY or n in ALIAS or n == 'black'
     hw = {}
-    for a in area_names:
+    for a in areas_of(n):
         ent = MAPS[a][i * 4:i * 4 + 4]
         hw[a] = [{'quarter': q, 'piece': e & 0x3FF, 'hflip': bool(e & 0x400), 'vflip': bool(e & 0x800), 'bank': e >> 12}
                  for (q, _), e in zip(QUARTERS, ent)]
     group = palettes.MERGE.get(m['pal'], m['pal'])
     mts.append({
-        'id': i, 'name': n, 'areas': area_names, 'type': m['type'],
+        'id': i, 'name': n, 'areas': areas_of(n), 'type': m['type'],
         'collision_quarters': {q: bool(coll & b) for q, b in QUARTERS},
         'layer': LAYER.get(n, 'ground'), 'laid': laid, 'spec_v3_key': SPEC_KEY.get(n),
         'frames': frames, 'frame_duration_60ths': m.get('anim_speed') if frames > 1 else None,
         'palette_group': group,
         'palette_bank': {a: hw[a][0]['bank'] for a in hw},
         'hardware_8x8': hw,
-        'art': art_source(n),
+        'art': PACK_TILE.get(n) or {'kind': 'spare', 'note': 'not laid: a plain pack tile so it costs no palette'},
     })
 
 areas = {}
@@ -208,7 +195,7 @@ contract = {
     },
     'tiles': {
         'metatile': '16x16 logical cell = four 8x8 hardware pieces, top-left, top-right, bottom-left, bottom-right',
-        'palette_per_metatile': 'one bank for each 8x8 piece in the Drain; one bank per 16x16 metatile in the other areas',
+        'palette_per_metatile': 'one bank for all four pieces of a metatile (the importer assigns one group per metatile; per-piece banks would be a small importer change)',
         'dedupe': 'identical 8x8 pieces are stored once, also when one is the other flipped horizontally, vertically or both; animated metatiles are not deduped',
         'animation': 'a metatile with N frames swaps all its four pieces every D/60 s (frame = (frame counter // D) % N); every copy in a room animates in step',
         'overlay': 'index 0 is transparent on BG1; ground tiles on BG2 must be opaque (index 0 shows the backdrop colour)',
@@ -220,7 +207,7 @@ contract = {
         'sewer': 'hand-laid hall, 30x18 metatiles (art/rooms.py)',
     },
     'importer': {
-        'module': 'art/env_pack.py, used by the terrain comparison build',
+        'module': 'art/env_pack.py, run last in the art pipeline, in both builds',
         'reads': 'art/ref/pack_v3/manifest.json and art/ref/pack_v3/assets/<group>/<key>.png, keys of tile spec v1',
         'checks': ['every v1 key has exactly one asset and no asset is unknown (the build fails otherwise)',
                    'size = columns x 16 by rows x 16 x frames',
@@ -228,15 +215,12 @@ contract = {
                    'ground tiles fully opaque; transparency only in overlay entries and tree crown rows',
                    'one 16-colour palette per group across all its files'],
         'not_checked': 'resemblance to any reference image',
-    } if palettes.PACK_TILES else {
-        'module': 'art/refresh_terrain.py and art/refresh_drain.py',
-        'reads': 'original indexed terrain paintings and their GBA palettes',
     },
     'areas': areas,
     'pack_entries': [{'key': k, 'file': 'assets/' + env_pack.ASSETS[k]['path'], 'group': env_pack.ASSETS[k]['group'],
                       'shape': list(sh), 'size': env_pack.ASSETS[k]['size'], 'frames': env_pack.ASSETS[k]['frame_count'],
                       'frame_duration_60ths': env_pack.ASSETS[k]['frame_duration_60ths'], 'metatiles': ms}
-                     for k, (sh, ms) in env_pack.ENTRIES.items()] if palettes.PACK_TILES else [],
+                     for k, (sh, ms) in env_pack.ENTRIES.items()],
     'metatiles': mts,
 }
 json.dump(contract, open(os.path.join(OUT, 'engine_asset_contract.json'), 'w'), indent=1)
@@ -293,6 +277,6 @@ mig = {'versions': [{'version': v, 'commit': git('rev-parse', '--short', rev).st
                      'entries': len(specs[v]), 'tiles': sum(len(e['metatiles']) for e in specs[v].values())} for v, rev, w in VERSIONS],
        'keys': rows}
 json.dump(mig, open(os.path.join(OUT, 'key_migration.json'), 'w'), indent=1)
-print('contract: %d metatiles, %d pack entries; areas %s' % (len(mts), len(contract['pack_entries']),
+print('contract: %d metatiles, %d pack entries; areas %s' % (len(mts), len(env_pack.ENTRIES),
       {a: (v['pieces_used'], v['palette_slots_used']) for a, v in areas.items()}))
 print('migration: %s, %d keys' % ([(m['version'], m['entries'], m['tiles']) for m in mig['versions']], len(rows)))

@@ -11,7 +11,7 @@ the pinned seed), blighted (a blighted room of it). Each SCENE dir gets
     engine_capture_bg_240x160.png      the room only: BG2 ground and BG1 overlay
     engine_capture_ground_240x160.png  BG2 only
     layout.json                        camera, frame counter, every visible
-        16x16 cell (ground and overlay: metatile, source painter,
+        16x16 cell (ground and overlay: metatile, pack file and tile,
         frame, palette group and bank, type, collision), the hardware
         8x8 screen entries of BG2 and BG1 read from VRAM, the BG palette
         RAM, the visible sprites read from OAM
@@ -23,20 +23,24 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'art'))
-if os.environ.get('BART_TILES') == 'pack':
-    raise SystemExit('golden_capture.py uses bartgame.gba. Unset BART_TILES when capturing the default ROM.')
-
 import probe as P  # noqa: E402
 import critical_path as CP  # noqa: E402
 import lift_probe as LP  # noqa: E402
 import tiles  # noqa: E402
 import palettes  # noqa: E402
+import env_pack  # noqa: E402
 
 OUT = sys.argv[1]
 SCENES = sys.argv[2:] or ['drain', 'living', 'blighted']
 SEED = 0xB4A7
 NAMES = [m['name'] for m in tiles.METATILES]
 BY = {m['name']: m for m in tiles.METATILES}
+ART = {}
+for _k, (_, _mts) in env_pack.ENTRIES.items():
+    for _i, _n in enumerate(_mts):
+        ART[_n] = (_k, _i)
+for _n, (_k, _i) in env_pack.DERIVED.items():
+    ART[_n] = (_k, _i)
 QUARTERS = (('tl', 8), ('tr', 4), ('bl', 2), ('br', 1))
 DISPCNT = 0x04000000
 MODE0_OBJ1D = 0x0040
@@ -77,11 +81,12 @@ def cell_info(mt_id, frame_counter, bank_of):
     frames = len(m['frames']) if 'frames' in m else 1
     speed = m.get('anim_speed') if frames > 1 else None
     coll = m.get('coll', tiles.default_coll(m['type']))
-    source = 'art/refresh_drain.py' if n.startswith('swh_') else 'art/refresh_terrain.py'
+    k = ART.get(n)
     group = palettes.MERGE.get(m['pal'], m['pal'])
     return {'metatile': n, 'id': mt_id, 'type': m['type'],
             'collision_quarters': {q: bool(coll & b) for q, b in QUARTERS},
-            'art_source': source,
+            'pack_key': k[0] if k else None, 'pack_file': ('assets/' + env_pack.ASSETS[k[0]]['path']) if k else None,
+            'tile': k[1] if k else None,
             'frames': frames, 'frame_duration_60ths': speed,
             'frame_shown': (frame_counter // speed) % frames if speed else 0,
             'palette_group': group, 'bank': bank_of.get(group)}
@@ -145,8 +150,7 @@ def capture(c, name, scene, extra):
         hw[bg] = {'first_tile': [tx0, ty0], 'scroll_px': list(cam),
                   'entries': [[screen_entry(c, sb, tx, ty) for tx in range(tx0, tx0 + 31)] for ty in range(ty0, ty0 + 21)]}
     layout = {
-        'scene': name, 'seed': SEED, 'artwork': 'original',
-        'engine_frame_counter': {'full': fc, 'bg': shots['bg'], 'ground': shots['ground']},
+        'scene': name, 'seed': SEED, 'engine_frame_counter': {'full': fc, 'bg': shots['bg'], 'ground': shots['ground']},
         'area': scene['area'], 'room_metatiles': [w, h], 'camera_px': list(cam),
         'view_cells': {'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1, 'cell_offset_px': [cam[0] % 16, cam[1] % 16]},
         'how_to_read': {

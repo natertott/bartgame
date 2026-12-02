@@ -65,28 +65,43 @@ typedef struct Actor {
 #define ACTOR_MAX 96
 /* above the sheets: the icons of what the buttons hold (32x32 each) and
    the counts over them (16x16 each), the UI's marks, the speaker's face
-   (a 64x64 sprite, its art 48 square), the HUD's mini-map in the last 16 */
+   (a 64x64 sprite, its art 48 square), the HUD's native32x32 mini-map
+   in the last16 hardware tiles (legacy HUD0 uses its first four) */
 #define OBJ_TILE_HUD_ICONS 876
 #define OBJ_TILE_HUD_COUNTS 924
 #define OBJ_TILE_UI 936
 #define OBJ_TILE_FACE 944
 #define OBJ_TILE_MINIMAP 1008
 #define OBJ_TILE_SHEETS_END OBJ_TILE_HUD_ICONS
+/* Body, legacy menu blade and one streamed shield view stay resident.
+   Derive their addresses from native sheet metadata, not a 64px hero. */
+#define OBJ_TILE_HERO 0
+#define OBJ_TILE_SWORD (SHEET_HERO_TILES / SHEET_HERO_FRAMES)
+#define OBJ_TILE_SHIELD (OBJ_TILE_SWORD + SHEET_SWORD_TILES)
+#define OBJ_TILE_FIRST_FREE ((OBJ_TILE_SHIELD + SHEET_SHIELD_TILES / SHEET_SHIELD_FRAMES + 1) & ~1)
 extern Actor gActors[ACTOR_MAX];
 extern const Hitbox gHitboxes[];
-enum { HB_HERO, HB_HERO_FEET, HB_SMALL, HB_MED, HB_TALL, HB_BIG, HB_PROJ, HB_SWORD, HB_BLAST };
+enum { HB_HERO, HB_HERO_FEET, HB_SMALL, HB_MED, HB_TALL, HB_BIG, HB_PROJ, HB_SWORD, HB_BLAST, HB_HEART, HB_ARROW, HB_PERSON };
 
 void actors_clear(void);
 Actor* actor_new(u8 kind, u8 type, int px, int py);
 void actor_free(Actor* a);
 int actor_count(u8 kind);
 Actor* actor_find(u8 kind, u8 type);
-bool8 actor_move(Actor* a, int speed, int dir);
+bool8 IWRAM_CODE actor_move(Actor* a, int speed, int dir);
 void actor_move_free(Actor* a, int speed, int dir);
-bool8 actor_feet_box_solid(const Actor* a, int px, int py);
+bool8 IWRAM_CODE actor_feet_box_solid(const Actor* a, int px, int py);
 void actor_gravity(Actor* a);
 bool8 actors_overlap(const Actor* a, const Actor* b);
 bool8 actor_box_overlap(const Actor* a, int x0, int y0, int x1, int y1);
+/* Combat is measured in displayed world pixels. Movement and interactions
+   continue to use an actor's feet and unprojected utility box. */
+enum { COMBAT_CONTACT_DEPTH=10, COMBAT_SWORD_DEPTH=12 };
+void actor_hurtbox(const Actor* a, int* x0, int* y0, int* x1, int* y1);
+bool8 actor_hurtbox_overlap(const Actor* a, int x0, int y0, int x1, int y1);
+bool8 actor_combat_layer(const Actor* a, const Actor* b);
+bool8 actor_combat_near(const Actor* a, const Actor* b, int depth);
+bool8 actors_combat_overlap(const Actor* a, const Actor* b, int depth);
 int actor_dir_to(const Actor* a, const Actor* b);
 int actor_dist2(const Actor* a, const Actor* b);
 int dir_to_facing(int dir);
@@ -96,13 +111,20 @@ int facing_to_dir(int facing);
 void sprites_reset(void);
 u16 sprite_load_sheet(int sheet);
 u16 sprite_load_frame(int sheet, int frame); /* one frame resident; frame 0 of the result */
+extern u16 gSpriteAllocFailures; /* read-only scene diagnostics; reset with sprites */
 u16 sprite_alloc(int tiles);                 /* tiles held, for frames streamed in */
 void actor_set_sheet(Actor* a, int sheet, u16 tile);
+void actor_visual_size(const Actor* a, int* width, int* height);
 void actor_draw(Actor* a);
-void draw_sprite(int sx, int sy, int sheet, u16 tile, int frame, int hflip, int prio, int pal);
+void IWRAM_CODE draw_sprite(int sx, int sy, int sheet, u16 tile, int frame, int hflip, int prio, int pal);
 
 /* VRAM uploads queued for the VBlank */
 void vram_queue(const void* src, volatile void* dst, u32 bytes);
+#if BART_FOREST_VARIANT >= 11
+/* Reserved current-body + masked visibility upload; does not consume VQ_MAX. */
+void vram_queue_visibility(const void* body,volatile void* body_dst,
+                           const void* mask,volatile void* mask_dst);
+#endif
 void vram_flush_queue(void);
 
 #endif

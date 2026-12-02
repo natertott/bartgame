@@ -3,7 +3,8 @@
 #include "gba.h"
 #include "actor.h"
 
-enum { PS_NORMAL, PS_ROLL, PS_ATTACK, PS_HURT, PS_FALL, PS_JUMP, PS_ITEMGET, PS_DEAD, PS_TALK, PS_FROZEN, PS_LIFT, PS_CARRY, PS_SWALLOWED };
+enum { PS_NORMAL, PS_ROLL, PS_ATTACK, PS_HURT, PS_FALL, PS_JUMP, PS_ITEMGET, PS_DEAD, PS_TALK, PS_FROZEN, PS_LIFT, PS_CARRY, PS_SWALLOWED, PS_CLIMB, PS_WALL_ATTACK };
+enum { WALL_FALL_SUB = 4 }; /* hurt, airborne recovery and fatal fall */
 
 /* items, as bits in gPl.items */
 #define ITEM_SWORD 0x01
@@ -18,6 +19,7 @@ enum { PS_NORMAL, PS_ROLL, PS_ATTACK, PS_HURT, PS_FALL, PS_JUMP, PS_ITEMGET, PS_
 #define ITEM2_HUBCAP 0x02  /* the Drain Cap: the way home */
 #define ITEM2_MAP 0x04     /* the Map: every cell of the wood drawn */
 #define ITEM2_ASTROLABE 0x08 /* the Astrolabe: chests, the Heart and the barriers marked */
+#define ITEM2_SHIELD_UPGRADE 0x10 /* green-and-gold visual shield variant */
 
 /* what a button holds: the pause menu assigns one to A, B and L */
 enum { EQ_NONE, EQ_SWORD, EQ_BOMBS, EQ_LAMP, EQ_CLOAK, EQ_SHIELD, EQ_BOW, EQ_HUBCAP, EQ_COUNT };
@@ -59,22 +61,45 @@ void player_init(int px, int py, int facing);
 void player_new_game(void);
 void player_update(void);
 void player_draw(void);
+void player_draw_clone(int px,int py); /* same body/action clock and native blade as Bloom */
+#if BART_FOREST_VARIANT >= 6
+int player_recoil_priority(const Actor* actor,int terrain_priority);
+#endif
+#if BART_FOREST_VARIANT >= 11
+/* Read-only visibility evidence: active, frame, tile, cutoff, total/lower opaque,
+   total/lower coloured, copied opaque/coloured, body priority, OAM index. */
+extern volatile u16 gForestV3Visibility[12];
+#endif
 bool8 player_hurt(int damage, int from_dir); /* FALSE when the shield took it */
 void player_heal(int amount);
 void player_item_get(int item_bit, int sprite_frame);
+/* Bounds select nearby candidates. Hit queries test the blade and its sweep. */
 bool8 player_sword_box(int* x0, int* y0, int* x1, int* y1);
+bool8 player_sword_hits_box(int x0, int y0, int x1, int y1);
+bool8 player_sword_hits_box_from(const Actor* source, int x0, int y0, int x1, int y1);
+bool8 player_sword_hits_actor(const Actor* target);
+bool8 player_sword_hits_actor_from(const Actor* source, const Actor* target);
+#if BART_CREAM_VARIANT == 12
+bool8 player_try_wall_attack(int dir);
+#endif
 bool8 player_lamp_box(int* x0, int* y0, int* x1, int* y1);
 bool8 player_is_vulnerable(void);
 void player_set_pos(int px, int py);
 void player_face(int facing);
+void player_external_walk_tick(int speed,int direction); /* added owned movement reuses the selected body walk */
 void player_cloak_jump(void);
 u16 player_equip_keys(int eq);     /* the key bits of the buttons holding eq */
 void player_equip_set(int slot, int eq);
 bool8 player_has_item(int eq);
 void player_heart_piece(void); /* a quarter heart; four make a whole */
 void player_auto_equip(int eq); /* onto the first free of B and L */
+void player_item_pose(int eq);  /* brief visual anticipation/use/recovery */
 void player_swallow(void);      /* the Drain Cap: a mouth takes the hero under */
 void player_drop_in(void);      /* arriving from the ceiling, falling to the feet */
 bool8 player_shoot(void);       /* the bow: an arrow the way he faces, FALSE without one */
+void player_shield_upgrade(void);
+int player_shield_icon(void);
+int player_shield_frame(int view); /* streamed resident view; draw with returned frame */
+int player_shield_palette(int view);
 
 #endif

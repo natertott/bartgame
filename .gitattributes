@@ -1,0 +1,43 @@
+# Preserve exact GNU linker map output, including its generated padding.
+/art-review/forest-concepts/validation/frozen/v[0-5]/bartgame.map -whitespace
+/art-review/forest-concepts-v2/validation/frozen/v[0156789]/bartgame.map -whitespace
+/art-review/forest-concepts-v2/validation/frozen/v10/bartgame.map -whitespace
+# Preserve the exact recorded progression logger's padded result lines.
+/art-review/forest-concepts-v2/actual/variant-0[1-5]/critical-path/run.log -whitespace
+/art-review/forest-canopy-v3/validation/frozen/v6/bartgame.map -whitespace
+/art-review/forest-canopy-v3/validation/frozen/v1[1-8]/bartgame.map -whitespace
+
+
+# Preserve exact adaptive-study linker maps.
+/art-review/forest-canopy-adaptive/validation/frozen/v6/bartgame.map -whitespace
+/art-review/forest-canopy-adaptive/validation/frozen/v19/bartgame.map -whitespace
+/art-review/forest-canopy-adaptive/validation/frozen/v2[0-8]/bartgame.map -whitespace
+
+# Exact Emerald-canopy review linker maps
+/art-review/forest-canopy-emerald/validation/frozen/v19/bartgame.map -whitespace
+/art-review/forest-canopy-emerald/validation/frozen/v29/bartgame.map -whitespace
+
+# Exact compact-tree review linker maps
+/art-review/forest-tree-study/validation/frozen/v29/bartgame.map -whitespace
+/art-review/forest-tree-study/validation/frozen/v30/bartgame.map -whitespace
+
+# Exact integrated-tree production linker map.
+/art-review/forest-trees-integrated/validation/frozen/v31/bartgame.map -whitespace
+
+# Exact room-composition production linker map.
+/art-review/forest-room-cohesion/validation/frozen/v32/bartgame.map -whitespace
+
+# Exact reviewed gilt HUD production linker map.
+/art-review/hud-gilt/validation/frozen/bartgame.map -whitespace
+
+# Preserve the exact reviewed performance linker map.
+/performance-review/validation/frozen/bartgame.map -whitespace
+
+# Preserve standard CSV CRLF and exact captured test stdout.
+/performance-review/measurements/cases.csv whitespace=cr-at-eol
+/performance-review/validation/regression/pocket_probe.log -whitespace
+/performance-review/validation/regression/revisit_probe.log -whitespace
+/performance-review/validation/regression/runtime.log -whitespace
+
+# Preserve the printable booklet as a byte-exact binary download.
+/downloads/field-guide-edition/*.pdf binary

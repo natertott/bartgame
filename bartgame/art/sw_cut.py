@@ -1,4 +1,4 @@
-"""Cut a painted hall into metatiles for the build.
+"""Cut the painted hall (sw_hall.py) into metatiles for the build.
 
 Each 16x16 cell of the ground and the overlay is read at every tick of
 the animation clock. A cell that never changes is one frame; one that
@@ -78,17 +78,17 @@ for _n, _c in TEMPLATE_SETS:
     assert len(_c) <= 15, (_n, len(_c))
 
 
-def fit(colors, template_sets=TEMPLATE_SETS, palette_colors=COLORS):
+def fit(colors):
     """the template a set of colours fits, or the nearest one and the
     colours it must give up: (index, remap)"""
-    for i, (n, t) in enumerate(template_sets):
+    for i, (n, t) in enumerate(TEMPLATE_SETS):
         if colors <= t:
             return i, {}
     best = None
-    for i, (n, t) in enumerate(template_sets):
+    for i, (n, t) in enumerate(TEMPLATE_SETS):
         miss = colors - t
-        remap = {c: min(t, key=lambda d: (_dist(c, d, palette_colors), d)) for c in miss}
-        err = sum(_dist(c, remap[c], palette_colors) for c in miss)
+        remap = {c: min(t, key=lambda d: _dist(c, d)) for c in miss}
+        err = sum(_dist(c, remap[c]) for c in miss)
         if best is None or err < best[0]:
             best = (err, i, remap)
     return best[1], best[2]
@@ -97,29 +97,24 @@ def fit(colors, template_sets=TEMPLATE_SETS, palette_colors=COLORS):
 REDUCED = []
 
 
-def _dist(a, b, colors):
-    ra, ga, ba = colors[a]
-    rb, gb, bb = colors[b]
+def _dist(a, b):
+    ra, ga, ba = COLORS[a]
+    rb, gb, bb = COLORS[b]
     return (ra - rb) ** 2 * 3 + (ga - gb) ** 2 * 4 + (ba - bb) ** 2 * 2
 
 
-def _lum(name, colors):
-    r, g, b = colors[name]
+def _lum(name):
+    r, g, b = COLORS[name]
     return 0.3 * r + 0.59 * g + 0.11 * b
 
 
 QUARTERS = ((0, 0), (8, 0), (0, 8), (8, 8))
 
 
-def cut(paint, ticks, types, prefix='swh_', pal_prefix='sw_pal', *,
-        colors=COLORS, templates=TEMPLATES):
+def cut(paint, ticks, types, prefix='swh_', pal_prefix='sw_pal'):
     """paint(t) -> (ground, overlay) canvases; types(cx, cy) -> (type, coll).
     Each 8x8 quarter of a cell takes a palette of its own, as the
-    hardware allows: the quarters' colours are what is packed.
-    The colour dictionary and palette templates come from the painter."""
-    template_sets = [(name, set(keys.split())) for name, keys in templates]
-    for name, keys in template_sets:
-        assert 0 < len(keys) <= 15 and keys <= colors.keys(), (name, keys)
+    hardware allows: the quarters' colours are what is packed."""
     g0, _ = paint(0)
     W, H = g0.w // CELL, g0.h // CELL
     layers = [[], []]
@@ -150,7 +145,7 @@ def cut(paint, ticks, types, prefix='swh_', pal_prefix='sw_pal', *,
             for f in seq:
                 for row in f[y0:y0 + 8]:
                     cols.update(c for c in row[x0:x0 + 8] if c is not None)
-            ti, remap = fit(cols, template_sets, colors)
+            ti, remap = fit(cols)
             if remap:
                 n = 0
                 for f in seq:
@@ -159,20 +154,20 @@ def cut(paint, ticks, types, prefix='swh_', pal_prefix='sw_pal', *,
                             if row[x] in remap:
                                 row[x] = remap[row[x]]
                                 n += 1
-                REDUCED.append(((li, cx * CELL + x0, cy * CELL + y0), template_sets[ti][0], remap, n))
+                REDUCED.append(((li, cx * CELL + x0, cy * CELL + y0), TEMPLATE_SETS[ti][0], remap, n))
             where.append(ti)
         cells[k] = (li, cx, cy, [tuple(tuple(r) for r in f) for f in seq], speed)
     used = sorted(set(where))
     assert len(used) <= MAX_PALS, ('%d palettes needed' % len(used))
     where = [used.index(w) for w in where]
-    pals = [template_sets[u][1] for u in used]
-    pal_lists = [sorted(p, key=lambda c: (_lum(c, colors), c)) for p in pals]
+    pals = [TEMPLATE_SETS[u][1] for u in used]
+    pal_lists = [sorted(p, key=_lum) for p in pals]
     pal_index = [{c: i + 1 for i, c in enumerate(pl)} for pl in pal_lists]
     palettes = []
     for k, pl in enumerate(pal_lists):
-        hexes = ['#%02x%02x%02x' % colors[pl[0]]] + ['#%02x%02x%02x' % colors[c] for c in pl]
+        hexes = ['#%02x%02x%02x' % COLORS[pl[0]]] + ['#%02x%02x%02x' % COLORS[c] for c in pl]
         hexes += ['#000000'] * (16 - len(hexes))
-        palettes.append(('%s_%s' % (pal_prefix, template_sets[used[k]][0]), hexes))
+        palettes.append(('%s_%s' % (pal_prefix, TEMPLATE_SETS[used[k]][0]), hexes))
     metatiles = []
     seen = {}
     grids = [[[None] * W for _ in range(H)], [[None] * W for _ in range(H)]]

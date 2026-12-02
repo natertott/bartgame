@@ -1,4 +1,4 @@
-# ROMs and copyrighted game data - must never be committed
+# Base-game ROMs and extracted game data stay local.
 *.gba
 *.gbc
 *.gb
@@ -6,6 +6,22 @@
 *.7z
 *.rar
 baserom*.gba
+
+# Refined forest rooms and native material build.
+!/downloads/forest-room-cohesion-4024902/forest-room-cohesion-4024902.gba
+!/downloads/forest-room-cohesion-4024902/forest-room-cohesion-4024902.zip
+
+# Selected compact forest trees, normal playable build.
+!/downloads/forest-trees-integrated-fd7465d/forest-trees-integrated-fd7465d.gba
+!/downloads/forest-trees-integrated-fd7465d/forest-trees-integrated-fd7465d.zip
+
+# Published standalone BARTGAME build.
+!/downloads/bloom-polish-f42e91e/bartgame-bloom-polish-f42e91e.gba
+!/downloads/bloom-polish-f42e91e/bartgame-bloom-polish-f42e91e.zip
+!/downloads/title-reference-66422bc/bartgame-title-reference-66422bc.gba
+!/downloads/title-reference-66422bc/bartgame-title-reference-66422bc.zip
+!/downloads/items-reference-ac29db7/bartgame-items-reference-ac29db7.gba
+!/downloads/items-reference-ac29db7/bartgame-items-reference-ac29db7.zip
 
 # OS junk
 .DS_Store
@@ -39,3 +55,238 @@ __pycache__/
 # The simulator's raw run dump (tools/quickstart/sim.py --out); 20 MB per
 # 10,000 runs. The report and charts it feeds are committed instead.
 docs/sim_runs.json
+
+# Reviewed playable Blighted Forest atlas build
+!/downloads/blight-reference-cdb99b8/bartgame-blight-reference-cdb99b8.gba
+!/downloads/blight-reference-cdb99b8/bartgame-blight-reference-cdb99b8.zip
+
+# Reviewed playable regular-forest material build
+!/downloads/healthy-reference-fe25dc1/bartgame-healthy-reference-fe25dc1.gba
+!/downloads/healthy-reference-fe25dc1/bartgame-healthy-reference-fe25dc1.zip
+
+# Reviewed playable complete Bloom animation build
+!/downloads/bloom-suite-c518ba9/bartgame-bloom-suite-c518ba9.gba
+!/downloads/bloom-suite-c518ba9/bartgame-bloom-suite-c518ba9.zip
+
+# Reviewed playable interactive-scenery build
+!/downloads/interactive-scenery-3d3f8aa/bartgame-interactive-scenery-3d3f8aa.gba
+!/downloads/interactive-scenery-3d3f8aa/bartgame-interactive-scenery-3d3f8aa.zip
+
+# Reviewed native art reboot
+!/downloads/art-reboot-202c75e/bartgame-art-reboot-202c75e.gba
+!/downloads/art-reboot-202c75e/bartgame-art-reboot-202c75e.zip
+
+# Playable sword comparison studies (no production selection)
+!/downloads/sword-studies-89978ba/01-planted-slash.gba
+!/downloads/sword-studies-89978ba/02-broad-sweep.gba
+!/downloads/sword-studies-89978ba/03-step-and-cut.gba
+!/downloads/sword-studies-89978ba/04-overhand-chop.gba
+!/downloads/sword-studies-89978ba/05-flowing-backhand.gba
+!/downloads/sword-studies-89978ba/all-five-sword-studies.zip
+
+# Selected Step-and-cut production release
+!/downloads/step-and-cut-7c46553/bartgame-step-and-cut-7c46553.gba
+!/downloads/step-and-cut-7c46553/bartgame-step-and-cut-7c46553.zip
+
+# Optional native Drain art concepts and mixed-room studies
+!/downloads/sewer-concepts-486c1c3/01-crown-of-sludge.gba
+!/downloads/sewer-concepts-486c1c3/02-crooked-brassworks.gba
+!/downloads/sewer-concepts-486c1c3/03-moonlit-cistern.gba
+!/downloads/sewer-concepts-486c1c3/04-rotten-reliquary.gba
+!/downloads/sewer-concepts-486c1c3/05-royal-drains.gba
+!/downloads/sewer-concepts-486c1c3/06-royal-masonry-crooked-market.gba
+!/downloads/sewer-concepts-486c1c3/07-moonlit-stone-crown-brass.gba
+!/downloads/sewer-concepts-486c1c3/08-reliquary-grime-royal-crossing.gba
+!/downloads/sewer-concepts-486c1c3/all-eight-sewer-concepts.zip
+
+# Reference-led second Drain concept pass
+!/downloads/sewer-concepts-v2-476d1ed/01-crown-of-sludge.gba
+!/downloads/sewer-concepts-v2-476d1ed/02-crooked-brassworks.gba
+!/downloads/sewer-concepts-v2-476d1ed/03-moonlit-cistern.gba
+!/downloads/sewer-concepts-v2-476d1ed/04-rotten-reliquary.gba
+!/downloads/sewer-concepts-v2-476d1ed/05-royal-drains.gba
+!/downloads/sewer-concepts-v2-476d1ed/06-royal-masonry-crooked-market.gba
+!/downloads/sewer-concepts-v2-476d1ed/07-moonlit-stone-crown-brass.gba
+!/downloads/sewer-concepts-v2-476d1ed/08-reliquary-grime-royal-crossing.gba
+!/downloads/sewer-concepts-v2-476d1ed/all-eight-sewer-concepts.zip
+
+# Feedback-led third Drain concept pass
+!/downloads/sewer-concepts-v3-22b0af6/01-ashlar-amber.gba
+!/downloads/sewer-concepts-v3-22b0af6/02-crooked-brickwork.gba
+!/downloads/sewer-concepts-v3-22b0af6/03-floodworn-flags.gba
+!/downloads/sewer-concepts-v3-22b0af6/04-crumbling-vault.gba
+!/downloads/sewer-concepts-v3-22b0af6/05-silted-cloister.gba
+!/downloads/sewer-concepts-v3-22b0af6/06-cloister-masonry-crooked-market.gba
+!/downloads/sewer-concepts-v3-22b0af6/07-floodworn-stone-amber-brass.gba
+!/downloads/sewer-concepts-v3-22b0af6/08-vault-grime-cloister-crossing.gba
+!/downloads/sewer-concepts-v3-22b0af6/all-eight-sewer-concepts.zip
+
+# Final Drain and five optional native interface studies
+!/downloads/drain-final-ui-87abc1b/00-final-drain-quiet-brass.gba
+!/downloads/drain-final-ui-87abc1b/01-ui-1-ivory-wire.gba
+!/downloads/drain-final-ui-87abc1b/02-ui-2-moulded-vellum.gba
+!/downloads/drain-final-ui-87abc1b/03-ui-3-black-glass.gba
+!/downloads/drain-final-ui-87abc1b/04-ui-4-wine-reliquary.gba
+!/downloads/drain-final-ui-87abc1b/05-ui-5-salvage-ledger.gba
+!/downloads/drain-final-ui-87abc1b/final-drain-and-five-ui-studies.zip
+
+# Reviewed optional UI remixes and interactive menu studies
+!/downloads/ui-menu-studies-d113d39/00-production-baseline.gba
+!/downloads/ui-menu-studies-d113d39/layout-01-loadout-workbench.gba
+!/downloads/ui-menu-studies-d113d39/layout-02-pocket-ledger.gba
+!/downloads/ui-menu-studies-d113d39/layout-03-fieldbook.gba
+!/downloads/ui-menu-studies-d113d39/layout-04-tactical-atlas.gba
+!/downloads/ui-menu-studies-d113d39/layout-05-toolwheel.gba
+!/downloads/ui-menu-studies-d113d39/layout-06-twin-atlas.gba
+!/downloads/ui-menu-studies-d113d39/layout-07-expedition-dashboard.gba
+!/downloads/ui-menu-studies-d113d39/layout-08-focus-cards.gba
+!/downloads/ui-menu-studies-d113d39/layout-09-barrier-index.gba
+!/downloads/ui-menu-studies-d113d39/layout-10-quick-ribbon.gba
+!/downloads/ui-menu-studies-d113d39/style-01-winebound-folio.gba
+!/downloads/ui-menu-studies-d113d39/style-02-mossbound-fieldbook.gba
+!/downloads/ui-menu-studies-d113d39/style-03-ivory-reliquary.gba
+!/downloads/ui-menu-studies-d113d39/style-04-burgundy-archivist.gba
+!/downloads/ui-menu-studies-d113d39/style-05-verdigris-devotional.gba
+!/downloads/ui-menu-studies-d113d39/baseline-and-fifteen-studies.zip
+
+# Selected appearance/options and ten native enemy study builds
+!/downloads/appearance-enemy-5eedc6d/00-selected-ui-existing-enemies.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-01.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-02.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-03.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-04.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-05.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-06.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-07.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-08.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-09.gba
+!/downloads/appearance-enemy-5eedc6d/enemy-study-10.gba
+!/downloads/appearance-enemy-5eedc6d/selected-ui-and-ten-enemy-studies.zip
+
+# Selected enemies and native broken purple Heart production release
+!/downloads/selected-enemies-770b542/selected-enemies-770b542.gba
+!/downloads/selected-enemies-770b542/selected-enemies-770b542.zip
+
+# Five optional forest environment study builds and their standalone link maps
+!/downloads/forest-concepts-73df5c1/forest-01-fern-and-oak-73df5c1.gba
+!/downloads/forest-concepts-73df5c1/forest-02-silver-willow-73df5c1.gba
+!/downloads/forest-concepts-73df5c1/forest-03-copper-beech-73df5c1.gba
+!/downloads/forest-concepts-73df5c1/forest-04-velvet-cedar-73df5c1.gba
+!/downloads/forest-concepts-73df5c1/forest-05-pale-orchard-73df5c1.gba
+!/downloads/forest-concepts-73df5c1/forest-concepts-73df5c1.zip
+!/art-review/forest-concepts/validation/frozen/v[0-5]/bartgame.map
+
+# Second forest studies: reviewed standalone builds and exact frozen link maps
+!/downloads/forest-concepts-v2-e5e3fcb/forest-v2-01-black-sap-oak-e5e3fcb.gba
+!/downloads/forest-concepts-v2-e5e3fcb/forest-v2-02-violet-strangler-e5e3fcb.gba
+!/downloads/forest-concepts-v2-e5e3fcb/forest-v2-03-witchfire-weep-e5e3fcb.gba
+!/downloads/forest-concepts-v2-e5e3fcb/forest-v2-04-amethyst-canker-e5e3fcb.gba
+!/downloads/forest-concepts-v2-e5e3fcb/forest-v2-05-royal-bruise-e5e3fcb.gba
+!/downloads/forest-concepts-v2-e5e3fcb/forest-concepts-v2-e5e3fcb.zip
+!/art-review/forest-concepts-v2/validation/frozen/v[0156789]/bartgame.map
+!/art-review/forest-concepts-v2/validation/frozen/v10/bartgame.map
+
+# Eight optional leafy-canopy studies and exact reviewed linker maps
+!/downloads/forest-canopy-v3-e923557/canopy-01-veinbound-oak-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-02-patchblight-beech-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-03-spore-drift-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-04-bracketwood-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-05-violet-leaf-mosaic-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-06-black-sap-bough-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-07-silkbound-crown-e923557.gba
+!/downloads/forest-canopy-v3-e923557/canopy-08-canker-bloom-e923557.gba
+!/downloads/forest-canopy-v3-e923557/forest-canopy-v3-e923557.zip
+!/art-review/forest-canopy-v3/validation/frozen/v6/bartgame.map
+!/art-review/forest-canopy-v3/validation/frozen/v1[1-8]/bartgame.map
+
+
+# Ten optional room-fitted native canopy studies
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-01-ancient-oak-vault-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-02-crooked-willow-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-03-buttress-beech-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-04-woven-bower-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-05-fungal-cathedral-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-06-fallen-crown-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-07-lightning-cleft-oak-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-08-pale-birch-congregation-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-09-black-cedar-cathedral-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/canopy-10-sorrow-arch-elm-c6dc060.gba
+!/downloads/forest-canopy-adaptive-c6dc060/forest-canopy-adaptive-c6dc060.zip
+!/art-review/forest-canopy-adaptive/validation/frozen/v6/bartgame.map
+!/art-review/forest-canopy-adaptive/validation/frozen/v19/bartgame.map
+!/art-review/forest-canopy-adaptive/validation/frozen/v2[0-8]/bartgame.map
+
+# Emerald-inspired canopy review build
+!/downloads/forest-canopy-emerald-ead9bb6/leafwoven-canopy-ead9bb6.gba
+!/downloads/forest-canopy-emerald-ead9bb6/forest-canopy-emerald-ead9bb6.zip
+!/art-review/forest-canopy-emerald/validation/frozen/v19/bartgame.map
+!/art-review/forest-canopy-emerald/validation/frozen/v29/bartgame.map
+
+# Compact repeated-tree art pack
+!/downloads/forest-trees-c269b67/forest-trees-c269b67.zip
+!/art-review/forest-tree-study/validation/frozen/v29/bartgame.map
+!/art-review/forest-tree-study/validation/frozen/v30/bartgame.map
+
+# Reviewed gilt HUD production build and exact linker map
+!/downloads/hud-gilt-4747b67/hud-gilt-4747b67.gba
+!/downloads/hud-gilt-4747b67/hud-gilt-4747b67.zip
+!/art-review/hud-gilt/validation/frozen/bartgame.map
+
+# Qualified performance build and exact production linker map
+!/downloads/performance-c09e290/performance-c09e290.gba
+!/downloads/performance-c09e290/performance-c09e290.zip
+!/performance-review/validation/frozen/bartgame.map
+
+# Quieter glitter production ROM, optional enemy mechanic lab and native evidence
+!/downloads/glitter-enemies-ef63b92/bartgame-quieter-glitter-ef63b92.gba
+!/downloads/glitter-enemies-ef63b92/enemy-lab-ef63b92.gba
+!/downloads/glitter-enemies-ef63b92/bartgame-and-enemy-lab.zip
+!/downloads/glitter-enemies-ef63b92/native-evidence.zip
+
+# Independent clean production build used for the arcade/music release.
+/bartgame/build_arcade_frozen/
+# Rebuilt main ROM, original soundtrack and discovery cabinet handoff.
+!/downloads/arcade-journal-1527dd8/bartgame-1527dd8.gba
+!/downloads/arcade-journal-1527dd8/bartgame-1527dd8.zip
+!/downloads/arcade-journal-1527dd8/native-evidence.zip
+
+# Completed-run lifecycle fix and verified main ROM.
+!/downloads/victory-reset-bcb7a0e/bartgame-bcb7a0e.gba
+!/downloads/victory-reset-bcb7a0e/bartgame-bcb7a0e.zip
+!/downloads/victory-reset-bcb7a0e/victory-evidence.zip
+
+# Qualified additive handoff and Curdled Cream release.
+!/downloads/curdled-cream-0b9344d7/bartgame-0b9344d7.gba
+!/downloads/curdled-cream-0b9344d7/bartgame-0b9344d7.zip
+!/downloads/curdled-cream-0b9344d7/native-evidence.zip
+
+# Natural-input repair of the Drain's two new arch entrances.
+!/downloads/curdled-cream-door-2bc08eca/bartgame-2bc08eca.gba
+!/downloads/curdled-cream-door-2bc08eca/bartgame-2bc08eca.zip
+!/downloads/curdled-cream-door-2bc08eca/native-evidence.zip
+
+# Qualified regional handoff integration and matching Cream wall ladder.
+!/downloads/regional-handoff-51880a55/bartgame-51880a55.gba
+!/downloads/regional-handoff-51880a55/bartgame-51880a55.zip
+!/downloads/regional-handoff-51880a55/native-evidence.zip
+
+# Five unselected native Curdled Cream art directions.
+!/downloads/cream-art-studies-4966dab4/01-curdstone-karst-4966dab4.gba
+!/downloads/cream-art-studies-4966dab4/02-brine-basilica-4966dab4.gba
+!/downloads/cream-art-studies-4966dab4/03-moldglass-crags-4966dab4.gba
+!/downloads/cream-art-studies-4966dab4/04-gilt-quarry-4966dab4.gba
+!/downloads/cream-art-studies-4966dab4/05-black-rind-terraces-4966dab4.gba
+!/downloads/cream-art-studies-4966dab4/five-cream-art-studies.zip
+!/downloads/cream-art-studies-4966dab4/native-review-evidence.zip
+
+# Optional native Fractured Rind review ROM.
+!/downloads/cream-depth-9747a925/fractured-rind-9747a925.gba
+!/downloads/cream-depth-9747a925/fractured-rind-9747a925.zip
+
+# Five original native Cream polish review builds.
+!/downloads/cream-polish-687e6c0e/01-pearlstone-folds.gba
+!/downloads/cream-polish-687e6c0e/02-faulted-chalk.gba
+!/downloads/cream-polish-687e6c0e/03-ribbed-karst.gba
+!/downloads/cream-polish-687e6c0e/04-weathered-curdstone.gba
+!/downloads/cream-polish-687e6c0e/05-velvet-travertine.gba
+!/downloads/cream-polish-687e6c0e/all-five.zip
