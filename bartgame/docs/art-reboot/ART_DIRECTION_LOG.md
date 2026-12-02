@@ -2438,3 +2438,28 @@ from the spawn across the grate and bridge to both ladders and the cabinet.
 The candidate combined Field Guide source `8e253e6e` with these two painter
 changes and produced ROM SHA-256
 `ea20f9be39dbebfa094337e7ec1f0b1515c2a401452f19d88c4555d6091f0629`.
+
+## 2026-12-02 — Field Guide polish
+
+The art branch now includes the complete November 30 Field Guide release.
+The original aqueduct title and Bloom's copper, ivory and teal design were
+adapted to the current cartridge. Revisions emphasize short, connected
+pixel clusters, a form or value change before an enemy commits to an
+attack, and distinct materials at walk, grip and drop boundaries. The
+regional approach incorporates the quieter current forest, wood and
+cliff architecture. Existing layout and collision tables were the
+acceptance baseline.
+
+Quarter hearts share allocated HUD tiles. The Pack provides two readable
+action lines even for expanded gear. The Atlas distinguishes player and
+boss by shape as well as color. The Trophy Case's physical signage,
+cabinet, exhibit and filter remain part of the Drain. Cards combine their
+rarity ink with one to four seals. Refusal leaves the current offer and
+controls visible. The [polish review](POLISH_REVIEW.md) covers the findings,
+GBA references, and implementation and verification details.
+
+Production ROM source `e2c687c9` and SHA-256
+`7bf9c21ecfdee18360a83c1d7b23bf0f2f63ed6b6dfd98672c67cf9714acc010`.
+The art branch also keeps this review and test documentation. The capture
+archive records individual PNG hashes and includes native screenshots
+alongside a separate decode of all 3,479 packed sprite frames.

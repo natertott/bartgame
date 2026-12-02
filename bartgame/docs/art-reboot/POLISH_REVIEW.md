@@ -99,3 +99,25 @@ limits still apply. The chosen render paths and the stills were tested on mGBA
 0.10.5 at 240×160. The gallery includes both ordinary play and test views of
 particular combat states, loot rolls, seeded rooms or long inventory lists.
 Capture records identify those fixtures.
+
+## Verification
+
+The playable cartridge was built from `e2c687c9` and reproduced in a clean
+checkout with the same toolchain. Both builds produced SHA-256
+`7bf9c21ecfdee18360a83c1d7b23bf0f2f63ed6b6dfd98672c67cf9714acc010`.
+
+| Check | Result |
+| --- | --- |
+| Field Guide regression matrix and Grail route | 599 of 600 assertions passed across combat, the three victories, early and late save states, regional objectives, cargo, courier runs, upgrades, shops and the Cream Atlas. All 579 comparable matrix outcomes match the published Field Guide. |
+| The Curdled Cream | 75 of 75 assertions on entry, grounded and wall combat, knockoff, walking and climbing, trials, controlled descents, the summit battle and a fresh run after victory. All eight room archetypes and three waterfall widths were loaded. |
+| Trophy Case and trading | The physical cabinet and expedition save passed 65 of 65. Trading and discovery passed 66 of 66. A separate Rind Collector card trade, bridge crossing, reward and revisit passed 13 of 13. |
+| Bloom | 473 of 473 on both the published Field Guide and polished ROMs with the corrected assertions. Checks cover facings, held and deployed equipment, wall lifts and animation timing. |
+| Menus and map | All nine appearance combinations exercised in mGBA. The original and gilt HUD builds show increasing fill at 0, 2, 4, 6 and 8 HP. At 240×160 the longest Pack heading and its complete action fit the panel. Title pixels match the uploaded Mode 3 frame. |
+| Layout and tools | 50 generated Forest rooms across two seeds and 195 interior-arrival checks across 32 cases. `make verify-world` passed 19,999 world seeds and 5,000 per pacing profile. `make clean` preserves the relocated host sources. The room inspector selected the requested cell and its composed background matched a 38,400-pixel emulator frame. |
+
+The sole matrix failure is an older fixture that expects the red-fusion
+site at its previous generated location in seed `0xb4a7`. The same fixture
+fails against the published Field Guide ROM. The separate live Rind route
+checks the current traded-card bridge and collection flow. Verification
+used mGBA and the host generators. Hardware display and timing remain
+unverified.
