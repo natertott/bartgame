@@ -1,4 +1,4 @@
-"""The Drain's hall for the build: painted (sw_hall.py), cut into cells
+"""The Drain's hall for the build: painted (refresh_drain.py), cut into cells
 (sw_cut.py), with what each cell is: its collision by quarter, its type.
 
     METATILES   the hall's own metatiles, named swh_NNN
@@ -6,6 +6,7 @@
     GROUND, OVERLAY   the hall as rows of metatile names
 """
 import sw_hall as HL
+import refresh_drain
 import sw_cut
 
 W, H = HL.W, HL.H
@@ -60,7 +61,8 @@ def types(cx, cy):
     return ('SOLID' if coll == 15 else 'FLOOR', coll)
 
 
-CUT = sw_cut.cut(HL.paint, HL.TICKS, types)
+CUT = sw_cut.cut(refresh_drain.paint, HL.TICKS, types,
+                 colors=refresh_drain.COLORS, templates=refresh_drain.TEMPLATES)
 print('drain hall: %d metatiles (%d animated), %d palettes, %d pixels remapped' % (
     len(CUT['metatiles']), sum(1 for m in CUT['metatiles'] if 'frames' in m), len(CUT['palettes']),
     sum(n for *_, n in sw_cut.REDUCED)))

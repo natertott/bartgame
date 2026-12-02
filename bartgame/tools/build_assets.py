@@ -299,14 +299,14 @@ h.append('extern const SpriteSheet sheets[];\n')
 print('sprites: %d sheets, %d tiles' % (len(sheet_names), sum(s[1] for s in sheet_names)))
 # the Gatekeeper's orb: its two glow colours through one pulse, stepped
 # into her palette (npc.c)
+import refresh_folk  # noqa: E402
 import sw_folk  # noqa: E402
 vals = []
-for pair in sw_folk.ORB_GLOW:
+for pair in refresh_folk.ORB_GLOW:
     vals += [rgb15('#%02x%02x%02x' % col) for col in pair]
 c.append(c_array_u16('orb_glow', vals))
-h.append('#define ORB_GLOW_STEPS %d' % len(sw_folk.ORB_GLOW))
-h.append('#define ORB_GLOW_INDEX %d /* her palette: the glow, then its light */' % (1 + [k for k, _ in sw_folk.GATEKEEPER_PAL].index('v')))
-assert [k for k, _ in sw_folk.GATEKEEPER_PAL].index('V') == [k for k, _ in sw_folk.GATEKEEPER_PAL].index('v') + 1
+h.append('#define ORB_GLOW_STEPS %d' % len(refresh_folk.ORB_GLOW))
+h.append('#define ORB_GLOW_INDEX %d' % refresh_folk.ORB_GLOW_INDEX)
 h.append('extern const u16 orb_glow[];')
 h.append('#define WISP_X %d /* the wisp over her orb, on her sprite */' % sw_folk.WISP_AT[0])
 h.append('#define WISP_Y %d' % sw_folk.WISP_AT[1])

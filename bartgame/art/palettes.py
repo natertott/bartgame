@@ -1,16 +1,16 @@
-"""BARTGAME palettes. 16 colors each; index 0 is transparent for sprites
-and the backdrop color for BG palette 0.
+"""16-color BARTGAME palettes. Index 0 is transparent for sprites."""
 
-The look, from the concept boards: grime and glamour. Deep saturated
-greens, teal water that glows, amber lantern light, warm grey-brown
-stone, violet blight with magenta cracks, gold frames. Every material
-has a dark hue outline, three or four body tones and a gleam. Values
-are multiples of 8 so they survive the GBA's 5-bit channels.
-"""
+import os
+
+import refresh_enemies
+import refresh_folk
+import refresh_hero
+import refresh_items
+import refresh_terrain
+import ui_kit as _uk
 
 GRASS_MID = '#3a6a2c'
 
-import ui_kit as _uk  # noqa: E402
 OLD_BG_PALETTES = [
     # 0 forest ground: dark olive grass with bright tips, warm soil, flowers, blight, a gold mote
     ('forest', ['#000000',
@@ -299,49 +299,25 @@ OLD_OBJ_PALETTES = [
 ]
 
 
-# ------------------------------------------------- the boards' palettes --
-# The forest, the water and its cliffs, the blight, the drain and its
-# props, the Bloom, the folk and the faces take their colours from the
-# style boards (style.py); the rest keep their hand palettes. Hand-drawn
-# art in a replaced palette is remapped at build time, old index to the
-# nearest new colour (REMAP_BG).
-import style as _st
-
-
 def _hexes(pal):
     return ['#%02x%02x%02x' % c for c in pal]
 
 
-_BOARD_BG = {
-    'forest': ['#000000'] + _hexes(_st.PAL_FOREST),
-    'wood': ['#000000'] + _hexes(_st.PAL_FOREST),
-    'stone': ['#000000'] + _hexes(_st.PAL_CLIFF),
-    'cliff': ['#000000'] + _hexes(_st.PAL_CLIFF),
-    'blight': ['#000000'] + _hexes(_st.PAL_BLIGHT),
-    'sewer': ['#000000'] + _hexes(_st.PAL_SEWER),
-    'props': ['#000000'] + _hexes(_st.PAL_PROPS),
-}
-BG_PALETTES = [(n, _BOARD_BG.get(n, cols)) for n, cols in OLD_BG_PALETTES]
-# The OBJ palettes are the sprite pack's groups (art/pack/pack.json): the
-# slots the engine has always used, then the groups drawn from the
-# illustrated sheets (the sword and shields, the small items, the
-# pickups, the icons), then the Drain's two keepers, drawn by hand in a
-# palette each (sw_folk.py; the pack's own pair, folk32, is no longer
-# drawn). The portrait slot is reloaded with each speaker's palette
-# (FACE_PALETTES).
-import pack as _pk  # noqa: E402
-import sw_folk as _sf  # noqa: E402
+# Preserve the OBJ palette slot order. Dialogue reloads the portrait slot
+# with the selected face's palette.
+FACE_PALETTES = [['#000000'] + _hexes(c for _, c in pal)
+                 for _, pal, _ in refresh_folk.FACES]
 _OBJ_ORDER = ['hero', 'fx', 'bugs', 'blight', 'iron', 'folk', 'portrait', 'lift', 'ui',
-              'gear', 'items', 'pick', 'icons']
-OBJ_PALETTES = [(n, _pk.GROUPS[n]) for n in _OBJ_ORDER]
-assert set(_pk.GROUPS) - {'folk32'} == set(_OBJ_ORDER), set(_pk.GROUPS) ^ set(_OBJ_ORDER)
-OBJ_PALETTES += [(n, ['#000000'] + ['#%02x%02x%02x' % c for _, c in pal])
-                 for n, pal in (('peddler', _sf.PEDDLER_PAL), ('gatekeeper', _sf.GATEKEEPER_PAL),
-                                ('uikit', _uk.OBJ_PAL))]
-# the dialogue box's faces (faces.py), each its own palette, in the face
-# sheet's order
-import faces as _fc  # noqa: E402
-FACE_PALETTES = [['#000000'] + ['#%02x%02x%02x' % c for _, c in _p] for _n, _p, _r in _fc.FACES]
+              'gear', 'items', 'pick', 'icons', 'peddler', 'gatekeeper', 'uikit']
+_obj_colors = {
+    **refresh_hero.PALETTES,
+    **refresh_items.PALETTES,
+    **refresh_enemies.PALETTES,
+    **refresh_folk.PALETTES,
+    'portrait': FACE_PALETTES[0],
+    'uikit': ['#000000'] + _hexes(c for _, c in _uk.OBJ_PAL),
+}
+OBJ_PALETTES = [(name, _obj_colors[name]) for name in _OBJ_ORDER]
 
 
 def _rgb(h):
@@ -365,49 +341,49 @@ def _remap(old, new):
     return m
 
 
-REMAP_BG = {n: _remap(dict(OLD_BG_PALETTES)[n], _BOARD_BG[n]) for n in _BOARD_BG}
-
-
 def remap_rows(rows, m):
     return [''.join('.' if ch in '. ' else '%x' % m[int(ch, 16)] for ch in r) for r in rows]
 
 
-# The comparison build (BART_TILES=pack, `make pack-tiles`) takes the area
-# palettes from the pack's own tile sheets; PACK_REMAP carries the board
-# colours of the tiles the pack does not cover onto them (pack_tiles.py).
-import os as _os  # noqa: E402
-PACK_TILES = _os.environ.get('BART_TILES') == 'pack'
-BOARD_BG_PALETTES = BG_PALETTES
-PACK_REMAP = {}
+PACK_TILES = os.environ.get('BART_TILES') == 'pack'
+MERGE = {}
 if PACK_TILES:
+    # The earlier forest and mystery terrain remains available for the
+    # comparison build and its art reference tools.
+    import pack as _pk
+    import style as _st
+
+    _board_bg = {
+        'forest': _st.PAL_FOREST, 'wood': _st.PAL_FOREST, 'stone': _st.PAL_CLIFF,
+        'cliff': _st.PAL_CLIFF, 'blight': _st.PAL_BLIGHT,
+        'sewer': _st.PAL_SEWER, 'props': _st.PAL_PROPS,
+    }
+    _board_bg = {name: ['#000000'] + _hexes(colors) for name, colors in _board_bg.items()}
+    _old_bg = dict(OLD_BG_PALETTES)
+    BOARD_BG_PALETTES = [(name, _board_bg.get(name, colors)) for name, colors in OLD_BG_PALETTES]
+    REMAP_BG = {name: _remap(_old_bg[name], colors) for name, colors in _board_bg.items()}
     _pt = {n: ['#000000'] + _pk.META['tiles'][n]['palette']
            for n in ('forest', 'wood', 'stone', 'cliff', 'blight', 'sewer', 'props')}
     BG_PALETTES = [(n, _pt.get(n, cols)) for n, cols in BOARD_BG_PALETTES]
     PACK_REMAP = {n: _remap(dict(BOARD_BG_PALETTES)[n], _pt[n]) for n in _pt}
 
-# The illustrated tile atlases (art/tile_art.py) bring palette groups of
-# their own, which take the place of the board palettes they replace;
-# TILE_ART_FROM keeps those, for the tiles still drawn in them.
-import tile_art as _ta  # noqa: E402
-TILE_ART_FROM = dict(BG_PALETTES)
-BG_PALETTES = [(n, c) for n, c in BG_PALETTES if n not in _ta.RETIRE] + sorted(_ta.GROUPS.items())
-# the living wood, the blight's floors and the mystery rooms drawn here
-# (wood_art.py), in palettes of their own
-import wood_art as _wa  # noqa: E402
-BG_PALETTES += [(n, _wa.group(n)) for n in _wa.group_names()]
-# the environment art pack, V3 (env_pack.py): its twelve groups as delivered
-import env_pack as _ep  # noqa: E402
-BG_PALETTES += sorted(_ep.GROUPS.items())
-# A palette with the very colours of one before it shares that one's slot:
-# the boards gave the wood the forest's colours and the cliffs the stone's.
-# The metatiles drawn in it are moved over by tile_art.apply().
-MERGE = {}
-for _i, (_n, _c) in enumerate(BG_PALETTES):
-    for _m, _d in BG_PALETTES[:_i]:
-        if _d == _c and _m not in MERGE:
-            MERGE[_n] = _m
-            break
-BG_PALETTES = [(n, c) for n, c in BG_PALETTES if n not in MERGE]
-# the Drain's hall: palettes packed from its painting (sw_drain.py)
+    import env_pack as _ep
+    import tile_art as _ta
+    import wood_art as _wa
+
+    TILE_ART_FROM = dict(BG_PALETTES)
+    BG_PALETTES = [(n, c) for n, c in BG_PALETTES if n not in _ta.RETIRE] + sorted(_ta.GROUPS.items())
+    BG_PALETTES += [(n, _wa.group(n)) for n in _wa.group_names()]
+    BG_PALETTES += sorted(_ep.GROUPS.items())
+    for _i, (_n, _c) in enumerate(BG_PALETTES):
+        for _m, _d in BG_PALETTES[:_i]:
+            if _d == _c and _m not in MERGE:
+                MERGE[_n] = _m
+                break
+    BG_PALETTES = [(n, c) for n, c in BG_PALETTES if n not in MERGE]
+else:
+    BG_PALETTES = OLD_BG_PALETTES + refresh_terrain.PALETTES
+
+# The Drain palette banks come from its quarter-tile cutter.
 import sw_drain as _sd  # noqa: E402
 BG_PALETTES += _sd.PALETTES

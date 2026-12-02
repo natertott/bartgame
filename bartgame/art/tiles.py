@@ -4152,30 +4152,24 @@ for _st in ('cave', 'hollow', 'thicket'):
         mt('%s_edge_%x' % (_st, _m), 'stone', 'FLOOR', flat(1))
     mt('%s_spring' % _st, 'stone', 'FLOOR', flat(1))
 
-# the style boards' tiles replace what they cover, and the rest is
-# remapped into the boards' palettes (tiles_style.py)
-import tiles_style  # noqa: E402
-tiles_style.apply(METATILES)
-
-# the comparison build puts the sprite pack's own tiles in instead
 import palettes as _pl  # noqa: E402
 if _pl.PACK_TILES:
+    import env_pack
     import pack_tiles  # noqa: E402
+    import tile_art
+    import tiles_style
+    import wood_art
+
+    tiles_style.apply(METATILES)
     pack_tiles.apply(METATILES)
+    tile_art.apply(METATILES)
+    wood_art.apply(METATILES)
+    env_pack.apply(METATILES)
+else:
+    import refresh_terrain
 
-# the illustrated tile atlases over both (tile_art.py)
-import tile_art  # noqa: E402
-tile_art.apply(METATILES)
+    refresh_terrain.apply(METATILES)
 
-# the living wood, the blight's floors and the mystery rooms drawn with
-# the terrain painter (wood_art.py), over both
-import wood_art  # noqa: E402
-wood_art.apply(METATILES)
-
-# the environment art pack, V3, over all (env_pack.py)
-import env_pack  # noqa: E402
-env_pack.apply(METATILES)
-
-# the Drain's hall, painted whole and cut into cells of its own (sw_drain.py)
+# The Drain is painted as a full room and cut into cells of its own.
 import sw_drain  # noqa: E402
 METATILES.extend(sw_drain.METATILES)

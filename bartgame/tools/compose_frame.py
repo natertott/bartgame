@@ -1,7 +1,4 @@
-"""An independent compositor: draw a scene's room straight from the art pack's
-PNG files and a layout.json (tools/golden_capture.py), with none of the
-game's import, tile or palette code, so its output can be held against the
-engine's capture of the same scene.
+"""Compose a historical room capture from its layout.json and art pack PNGs.
 
     python3 tools/compose_frame.py LAYOUT.json PACKDIR OUT.png [--ground-only]
 
@@ -10,6 +7,9 @@ pack file's tile at the layout's frame; ground first, the overlay over it
 (transparent where the PNG is), scrolled by the layout's camera. Colours
 are brought to the hardware's 5 bits a channel and back the way mGBA
 shows them, so an exact match is possible.
+
+For the original artwork in the default ROM, golden_capture.py supplies
+the rendered room directly in engine_capture_bg_240x160.png.
 """
 import json
 import os
@@ -18,6 +18,9 @@ import sys
 from PIL import Image
 
 layout = json.load(open(sys.argv[1]))
+if layout.get('artwork') == 'original':
+    raise SystemExit('This layout uses the original room art. Use engine_capture_bg_240x160.png from the capture directory.')
+
 PACK = sys.argv[2]
 OUT = sys.argv[3]
 ground_only = '--ground-only' in sys.argv
@@ -62,7 +65,7 @@ for layer in ('ground', 'overlay'):
         cl = cell[layer]
         if not cl:
             continue
-        if not cl['pack_key']:
+        if not cl.get('pack_key'):
             missing.add(cl['metatile'])
             continue
         t = tile(cl).load()

@@ -1,81 +1,64 @@
-"""BARTGAME sprite sheets. Each sheet: frames of w x h pixels as rows of
-hex digits ('.' = transparent), stored in OBJ 1D order.
+"""Original indexed sprite artwork in the engine's sheet and frame order."""
 
-Every sheet but the Drain's two keepers comes from the sprite pack
-(art/pack/, imported from art/ref/pack/ by tools/import_pack.py), in its
-palette group; the keepers are drawn by hand (sw_folk.py). The frame
-order, which the engine's F_* constants follow, is the order of the
-hand-drawn sheets the pack replaced (hero.py, monsters.py, items.py,
-items32.py, folk.py, marks.py), so code that counts frames
-(the roll's four turns, the pickups' table) keeps working."""
 import pack
-from hero import FRAMES as HERO_ORDER, SWORD as SWORD_ORDER, SHIELD as SHIELD_ORDER
-from monsters import BEETLE, BAT, SLIME, SPITTER, KNIGHT, KSWORD, BOSS
-from items import ITEMS, FX, PROJ, LIFT, ARROW, MOUTH
-from folk import NPC
+import refresh_enemies
+import refresh_folk
+import refresh_hero
+import refresh_items
 import sw_folk
-from marks import MARKS, DOTS, CURSOR
-from items32 import PICK32, ICON32
+import ui_kit
+
 
 SHEETS = []
 
+# The engine counts across the directional clips. The pack's hero strip
+# is laid out for artwork editing and has a different order.
+HERO_ORDER = '''
+    idle_s walk_s1 walk_s2 idle_n walk_n1 walk_n2 idle_e walk_e1 walk_e2
+    atk_s atk_n atk_e atk_s1 atk_n1 atk_e1 atk_s3 atk_n3 atk_e3
+    roll_1 roll_2 roll_3 roll_4 roll_5 roll_6 roll_7 hurt_s hurt_n hurt_e
+    jump_s jump_n jump_e itemget
+    carry_s carry_s1 carry_s2 carry_n carry_n1 carry_n2 carry_e carry_e1 carry_e2
+    drown_1 drown_2 drown_3 fall_1 fall_2 fall_3 guard_s guard_n guard_e
+'''.split()
 
-def sheet(name, order, extra=()):
-    """the pack's sheet, its frames in the engine's order (and any the
-    pack appends, after them)"""
-    order = list(order) + list(extra)
-    frames = pack.frames(name)
+
+def add_sheet(name, pal, w, h, frames, order=None):
+    order = list(frames if order is None else order)
     assert set(frames) == set(order), (name, sorted(set(frames) ^ set(order)))
-    s = pack.META['sheets'][name]
-    w, h = s['w'], s['h']
-    out = {k: frames[k] for k in order}
-    for fname, rows in out.items():
-        assert len(rows) == h and all(len(r) == w for r in rows), (name, fname)
-    SHEETS.append({'name': name, 'pal': pack.group(name), 'w': w, 'h': h, 'frames': out})
+    ordered = {frame: frames[frame] for frame in order}
+    for frame, rows in ordered.items():
+        assert len(rows) == h and all(len(row) == w for row in rows), (name, frame)
+    SHEETS.append({'name': name, 'pal': pal, 'w': w, 'h': h, 'frames': ordered})
 
 
-sheet('hero', HERO_ORDER)
-sheet('sword', SWORD_ORDER)
-sheet('shield', SHIELD_ORDER)
-sheet('items', ITEMS)
-sheet('beetle', BEETLE)
-sheet('bat', BAT)
-sheet('slime', SLIME)
-sheet('spitter', SPITTER)
-sheet('knight', KNIGHT)
-sheet('ksword', KSWORD)
-sheet('fx', FX)
-sheet('proj', PROJ)
-# two folk the pack added, not yet placed in the game
-sheet('npc', NPC, ['sister_mary_grace', 'brother_mark'])
-sheet('boss', BOSS)
-sheet('lift', LIFT)
-sheet('arrow', ARROW)
-sheet('mouth', MOUTH)
-sheet('marks', MARKS)
-sheet('dots', DOTS)
-sheet('cursor', CURSOR)
-sheet('pick32', PICK32)
-sheet('icon32', ICON32)
-# the UI's marks over its boxes (ui_kit.py)
-import ui_kit
-SHEETS.append({'name': 'uimarks', 'pal': 'uikit', 'w': 8, 'h': 8,
-               'frames': {k: ui_kit.obj_rows(v) for k, v in ui_kit.OBJ_MARKS.items()}})
-# the dialogue box's faces, drawn by hand (faces.py): 48x48 in sprites of
-# 64x64, each in its own palette, loaded into the portrait slot with the
-# speaker
-import faces  # noqa: E402
+refresh_frames = {
+    'hero': refresh_hero.FRAMES,
+    **refresh_items.FRAMES,
+    **refresh_enemies.FRAMES,
+    **refresh_folk.FRAMES,
+}
+for name in ('hero', 'sword', 'shield', 'items', 'beetle', 'bat', 'slime', 'spitter',
+             'knight', 'ksword', 'fx', 'proj', 'npc', 'boss', 'lift', 'arrow', 'mouth',
+             'marks', 'dots', 'cursor', 'pick32', 'icon32'):
+    layout = pack.META['sheets'][name]
+    order = HERO_ORDER if name == 'hero' else layout['frames']
+    add_sheet(name, layout['group'], layout['w'], layout['h'], refresh_frames[name], order)
+
+add_sheet('uimarks', 'uikit', 8, 8, {k: ui_kit.obj_rows(v) for k, v in ui_kit.OBJ_MARKS.items()})
 
 
-def _face(pal, rows):
-    idx = {k: '%x' % (i + 1) for i, (k, _) in enumerate(pal)}
-    return [''.join('.' if ch == '.' else idx[ch] for ch in r) + '.' * 16 for r in rows] + ['.' * 64] * 16
+def face_frame(pal, rows):
+    """Pack a 48x48 portrait into the runtime's 64x64 sprite."""
+    idx = {key: format(i + 1, 'x') for i, (key, _) in enumerate(pal)}
+    assert len(rows) == 48 and all(len(row) == 48 for row in rows)
+    return [''.join('.' if ch == '.' else idx[ch] for ch in row) + '.' * 16
+            for row in rows] + ['.' * 64] * 16
 
 
-SHEETS.append({'name': 'face', 'pal': 'portrait', 'w': 64, 'h': 64,
-               'frames': {n: _face(p, r) for n, p, r in faces.FACES}})
-# the Drain's two keepers, drawn by hand (sw_folk.py), not from the pack
-for (_name, _pal, _w, _h, _frames) in sw_folk.SHEETS:
-    for _f, _rows in _frames.items():
-        assert len(_rows) == _h and all(len(r) == _w for r in _rows), (_name, _f)
-    SHEETS.append({'name': _name, 'pal': _pal, 'w': _w, 'h': _h, 'frames': _frames})
+add_sheet('face', 'portrait', 64, 64,
+          {name: face_frame(pal, rows) for name, pal, rows in refresh_folk.FACES},
+          ('bloom_surprised', 'peddler', 'gatekeeper', 'hermit', 'nun', 'gardener'))
+
+for name, pal, w, h, frames in sw_folk.SHEETS:
+    add_sheet(name, pal, w, h, refresh_frames[name], frames)

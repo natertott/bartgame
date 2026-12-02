@@ -1,252 +1,355 @@
-"""The title screen, painted with PIL in the title palette's own colors
-and quantized back to 16. A night sky over the blighted wood: stars, the
-Grail burning gold above the canopy with rays about it, violet mist on
-the ground, the name in bevelled gold serif with a dark shadow, motes."""
-import math
-import os
-import random
+"""The title's sunrise over an abandoned aqueduct, in one 4bpp BG bank."""
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
-FONTS = [
-    '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
-    '/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf',
-    '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
+
+PAL = [
+    '#27304a',  # indigo ink
+    '#3b4e63',  # slate shadow
+    '#586d81',  # slate
+    '#77959e',  # morning mist
+    '#a9c3c1',  # sky
+    '#eac18f',  # sunlight
+    '#fff3d1',  # ivory
+    '#ab654f',  # copper
+    '#dc9675',  # terra-cotta
+    '#675669',  # shaded limestone
+    '#9c7e80',  # limestone
+    '#245956',  # jade shadow
+    '#447e69',  # jade
+    '#8daf7e',  # sage
+    '#478e9f',  # water
+    '#7eb9b2',  # water lit
 ]
 
-PAL = ['#080810',   # 0 night, backdrop
-       '#180c28',   # 1 violet deepest
-       '#2c1c48',   # 2 violet
-       '#4a2c68',   # 3 violet mist
-       '#0c2418',   # 4 leaf deepest
-       '#184830',   # 5 leaf dark
-       '#2a7048',   # 6 leaf mid
-       '#584010',   # 7 gold dark
-       '#a07020',   # 8 gold
-       '#e0b030',   # 9 gold mid
-       '#fff0a0',   # A gold bright
-       '#ffffff',   # B white
-       '#ff8030',   # C petal orange
-       '#c02038',   # D crimson
-       '#6c4880',   # E violet light
-       '#101810']   # F outline
+# A carved Roman face drawn directly on the logo's pixel grid.
+LETTERING = {
+    'B': (
+        '#######..',
+        '.##...##.',
+        '.##....##',
+        '.##....##',
+        '.##...##.',
+        '.######..',
+        '.##....##',
+        '.##....##',
+        '.##....##',
+        '.##...##.',
+        '#######..',
+    ),
+    'A': (
+        '...##....',
+        '...##....',
+        '..#.##...',
+        '..#.##...',
+        '.#...##..',
+        '.#...##..',
+        '.######..',
+        '#.....##.',
+        '#.....##.',
+        '#......##',
+        '###...###',
+    ),
+    'R': (
+        '#######..',
+        '.##...##.',
+        '.##....##',
+        '.##....##',
+        '.##...##.',
+        '.######..',
+        '.##..##..',
+        '.##...##.',
+        '.##....##',
+        '.##....##',
+        '####...##',
+    ),
+    'T': (
+        '#########',
+        '#..###..#',
+        '...###...',
+        '...###...',
+        '...###...',
+        '...###...',
+        '...###...',
+        '...###...',
+        '...###...',
+        '...###...',
+        '..#####..',
+    ),
+    'G': (
+        '..######.',
+        '.##....##',
+        '##......#',
+        '##.......',
+        '##.......',
+        '##...####',
+        '##.....##',
+        '##.....##',
+        '.##....##',
+        '.###..##.',
+        '..#####..',
+    ),
+    'M': (
+        '###...###',
+        '.##...##.',
+        '.###.###.',
+        '.###.###.',
+        '.##.#.##.',
+        '.##.#.##.',
+        '.##.#.##.',
+        '.##...##.',
+        '.##...##.',
+        '.##...##.',
+        '###...###',
+    ),
+    'E': (
+        '#########',
+        '.##.....#',
+        '.##......',
+        '.##...#..',
+        '.##...#..',
+        '.######..',
+        '.##...#..',
+        '.##......',
+        '.##......',
+        '.##.....#',
+        '#########',
+    ),
+}
 
 
-def rgb(h):
-    h = h.lstrip('#')
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+def sky(draw):
+    draw.rectangle((0, 0, 239, 68), fill=4)
+    draw.rectangle((0, 69, 239, 111), fill=5)
+    draw.ellipse((88, 29, 151, 92), fill=6)
+    draw.polygon([(0, 17), (13, 17), (17, 14), (31, 14), (35, 12),
+                  (50, 12), (54, 15), (73, 15), (77, 18), (0, 18)], fill=3)
+    draw.line((24, 17, 50, 17), fill=5)
+    draw.polygon([(159, 10), (172, 10), (177, 7), (197, 7), (202, 9),
+                  (215, 9), (219, 11), (239, 11), (239, 12), (159, 12)], fill=3)
+    draw.line((196, 11, 212, 11), fill=5)
+    for y, spans in (
+        (63, ((12, 47), (166, 211))),
+        (66, ((0, 21), (45, 78), (129, 152), (203, 238))),
+        (69, ((27, 64), (80, 95), (157, 193))),
+        (73, ((0, 32), (53, 90), (170, 202), (212, 238))),
+        (77, ((21, 65), (151, 178), (202, 225))),
+    ):
+        for x0, x1 in spans:
+            draw.line((x0, y, x1, y), fill=6, width=1)
+    draw.polygon([(0, 52), (20, 55), (29, 57), (41, 63), (56, 65),
+                  (71, 72), (86, 77), (110, 89), (0, 93)], fill=3)
+    draw.polygon([(0, 58), (17, 61), (32, 61), (42, 68), (61, 72),
+                  (69, 77), (85, 81), (104, 94), (0, 99)], fill=2)
+    draw.polygon([(239, 47), (225, 51), (217, 55), (202, 55), (190, 62),
+                  (181, 64), (168, 74), (153, 79), (137, 92), (239, 109)], fill=3)
+    draw.polygon([(239, 54), (223, 55), (215, 61), (202, 61), (183, 70),
+                  (179, 77), (159, 81), (147, 93), (239, 107)], fill=2)
+    draw.line((28, 63, 38, 66, 43, 71, 58, 73), fill=3)
+    draw.line((207, 62, 195, 65, 192, 70, 182, 72), fill=3)
+    draw.line((216, 67, 221, 62, 237, 60), fill=3)
 
 
-C = [rgb(p) for p in PAL]
+def water(draw):
+    draw.rectangle((0, 87, 239, 159), fill=14)
+    draw.polygon([(110, 81), (128, 81), (139, 101), (179, 131),
+                  (209, 159), (35, 159), (63, 134), (97, 102)], fill=15)
+    draw.polygon([(116, 86), (122, 86), (132, 100), (156, 118),
+                  (115, 109), (89, 131), (105, 108)], fill=4)
+    draw.polygon([(0, 111), (46, 115), (71, 126), (55, 138), (35, 143),
+                  (11, 159), (0, 159)], fill=11)
+    draw.polygon([(239, 110), (198, 115), (174, 129), (194, 137),
+                  (201, 143), (221, 156), (239, 159)], fill=11)
+    draw.polygon([(0, 108), (49, 115), (58, 120), (45, 126), (20, 128),
+                  (4, 139), (0, 139)], fill=12)
+    draw.polygon([(239, 107), (201, 115), (185, 127), (201, 131),
+                  (218, 142), (239, 147)], fill=12)
+    draw.line((5, 132, 18, 127, 34, 126, 47, 121, 57, 121), fill=13)
+    draw.line((187, 126, 197, 124, 214, 129, 224, 136, 237, 137), fill=13)
+
+    # Sunlight breaks into horizontal ribbons as it leaves the arch.
+    for y, spans in (
+        (93, ((107, 113), (118, 126), (131, 135))),
+        (97, ((101, 112), (116, 131), (135, 141))),
+        (101, ((96, 103), (113, 128), (133, 145))),
+        (106, ((89, 103), (113, 125), (143, 152))),
+        (111, ((73, 86), (92, 109), (131, 142), (156, 171))),
+        (117, ((54, 73), (83, 107), (130, 162), (170, 186))),
+        (132, ((51, 66), (174, 190))),
+        (146, ((17, 42), (50, 74), (181, 202), (207, 220))),
+        (153, ((9, 27), (43, 62), (196, 217), (225, 239))),
+    ):
+        for x0, x1 in spans:
+            draw.line((x0, y, x1, y), fill=6 if y < 107 else 4)
 
 
-def nearest(pal_rgb, col):
-    best, bi = 1 << 30, 0
-    for i, p in enumerate(pal_rgb):
-        d = sum((a - b) ** 2 for a, b in zip(p, col))
-        if d < best:
-            best, bi = d, i
-    return bi
+def masonry(draw):
+    # Three spans of the aqueduct. The central vault carries the warmest stone.
+    for x, side in ((18, 1), (220, -1)):
+        x0, x1 = sorted((x, x + side * 48))
+        draw.rectangle((x0, 78, x1, 86), fill=2)
+        draw.line((x0, 78, x1, 78), fill=10)
+        for offset in (6, 32, 45):
+            px = x + side * offset
+            draw.rectangle((px - 2, 84, px + 2, 104), fill=2)
+            draw.line((px - 2, 86, px - 2, 102), fill=3)
+        draw.rectangle((x0, 85, x1, 88), fill=1)
+        draw.line((x0, 85, x1, 85), fill=10)
+
+    draw.polygon([(62, 105), (62, 73), (70, 73), (70, 64), (81, 64),
+                  (85, 59), (99, 59), (102, 55), (137, 55), (140, 59),
+                  (154, 59), (159, 64), (170, 64), (170, 73), (178, 73),
+                  (178, 105)], fill=9)
+    draw.polygon([(64, 103), (64, 74), (72, 74), (72, 65), (84, 65),
+                  (88, 61), (101, 61), (104, 57), (136, 57), (139, 61),
+                  (153, 61), (157, 65), (168, 65), (168, 74), (176, 74),
+                  (176, 103)], fill=10)
+    draw.line((63, 74, 73, 74, 73, 65, 83, 65, 87, 61, 101, 61,
+               104, 57, 136, 57, 139, 61, 153, 61, 157, 65, 167, 65),
+              fill=5, width=2)
+    for y, gaps in ((79, (65, 76, 163, 174)), (87, (65, 78, 163, 174)),
+                    (95, (64, 82, 159, 174))):
+        left, left_end, right_start, right_end = gaps
+        draw.line((left, y, left_end, y), fill=9)
+        draw.line((right_start, y, right_end, y), fill=9)
+        draw.line((left + 4, y - 3, left + 4, y), fill=9)
+        draw.line((right_end - 3, y - 2, right_end - 3, y), fill=9)
+    for x, y, length in ((73, 75, 6), (75, 91, 4), (90, 65, 7),
+                         (137, 63, 6), (161, 77, 6), (162, 89, 7), (157, 98, 9)):
+        draw.line((x, y, x + length, y), fill=8)
+        draw.point((x + 1, y + 1), fill=9)
+
+    draw.polygon([(82, 106), (82, 85), (88, 75), (97, 68), (109, 63),
+                  (130, 63), (142, 68), (152, 75), (158, 85), (158, 106)],
+                 fill=7)
+    draw.line((83, 102, 83, 85, 89, 76, 98, 69, 110, 64, 129, 64,
+               141, 69, 151, 76, 157, 85), fill=8, width=2)
+    draw.polygon([(92, 107), (92, 88), (98, 80), (105, 75), (113, 72),
+                  (127, 72), (135, 75), (142, 80), (148, 88), (148, 107)],
+                 fill=0)
+    draw.line((86, 101, 86, 88, 92, 78, 102, 71), fill=5)
+    draw.line((138, 71, 148, 78, 154, 88, 154, 101), fill=8)
+    for x0, y0, x1, y1 in ((83, 90, 91, 92), (87, 79, 95, 84),
+                            (97, 70, 103, 76), (108, 64, 111, 73),
+                            (131, 64, 128, 73), (142, 70, 137, 76),
+                            (152, 79, 144, 84), (156, 90, 148, 92)):
+        draw.line((x0, y0, x1, y1), fill=9)
+    draw.polygon([(116, 58), (123, 58), (126, 64), (123, 74), (116, 74),
+                  (113, 64)], fill=5)
+    draw.line((116, 59, 122, 59, 124, 63), fill=6)
+    draw.polygon([(119, 62), (122, 65), (119, 69), (117, 65)], fill=7)
+    for x in (65, 152):
+        draw.rectangle((x, 100, x + 22, 103), fill=9)
+        draw.line((x, 100, x + 22, 100), fill=5)
+
+    # The channel is visible inside the vault and runs over its sill.
+    draw.polygon([(114, 82), (125, 82), (127, 90), (136, 100), (137, 107),
+                  (102, 107), (103, 100), (112, 90)], fill=14)
+    draw.line((116, 83, 114, 90, 106, 100, 104, 106), fill=3)
+    draw.line((122, 85, 121, 91, 127, 98, 127, 102), fill=15)
+    draw.line((106, 104, 115, 104), fill=4)
+    draw.line((121, 106, 133, 106), fill=4)
+
+
+def foliage(draw):
+    # Large shapes form the banks. Leaf pairs pick out the tips of each form.
+    blossoms = (((14, 83), (13, 138), (31, 147), (46, 151)),
+                ((24, 71), (46, 94), (7, 122), (34, 145)))
+    for (origin, sign), flowers in zip(((0, 1), (239, -1)), blossoms):
+        def poly(points, colour):
+            draw.polygon([(origin + sign * x, y) for x, y in points], fill=colour)
+
+        poly([(0, 53), (10, 53), (18, 62), (29, 65), (36, 76), (48, 78),
+              (56, 89), (58, 101), (46, 114), (31, 117), (13, 127),
+              (0, 127)], 11)
+        poly([(0, 55), (10, 57), (19, 64), (27, 66), (34, 76), (47, 80),
+              (54, 90), (51, 99), (41, 96), (32, 104), (22, 101),
+              (10, 109), (0, 106)], 12)
+        poly([(0, 117), (12, 115), (28, 123), (33, 132), (50, 139),
+              (56, 151), (71, 159), (0, 159)], 11)
+        poly([(0, 134), (8, 130), (23, 134), (34, 144), (46, 144),
+              (51, 152), (61, 159), (0, 159)], 12)
+        for x, y in ((10, 63), (21, 70), (31, 79), (45, 86), (12, 88),
+                     (26, 93), (39, 97), (7, 120), (20, 124), (28, 135),
+                     (39, 141), (11, 142), (24, 148), (44, 154)):
+            y += sign * (x % 3)
+            poly([(x - 5, y + 4), (x - 3, y + 1), (x, y), (x + 2, y + 1),
+                  (x, y + 4)], 13)
+            poly([(x, y + 5), (x + 3, y + 2), (x + 6, y + 2),
+                  (x + 5, y + 5), (x + 2, y + 6)], 13)
+        for x, y in flowers:
+            px = origin + sign * x
+            draw.line((px, y - 1, px, y + 2), fill=8)
+            draw.line((px - 1, y, px + 1, y), fill=5)
+            draw.point((px, y), fill=6)
+
+
+def wordmark(draw):
+    letters = 'BARTGAME'
+    step = 21
+    left = (240 - (len(letters) - 1) * step - 18) // 2
+    art = Image.new('1', (240, 160))
+    pen = ImageDraw.Draw(art)
+    for i, letter in enumerate(letters):
+        x0 = left + step * i
+        for j, row in enumerate(LETTERING[letter]):
+            for k, pixel in enumerate(row):
+                if pixel == '#':
+                    x, y = x0 + 2 * k, 23 + 2 * j
+                    pen.rectangle((x, y, x + 1, y + 1), fill=1)
+    bit = art.load()
+    pixels = [(x, y) for y in range(23, 45) for x in range(240) if bit[x, y]]
+
+    for x, y in pixels:
+        draw.rectangle((x - 2, y - 1, x + 3, y + 4), fill=7)
+    for x, y in pixels:
+        draw.rectangle((x - 1, y - 1, x + 1, y + 2), fill=0)
+    for x, y in pixels:
+        draw.point((x, y), fill=6 if y < 36 or not bit[x, y - 1] else 5)
+
+    for x, direction in ((21, 1), (218, -1)):
+        draw.polygon([(x, 30), (x + 5 * direction, 35), (x, 40),
+                      (x - 5 * direction, 35)], fill=0)
+        draw.polygon([(x, 32), (x + 3 * direction, 35), (x, 38),
+                      (x - 3 * direction, 35)], fill=8)
+        draw.point((x, 34), fill=6)
+        draw.line((x - 7, 35, x - 10, 35), fill=7)
+        draw.line((x + 7, 35, x + 10, 35), fill=7)
+
+
+def menu_plaque(draw):
+    # Continue/New Game begin at y=106 and the subtitle at y=131.
+    draw.polygon([(65, 107), (72, 100), (167, 100), (174, 107),
+                  (174, 140), (167, 147), (72, 147), (65, 140)], fill=1)
+    draw.polygon([(66, 107), (72, 101), (167, 101), (173, 107),
+                  (173, 139), (167, 145), (72, 145), (66, 139)], fill=7)
+    draw.polygon([(68, 108), (73, 103), (166, 103), (171, 108),
+                  (171, 138), (166, 143), (73, 143), (68, 138)], fill=0)
+    draw.line((73, 102, 166, 102), fill=5)
+    draw.line((74, 144, 165, 144), fill=8)
+    for x in (71, 168):
+        for y in (107, 139):
+            draw.point((x, y), fill=5)
+    for x in (64, 175):
+        draw.polygon([(x, 120), (x + 2, 123), (x, 126), (x - 2, 123)], fill=5)
 
 
 def render():
-    rnd = random.Random(11)
-    im = Image.new('RGB', (240, 160), C[0])
-    d = ImageDraw.Draw(im)
-    px = im.load()
-    # the sky: night above, violet toward the horizon, in bands
-    bands = [C[0], C[1], C[2], C[3]]
-    edges = [0.4, 0.68, 0.88, 2.0]
-    for y in range(0, 112):
-        t = y / 112.0
-        k = next(i for i, e in enumerate(edges) if t < e)
-        col = bands[k]
-        # a checker of the next band through the last rows of each band
-        nxt = bands[min(3, k + 1)]
-        e0 = edges[k - 1] if k else 0.0
-        frac = (t - e0) / (edges[k] - e0) if edges[k] < 2 else 0
-        for x in range(240):
-            px[x, y] = nxt if (frac > 0.78 and (x + y) % 2 == 0) or (frac > 0.9 and (x + y) % 2 == 1 and x % 3 == 0) else col
-    # stars
-    for _ in range(70):
-        x, y = rnd.randrange(240), rnd.randrange(0, 90)
-        px[x, y] = C[0xb] if rnd.random() < 0.7 else C[0xe]
-    for (x, y) in ((30, 18), (200, 12), (70, 40), (170, 48), (120, 8), (220, 60)):
-        px[x, y] = C[0xb]
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            px[x + dx, y + dy] = C[0xe]
-    # rays from the Grail, dashed
-    gx, gy = 120, 46
-    for k in range(16):
-        ang = k * math.pi / 8 + 0.1
-        for r in range(22, 78):
-            if (r // 4) % 2:
-                continue
-            x, y = int(gx + math.cos(ang) * r), int(gy + math.sin(ang) * r * 0.8)
-            if 0 <= x < 240 and 0 <= y < 104:
-                px[x, y] = C[7] if r > 56 else C[8]
-    # the glow
-    for r, col in ((26, C[2]), (20, C[3]), (14, C[0xe])):
-        d.ellipse([gx - r, gy - r * 0.8, gx + r, gy + r * 0.8], fill=col)
-    # the Grail
-    d.polygon([(gx - 12, gy - 14), (gx + 12, gy - 14), (gx + 6, gy), (gx + 2, gy + 4), (gx - 2, gy + 4), (gx - 6, gy)], fill=C[9])
-    d.polygon([(gx - 12, gy - 14), (gx - 4, gy - 14), (gx - 3, gy - 2), (gx - 6, gy)], fill=C[0xa])
-    d.polygon([(gx + 6, gy - 14), (gx + 12, gy - 14), (gx + 6, gy), (gx + 3, gy)], fill=C[8])
-    d.rectangle([gx - 2, gy + 4, gx + 1, gy + 12], fill=C[9])
-    d.line([(gx - 2, gy + 4), (gx - 2, gy + 12)], fill=C[0xa])
-    d.line([(gx + 1, gy + 4), (gx + 1, gy + 12)], fill=C[8])
-    d.polygon([(gx - 9, gy + 16), (gx + 9, gy + 16), (gx + 2, gy + 12), (gx - 2, gy + 12)], fill=C[9])
-    d.line([(gx - 9, gy + 16), (gx + 9, gy + 16)], fill=C[7])
-    d.line([(gx - 12, gy - 14), (gx + 12, gy - 14)], fill=C[0xa])
-    d.line([(gx - 12, gy - 13), (gx + 12, gy - 13)], fill=C[7])
-    # the gem
-    d.rectangle([gx - 1, gy - 9, gx, gy - 7], fill=C[0xd])
-    px[gx - 1, gy - 9] = C[0xb]
-    # the outline of the Grail
-    for y in range(gy - 16, gy + 18):
-        for x in range(gx - 14, gx + 14):
-            if px[x, y] in (C[9], C[0xa], C[8], C[0xd], C[0xb]):
-                continue
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                if px[x + dx, y + dy] in (C[9], C[0xa], C[8]):
-                    px[x, y] = C[7]
-                    break
-    # the wood: a line of dark canopy blobs along the horizon, trunks under
-    for i in range(-1, 14):
-        cx = i * 19 + rnd.randrange(6)
-        r = 12 + rnd.randrange(6)
-        cy = 110 + rnd.randrange(6)
-        d.ellipse([cx - r - 1, cy - r, cx + r + 1, cy + r], fill=C[4])
-        d.ellipse([cx - r + 2, cy - r + 2, cx + r - 3, cy + r - 4], fill=C[5])
-        d.ellipse([cx - r + 4, cy - r + 4, cx + r - 7, cy + r - 9], fill=C[6])
-    d.rectangle([0, 118, 239, 132], fill=C[4])
-    for i in range(14):
-        x = i * 18 + rnd.randrange(8)
-        d.rectangle([x, 120, x + 3, 136], fill=C[1])
-        d.line([(x + 3, 120), (x + 3, 136)], fill=C[0])
-    # the mist and ground
-    for y in range(132, 160):
-        t = (y - 132) / 28.0
-        col = C[3] if t < 0.25 else C[2] if t < 0.6 else C[1]
-        d.line([(0, y), (239, y)], fill=col)
-    for _ in range(40):
-        x, y = rnd.randrange(240), rnd.randrange(126, 158)
-        px[x, y] = C[0xe]
-    # blight vines in the lower corners
-    for (x0, dirn) in ((4, 1), (235, -1)):
-        x, y = x0, 158
-        for i in range(44):
-            px[max(0, min(239, x)), y] = C[0xe] if i % 5 else C[0xb]
-            y -= 1
-            x += dirn if (i // 3) % 2 else 0
-            if i % 9 == 4:
-                px[max(0, min(239, x + dirn * 2)), y + 1] = C[0xd]
-    # the name
-    path = next(p for p in FONTS if os.path.exists(p))
-    fnt = ImageFont.truetype(path, 28)
-    text = 'BARTGAME'
-    bbox = d.textbbox((0, 0), text, font=fnt)
-    tw = bbox[2] - bbox[0]
-    tx = (240 - tw) // 2 - bbox[0]
-    ty = 78
-    mask = Image.new('L', (240, 160), 0)
-    ImageDraw.Draw(mask).text((tx, ty), text, font=fnt, fill=255)
-    mpx = mask.load()
-    ink = [[mpx[x, y] > 110 for x in range(240)] for y in range(160)]
-    # the shadow, then the outline, then the gold bevel
-    for y in range(160):
-        for x in range(240):
-            if y >= 3 and x >= 2 and ink[y - 3][x - 2]:
-                px[x, y] = C[1]
-    for y in range(1, 159):
-        for x in range(1, 239):
-            if ink[y][x]:
-                continue
-            if ink[y - 1][x] or ink[y + 1][x] or ink[y][x - 1] or ink[y][x + 1]:
-                px[x, y] = C[0xf]
-    top = min(y for y in range(160) if any(ink[y]))
-    bot = max(y for y in range(160) if any(ink[y]))
-    for y in range(160):
-        for x in range(240):
-            if not ink[y][x]:
-                continue
-            t = (y - top) / float(bot - top)
-            if not ink[y - 1][x]:
-                col = C[0xb]           # the lit top edge
-            elif t < 0.3:
-                col = C[0xa]
-            elif t < 0.55:
-                col = C[9]
-            elif t < 0.8:
-                col = C[8]
-            else:
-                col = C[7]
-            if ink[y + 1][x] is False and t > 0.5:
-                col = C[7]
-            px[x, y] = col
-    # motes
-    for _ in range(50):
-        x, y = rnd.randrange(240), rnd.randrange(60, 150)
-        if px[x, y] in (C[0], C[1], C[2], C[3], C[4], C[5]):
-            px[x, y] = rnd.choice([C[9], C[0xa], C[0xb]])
-    # two blooms flank the name: the hero's own flower
-    for bx in (18, 222):
-        by = 96
-        for k in range(8):
-            ang = k * math.pi / 4 + math.pi / 8
-            cxp, cyp = bx + math.cos(ang) * 6.5, by + math.sin(ang) * 6.0
-            for y in range(by - 12, by + 13):
-                for x in range(bx - 12, bx + 13):
-                    dx, dy = x + 0.5 - cxp, y + 0.5 - cyp
-                    if dx * dx + dy * dy <= 3.8 * 3.8:
-                        ddx, ddy = x + 0.5 - bx, y + 0.5 - by
-                        d = (ddx * ddx + ddy * ddy) ** 0.5
-                        px[x, y] = C[0xc] if d > 6.5 else C[0xd]
-        for y in range(by - 6, by + 7):
-            for x in range(bx - 6, bx + 7):
-                dx, dy = (x + 0.5 - bx) / 6.0, (y + 0.5 - by) / 6.0
-                if dx * dx + dy * dy <= 1.0:
-                    px[x, y] = C[0xb] if dx + dy < 0.9 else C[0xa]
-        for (ex, ey) in ((bx - 3, by - 2), (bx + 1, by - 2)):
-            for yy in range(3):
-                px[ex, ey + yy] = C[0xf]; px[ex + 1, ey + yy] = C[0xf]
-            px[ex, ey] = C[0xb]
-        px[bx - 1, by + 3] = C[0xf]; px[bx, by + 3] = C[0xf]
-        # an outline round the bloom
-        for y in range(by - 13, by + 14):
-            for x in range(bx - 13, bx + 14):
-                if px[x, y] in (C[0xc], C[0xd], C[0xb], C[0xa], C[0xf]):
-                    continue
-                for ddx, ddy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    if px[x + ddx, y + ddy] in (C[0xc], C[0xd]):
-                        px[x, y] = C[0xf]
-                        break
-    # a gold filigree frame round the screen, knots at the corners
-    for i in range(240):
-        for yy in (3, 156):
-            px[i, yy] = C[8]
-        for yy in (4, 155):
-            px[i, yy] = C[7]
-    for j in range(160):
-        for xx in (3, 236):
-            px[xx, j] = C[8]
-        for xx in (4, 235):
-            px[xx, j] = C[7]
-    for (kx, ky) in ((3, 3), (236, 3), (3, 156), (236, 156)):
-        for ddx in range(-3, 4):
-            for ddy in range(-3, 4):
-                if abs(ddx) + abs(ddy) <= 3 and 0 <= kx + ddx < 240 and 0 <= ky + ddy < 160:
-                    px[kx + ddx, ky + ddy] = C[0xa] if abs(ddx) + abs(ddy) < 2 else C[8]
-    out = [[nearest(C, px[x, y]) for x in range(240)] for y in range(160)]
-    return out, PAL
+    canvas = Image.new('P', (240, 160))
+    draw = ImageDraw.Draw(canvas)
+    sky(draw)
+    water(draw)
+    masonry(draw)
+    foliage(draw)
+    wordmark(draw)
+    menu_plaque(draw)
+    pix = canvas.load()
+    return [[pix[x, y] for x in range(240)] for y in range(160)], PAL
 
 
 if __name__ == '__main__':
-    pix, pal = render()
-    im = Image.new('RGB', (240, 160))
-    p = im.load()
-    for y in range(160):
-        for x in range(240):
-            p[x, y] = C[pix[y][x]]
-    im.resize((480, 320)).save('/tmp/title.png')
-    print('wrote /tmp/title.png')
+    pixels, palette = render()
+    preview = Image.new('P', (240, 160))
+    preview.putpalette(bytes.fromhex(''.join(color[1:] for color in palette)))
+    preview.putdata([index for row in pixels for index in row])
+    preview.resize((480, 320), Image.Resampling.NEAREST).save('/tmp/title.png')

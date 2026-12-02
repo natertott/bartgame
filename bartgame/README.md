@@ -5,7 +5,7 @@ A Game Boy Advance game built from scratch: a new engine that plays like
 home, and a blighted wood above it that is a different maze every time.
 
 Loosely after Boorman's *Excalibur*, Bataille's sun and rot, *Slay the
-Spire*'s runs and *Zelda*'s rooms. Dark, grungy, medieval, with gold in it.
+Spire*'s runs and *Zelda*'s rooms.
 
 ## The demo
 
@@ -46,6 +46,22 @@ Spire*'s runs and *Zelda*'s rooms. Dark, grungy, medieval, with gold in it.
   the floor of a medium or large room.
 
 ## The look
+
+The art overhaul gives the Drain warm sandstone and turquoise water,
+the living wood jade canopies and sandy paths, and the blight a berry
+palette. Dark outlines and restrained ground textures make Bloom,
+enemies, and room hazards easier to read at 240×160. Copper, ivory,
+and ink-blue tie the title, portraits, shop, pause pages, and HUD
+together.
+
+The default ROM builds this original art from `art/refresh_*.py`,
+`art/title.py`, and `art/ui_kit.py`. It uses the existing sprite-frame
+order, room geometry, collision, and GBA renderer. `make pack-tiles`
+still builds `bartgame_packtiles.gba` for comparison with the earlier
+woodland and mystery room terrain.
+
+<details>
+<summary>Earlier artwork and asset pipeline</summary>
 
 Grime and glamour, after the concept boards: a chibi flower-child hero
 with a round cream face in a ring of orange petals, a green hood and
@@ -246,6 +262,8 @@ plain grass, as the pack draws the rim on the water side), path edges
 are built from its four one-sided edges, and everything else is
 remapped into the pack's colours.
 
+</details>
+
 **The wood's rooms.** Every forest room is 32x24 tiles, planned as a
 grid of 3x3-tile chunks (ten by seven over the carvable part) drawn
 from a bank of pieces: forest, open ground, paths of one, two or three
@@ -287,7 +305,7 @@ generator from the tiles around it.
 
 ## The interface
 
-- **HUD.** Navy panels in a thin double gold line, two pixels in from
+- **HUD.** Ink-blue panels with copper and ivory trim, two pixels in from
   the screen's edge. At the left the hearts, ten at most, over the purse,
   the keys and R's glove that lifts. At the right a slot of 32 pixels for
   each of A, B and L, holding the pause menu's own icon of what the
@@ -297,7 +315,7 @@ generator from the tiles around it.
   badges, counts and the mini-map are sprites, first in OAM; in the
   gardener's dark rooms they are the OBJ window too, so the dark leaves
   them lit.
-- **Dialogue.** A navy box in a double gold line along the foot of the
+- **Dialogue.** An ink-blue box with a light copper frame along the foot of the
   screen. A speaker's face at the left behind a gold divider, their name
   in gold on a plate over the box's top edge; the words type in the UI's
   own face, wrapped by their width, the words that matter picked out in
@@ -340,8 +358,8 @@ generator from the tiles around it.
   treasures likewise, and the found thing is held up at that size. The
   HUD's slots show the same icons.
 - **Boxes.** Every message, the shop, the pause pages, the title's words
-  and the win's tally share one kit of navy panels, gold frames, plates,
-  tabs and slots (`art/ui_kit.py`), after the UI boards.
+  and the win's tally share one kit of panels, frames, plates, tabs and
+  slots (`art/ui_kit.py`).
 - **The save file.** The game saves itself, to SRAM, when the Heart is
   cut and when the Bloom dies: the wood as generated and as you have
   changed it, the map's marks, everything you carry and the counts. The
@@ -417,18 +435,23 @@ src/            the engine and the game
   vwf.c         the UI's words set a pixel at a time into tiles
   sound.c       PSG sound effects and a three-track tracker
   game.c        states: title, play, transitions, map, win
-art/            pixel art as rows of letters mapped to palette indices
-  palettes.py   the 16-color palettes: BG from the boards over the drawn
-                ones, OBJ from the sprite pack, the remap tables
-  ref/          the four style boards; ref/pack/ the sprite pack's exact
+art/            indexed pixel art for the GBA
+  refresh_hero.py      Bloom and the directional animation frames
+  refresh_folk.py      NPCs, Drain keepers, and dialogue portraits
+  refresh_enemies.py   monsters and the Blight Heart
+  refresh_items.py     items, equipment, effects, and map markers
+  refresh_terrain.py   living wood, blight, and mystery room metatiles
+  refresh_drain.py     the painted Drain room and its animation
+  palettes.py   the 16-color palettes and comparison build remaps
+  ref/          earlier art references: the four style boards; ref/pack/ the sprite pack's exact
                 sheets and ref/pack_art/ its illustrated sheets, as delivered;
                 ref/tile_art/ the Drain's and the blight's tile atlases;
                 ref/pack_v3/ the environment art pack V3
   pack/         the sprite pack imported: a strip per sheet, pack.json
-  pack.py       reads art/pack/ for the build
+  pack.py       reads the frame layout manifest and comparison assets
   pack_tiles.py the pack's tiles, for `make pack-tiles`
   tile_art/     the tile atlases imported: tiles.json, the groups and tiles
-  tile_art.py   lays the atlases' tiles over the metatiles, in both builds
+  tile_art.py   lays atlas tiles over metatiles in the comparison build
   sample.py     cutting a board: key, scale, derive a palette, quantize
   style.py      every tile crop by name, and the palettes derived from them
   tiles_style.py the sampled tiles into the metatiles; the rest remapped
@@ -450,7 +473,7 @@ art/            pixel art as rows of letters mapped to palette indices
   ui_font.py    the UI's own face: proportional, nine rows
   ui_kit.py     the boxes', pages' and HUD's frames, plates, tabs, slots,
                 marks; the hearts and R's glove
-  sprites.py    the sheet list: the pack's sheets in the engine's frame order
+  sprites.py    sprite sheets in the engine's frame order
   title.py      the title screen, painted with PIL in 16 colors
   rooms.py      the hub room: the Drain's objects (its cells: sw_drain.py)
   sw_paint.py   the Drain's painter: colours, ramps, a canvas, lit tubes
