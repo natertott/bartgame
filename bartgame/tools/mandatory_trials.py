@@ -2,8 +2,9 @@
 completed event persistence, reward ownership, and no duplicate reward.
 
 python tools/mandatory_trials.py [--seed 0xB4A7]
-Debug navigation chooses generated cells; event completion uses real plate
-steps and sword hits. Healing isolates logic from combat difficulty.
+Debug navigation chooses generated cells and excludes overlapping draft gifts.
+Event completion uses real plate steps and sword hits. Healing isolates
+logic from combat difficulty.
 """
 import os
 import sys
@@ -16,11 +17,15 @@ import myst_probe as M
 
 def main():
     seed=int(sys.argv[sys.argv.index('--seed')+1],0) if '--seed' in sys.argv else 0xB4A7
-    c=P.boot(seed=seed); P.enter_forest(c)
+    c=P.boot(seed=seed)
+    pl=P.sym('gPl')
+    P.w8(c, pl + 8, P.r8(c, pl + 8) & ~0x0E)
+    P.w8(c, pl + 7, 0)
+    P.enter_forest(c)
     w=C.world(c); results=[]
     def check(name,ok,detail=''):
         results.append(bool(ok));print(('PASS' if ok else 'FAIL'),name,detail,flush=True)
-    W=P.sym('gWorld'); pl=P.sym('gPl')
+    W=P.sym('gWorld')
     for index,cell in enumerate(w['key_cell']):
         bit=2<<index
         side=next(s for s,g in enumerate(w['cells'][cell]['gate']) if g)

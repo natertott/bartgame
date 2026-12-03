@@ -5,8 +5,8 @@
           a heart container is granted
   TORCH   the Blind Gardener: light four censers with the lamp, talk, a key
 
-Gates on the way are crossed by granting the items in RAM where needed
-(the critical path probe proves the gates themselves).
+Room-load fixtures and an owned lamp isolate NPC mechanics from travel.
+The critical path probe verifies the barriers and earned tools separately.
 
     python3 tools/quest_probe.py [--seed N]
 """
@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import probe as P  # noqa: E402
 import critical_path as CP  # noqa: E402
+import lift_probe as LP  # noqa: E402
 
 S = os.environ.get('SNAPDIR', '/tmp')
 res = []
@@ -35,96 +36,19 @@ def grant_all(c):
     P.w8(c, pl + 6, 3)      # keys
 
 
-def open_all_gates(c):
-    """mark every crack, web and lock open in the world so rooms generate
-    them open; chasms still need the cloak (granted)"""
-    W = P.sym('gWorld')
-    for i in range(25):
-        a = W + 4 + i * 13
-        opened = 0
-        for s in range(4):
-            if P.r8(c, a + s) in (3, 4, 5):
-                opened |= 1 << s
-        P.w8(c, a + 4, opened)
-
-
-def clear_enemies(c):
-    """monsters in the current room vanish: the walk is the test here"""
-    A = P.sym('gActors')
-    for i in range(1, 96):
-        if P.actor(c, i)['kind'] == 2:
-            P.w8(c, A + i * 64, 0)
-
-
 def go(c, w, target):
-    """BFS over all non-wall gates; chasms are jumped with the cloak"""
-    from collections import deque
-    cells = w['cells']
-    start = CP.cell(c)
-    prev = {start: None}
-    q = deque([start])
-    while q:
-        cur = q.popleft()
-        if cur == target:
-            break
-        for s in range(4):
-            g = cells[cur]['gate'][s]
-            if g in (0, 7):
-                continue
-            n = CP.ny_of(cur, s) if hasattr(CP, 'ny_of') else None
-            x, y = cur % 5, cur // 5
-            nx, ny = x + (1 if s == 1 else -1 if s == 3 else 0), y + (1 if s == 2 else -1 if s == 0 else 0)
-            if not (0 <= nx < 5 and 0 <= ny < 5):
-                continue
-            n = ny * 5 + nx
-            if n not in prev:
-                prev[n] = (cur, s)
-                q.append(n)
-    route = []
-    cur = target
-    while prev.get(cur):
-        p, s = prev[cur]
-        route.append((p, s))
-        cur = p
-    route.reverse()
-    for frm, s in route:
-        g = cells[frm]['gate'][s]
-        CP.heal(c)
-        clear_enemies(c)
-        # a hunt room counts its monsters: their vanishing can finish the
-        # quest and open a box; close it before the walk
-        P.run(c, 20)
-        if P.r8(c, P.sym('gTbActive')):
-            CP.dismiss(c)
-        if g == 2:
-            CP.face_gate(c, s)
-            P.press(c, 'B', 2, 14)
-            P.press(c, 'B', 2, 14)
-        if g == 6:
-            CP.equip_b(c, CP.EQ_CLOAK)
-            x, y, key = CP.door_inside(s)
-            CP.teleport(c, x, y)
-            P.hold(c, key, 10)
-            c.set_keys(P.key(c, key))
-            P.press(c, 'A', 2, 0)
-            for _ in range(70):
-                c.run_frame()
-            c.clear_keys(P.key(c, key))
-            P.run(c, 60)
-        else:
-            CP.cross(c, s)
-        if CP.cell(c) != (frm // 5 + (1 if s == 2 else -1 if s == 0 else 0)) * 5 + (frm % 5 + (1 if s == 1 else -1 if s == 3 else 0)):
-            print('   crossing failed at', frm, 'side', s, 'now', CP.cell(c))
-            return False
-    return CP.cell(c) == target
+    """Request the seeded room through the ordinary transition."""
+    CP.dismiss(c)
+    if CP.cell(c) != target:
+        side = next(i for i, gate in enumerate(w['cells'][target]['gate']) if gate)
+        LP.warp(c, target, side)
+    return CP.wait_play(c) and CP.cell(c) == target
 
 
 def tt_floor(c, tx, ty):
-    """is this tile plain floor, by the art's own type table"""
-    sys.path.insert(0, os.path.join(HERE, '..', 'art'))
-    import tiles
-    v = CP.tt_at(c, tx, ty)
-    return v is not None and v != 0xFFFF and tiles.METATILES[v]['type'] == 'FLOOR'
+    """Use the current cartridge's semantic table."""
+    tile = CP.tt_at(c, tx, ty)
+    return tile is not None and tile != 0xFFFF and P.r8(c, P.sym('metatile_type') + tile) == 0
 
 
 def npc_pos(c):
@@ -132,7 +56,7 @@ def npc_pos(c):
     return a
 
 
-def talk(c, npc):
+def talk(c, npc, quiet=True):
     """stand below the NPC, face up, press A, then page through until the
     box closes (never re-opening it)"""
     tb = P.sym('gTbActive')
@@ -142,7 +66,8 @@ def talk(c, npc):
         print('   (a box was open before the talk)')
         CP.dismiss(c)
     CP.heal(c)
-    clear_enemies(c)
+    if quiet:
+        CP.clear_enemies(c)
     CP.teleport(c, npc['x'], npc['y'] + 22)
     P.hold(c, 'UP', 6)
     P.press(c, 'A', 2, 30)
@@ -159,15 +84,14 @@ def main():
     c = P.boot(seed=seed)
     P.run(c, 20)
     w = CP.world(c)
-    roles = {i: ROLE[w['cells'][i]['role']] for i in range(25)}
+    roles = {i: ROLE[w['cells'][i]['role']] for i in range(CP.FOREST_CELLS)}
     print('seed', hex(seed), 'roles', {k: v for k, v in roles.items() if v != '-'})
     grant_all(c)
-    open_all_gates(c)
     P.enter_forest(c)
     pl = P.sym('gPl')
 
     def cells_with(role):
-        return [i for i in range(25) if roles[i] == role]
+        return [i for i in range(CP.FOREST_CELLS) if roles[i] == role]
 
     # HUNT
     for cellid in cells_with('hunt')[:1]:
@@ -176,8 +100,9 @@ def main():
         npc = npc_pos(c)
         check('HUNT: the hermit stands in his glade', npc is not None and npc['type'] == 2, str(npc))
         if npc:
-            talk(c, npc)
-            # kill everything by hand: set each enemy's hp to 0 through the sword? use RAM
+            talk(c, npc, quiet=False)
+            check('HUNT: the glade remains active after accepting', CP.find_actor(c, 2) is not None)
+            # Set surviving foes to one HP; finish them with the regular sword.
             A = P.sym('gActors')
             for i in range(1, 96):
                 a = P.actor(c, i)
@@ -217,6 +142,10 @@ def main():
     # FETCH
     for cellid in cells_with('fetch')[:1]:
         relic_cell = w['cells'][cellid]['arg']
+        if go(c, w, cellid) and (npc := npc_pos(c)):
+            talk(c, npc)
+        flags = P.r8(c, P.sym('gWorld') + 4 + cellid * 13 + 11)
+        check('FETCH: the nun records the request before collection', flags & 0x40)
         ok = go(c, w, relic_cell)
         check('FETCH: reached the relic chamber', ok, 'cell %d (want %d)' % (CP.cell(c), relic_cell))
         r = CP.find_actor(c, 4, 5)
@@ -238,7 +167,9 @@ def main():
     for cellid in cells_with('torch')[:1]:
         ok = go(c, w, cellid)
         check('TORCH: reached the gardener', ok, 'cell %d' % CP.cell(c))
-        CP.equip_b(c, CP.EQ_LAMP)
+        # Use a tool button that cannot also talk to the keeper or open a door.
+        P.w8(c, pl + 9, CP.EQ_NONE)
+        P.w8(c, pl + 11, CP.EQ_LAMP)
         w_, h_, g = CP.room_tiles(c)
         torches = [k for k, v in g.items() if v == CP.mt('TORCH')]
         check('TORCH: four censers stand cold', len(torches) == 4, str(torches))
@@ -247,11 +178,12 @@ def main():
             for dx, dy, key in ((0, 1, 'UP'), (-1, 0, 'RIGHT'), (1, 0, 'LEFT'), (0, -1, 'DOWN')):
                 if tt_floor(c, tx + dx, ty + dy):
                     CP.heal(c)
-                    clear_enemies(c)  # a bite cancels the swing: this tests the lamp
+                    CP.clear_enemies(c)  # a bite cancels the swing: this tests the lamp
                     CP.teleport(c, (tx + dx) * 16 + 8, (ty + dy) * 16 + 14)
                     P.hold(c, key, 4)
-                    P.press(c, 'A', 2, 30)
-                    break
+                    P.press(c, 'L', 2, 30)
+                    if CP.tt_at(c, tx, ty) == CP.mt('TORCH_LIT'):
+                        break
         w_, h_, g = CP.room_tiles(c)
         lit = [k for k, v in g.items() if v == CP.mt('TORCH_LIT')]
         check('TORCH: the lamp lights them', len(lit) == 4, 'lit %d' % len(lit))

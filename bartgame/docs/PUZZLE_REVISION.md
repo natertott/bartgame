@@ -26,7 +26,7 @@ approaches, carries, rolls and combat.
 | Forest and regional NPCs | Hunt, relic, gardener, pot, scavenging, stealth, carry, courier and block tasks state their objective on acceptance and can repeat it. A physically faced Forest NPC takes priority over a nearby annex entry. |
 | Four Seals expedition | Claim the actual trial gifts before the fourth seal. The compact generation retains a reachable guardian option for either region's trial route. A completed contract culminates in physically collecting the Earth Element. |
 
-The bottom step of a Forest mystery is a deliberate Down exit. A knockout
+The bottom step of a Forest mystery is a deliberate Down exit. A knockback
 impulse cannot end the attempt. A grounded step gives a plate a click and
 flash. Lighting a fixture briefly shows flame at that fixture. Refinements
 reuse the regional material palettes and preserve the existing native
@@ -53,3 +53,23 @@ or load an encounter template. The game still handles the tool input,
 collision, progress and reward claims. Captures are native 240×160 emulator
 frames. The graph certificates cover generated connections and supports,
 while native checks cover the selected rooms and implemented interactions.
+
+## Verified cartridge
+
+The cartridge built from `7206d516` reproduced byte for byte in an
+independent build. Its SHA-256 is
+`ecf5f8bf8305ef631a6a5126f15e96b029fc5508ed5c7d1f57f6d89a39099ce9`.
+
+| Check | Result |
+| --- | --- |
+| Forest | 33/33 mystery checks, 54/54 required-trial and reward checks, 14/14 classic NPC checks and 21/21 on the route through the Heart and Grail. The Forest atlas scanned all 16 cells, clamped at the outer edges, and entered and exited zoom through ordinary controls. |
+| Curdled Cream | 81/81 integrated route checks with the wall and Cape probes. The complete ascent used the new trials, climbed and dropped on the intended routes, and finished the summit fight. Separate compact-atlas, three-row drop and migrated-save captures also passed. |
+| Regional puzzles | 131/131 across all twelve authored mechanism patterns, active hints, ordinary doors and returns. Tested both trial regions through the four-seal contract and the physical Earth Element pickup. The guard control denied the fourth objective before actual trial wins. A second Earth replay at seed 13 ended in combat after three seals. |
+| Memory, quests and cards | A wrong Recall plate left the reward locked, and the learned sequence unlocked it. Courier, carry re-entry, the regional block puzzle, and the overlapping giver and door passed. The 67-check collection suite and 13-check Rind bridge replay passed. |
+| Dialogue and interaction | 23/23 native dialogue checks, including held and alternating buttons, shop refusal, the mystery lectern and the overlapping Hermit approach. 18/18 pressure, gate, flame, silk and key feedback checks and 27/27 field mechanism checks. |
+| Generation and legacy data | The Forest host generator passed 19,999 seeds, plus 5,000 for each pacing profile. The Cream graph passed 100,000 seeds. The template suites passed 38,474 event, mechanism and mobility checks. Repeatable mGBA saves exercised both old and new checkpoints. |
+
+Puzzle layouts rotate across seeds. Optional field stamps are drawn and marked
+only when their complete footprint fits the generated room. The native
+verification used mGBA 0.10.5 and the real GBA build. Source art, host geometry
+and emulator results serve different checks.

@@ -407,6 +407,8 @@ class Journey:
         for n,i in reversed(route):
             e=edges[n][i];self.wait_normal();room=P.sym('gCreamRoom');cx=P.r8(self.c,room+self.extra['cream_climb_x']);upper=room+self.extra['cream_upper_bottom'];t=n&1
             self.use_cream_gate(n,i,e)
+            if e['kind']!=2 or e['target']//2==n//2:
+                self.run.keys([],26)
             if e['require']==4:self.equip(20)
             if e['kind']==1:
                 left=self.cream_edge_is_west(n,e['target'])
@@ -425,11 +427,11 @@ class Journey:
             elif e['kind']==3:
                 x=27 if e['flags']&1 else 10 if t else cx;y=min(P.r8(self.c,upper+x),P.r8(self.c,upper+x+1)) if t else 22
                 self.nav(x*16+16,y*16+12,2);key='DOWN'
-            else:self.nav(7*16,((6 if t else 19)+1)*16+14,0);key='UP'
+            else:self.nav(7*16,((6 if t else 19)+1)*16+6,0);key='UP'
             if e['require']==4:self.run.keys([key,'A'],2);self.run.keys(key,48)
             self.drive(key,lambda:self.run.u8('gCreamNode')==e['target'] and self.run.snapshot()['state']==1,700)
             self.run.settle(3);self.run.dismiss()
-            if self.run.u8('gCreamNode')!=e['target']:raise RuntimeError(('actual Cream edge stalled',n,i,e,self.run.snapshot()))
+            if self.run.u8('gCreamNode')!=e['target']:raise RuntimeError(('actual Cream edge stalled',n,i,e,self.run.u8('gCreamNode'),self.run.snapshot()))
 
     def go_plan(self,plan):
         if plan['area']==1:self.go_forest(plan['cell'])

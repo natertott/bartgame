@@ -65,7 +65,7 @@ capabilities, all 32 physical components must be reachable.
 `cream_solution()` returns a shortest legal capability-acquiring witness. Its
 node list includes revisits, so required distance includes real detours and
 backtracking. It returns the required output length; callers must supply that
-many bytes before using the output. The generator admitsat least 18 crossings. In the 100,000-seed sweep, routes took 18–38 crossings
+many bytes before using the output. The generator admits at least 18 crossings. In the 100,000-seed sweep, routes took 18–38 crossings
 and visited 9–14 distinct rooms.
 
 This proves the graph, not a separate picture of the graph. The room builder
