@@ -141,6 +141,10 @@ def main():
     check('CHEST: a grounded step visibly depresses the brass latch',
           bool(tiles_of(c, lambda m: m['name'] == 'myst_switch_down', 1)))
     check('CHEST: the chest opens and pays ten gilt', open_chest(c) and P.r16(c, pl + GILT) == g0 + 10, 'gilt %d -> %d' % (g0, P.r16(c, pl + GILT)))
+    width, height, _ = grid(c)
+    CP.teleport(c, width * 8, (height - 1) * 16 + 6)
+    P.run(c, 12)
+    check('CHEST: standing on the exit does not force a retreat', area(c) == AREA_MYST)
     check('CHEST: the way out leads back to the wood', leave(c) == 1 and CP.cell(c) == cell, 'area %d cell %d' % (area(c), CP.cell(c)))
     # POTS, medium hollow
     ok = enter(c, cell, 'pots', 1, 1)

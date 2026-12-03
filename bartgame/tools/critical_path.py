@@ -229,7 +229,11 @@ def enter_trial(c):
         P.hold(c,'UP',2)
         if area(c)==2:
             break
-    return wait_play(c,2)
+    if not wait_play(c, 2):
+        return False
+    P.run(c, 3)
+    dismiss(c)
+    return True
 
 
 def trial_attack_position(c, enemy, turn):
@@ -291,8 +295,6 @@ def earn_trial(c, claim=True):
     import myst_probe as M
     if not enter_trial(c):
         return False
-    P.run(c, 3)
-    dismiss(c)
     W=P.sym('gWorld'); here=cell(c)
     packed=P.r8(c,W+M.MYST_OFF+here)
     kind=M.KINDS[packed&15]

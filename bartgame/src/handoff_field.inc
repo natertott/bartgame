@@ -260,13 +260,13 @@ static bool8 regional_interact(void){
     if(regional_quest_local())quest_guidance(q,TRUE);
     else say("Finish the task you already accepted. Its giver is still waiting.");
     return TRUE;
+   }
+   field_quest_start();return TRUE;
+  }
  }
  if(field_door(FALSE))return TRUE;
  if(handoff_mobility_interact())return TRUE;
  if(!in_field)return FALSE;
-   field_quest_start();return TRUE;
-  }
- }
  if(r.plan.fusion_color==0&&gRegionalSpots.has_cache&&near(sx(gRegionalSpots.cache.x),sy(gRegionalSpots.cache.y),24)){
   if(!(gHandoffState.fusion_flags&1)){say("The Moss Archivist's card trade opens this cache.");return TRUE;}
   if(!(gHandoffState.remaining[site]&0x4000)){gHandoffState.remaining[site]|=0x4000;give(LI_RUPEE100);sfx_play(SFX_CHEST);}else say("The little cache is empty.");return TRUE;
