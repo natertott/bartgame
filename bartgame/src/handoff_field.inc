@@ -177,6 +177,14 @@ static bool8 field_door(bool8 walking){
  }
  game_open_handoff(r.plan.interior_site,r.plan.event_kind);return TRUE;
 }
+static bool8 field_giver_near(void){
+ int x=sx(r.giver.x),y=sy(r.giver.y);
+ if(!gRegionalSpots.has_npc||!near(x,y,24))return FALSE;
+ if(!gRegionalSpots.has_door||!r.door_tile)return TRUE;
+ /* Reserve a clean A target for each feature when their reaches overlap. */
+ int px=PX(gPlayer->x),py=PX(gPlayer->y);
+ return ABS(px-x)+ABS(py-y)<=ABS(px-sx(gRegionalSpots.door.x))+ABS(py-sy(gRegionalSpots.door.y));
+}
 static void regional_enter(int area,int cell){
  HandoffQuest*q=&gHandoffState.quest;Spot start;
  if(!regional_content_get(area,cell,&r.plan))return;
@@ -244,10 +252,7 @@ static bool8 regional_interact(void){
    field_quest_win(); say("Not a crack. A careful field delivery."); return TRUE;
   }
  }
- if(field_door(FALSE))return TRUE;
- if(handoff_mobility_interact())return TRUE;
- if(!in_field)return FALSE;
- if(gRegionalSpots.has_npc&&near(sx(r.giver.x),sy(r.giver.y),24)){
+ if(in_field&&field_giver_near()){
   if(r.plan.fusion_color!=RC_NONE){card_traders_explain(CARD_TRADER_GREEN+r.plan.fusion_color);return TRUE;}
   if(r.plan.quest_kind&&r.plan.quest_kind!=RC_NONE){
    if(HBIT(gHandoffState.completed,site)){say("Your kindness left its mark on this place.");return TRUE;}
@@ -255,7 +260,10 @@ static bool8 regional_interact(void){
     if(regional_quest_local())quest_guidance(q,TRUE);
     else say("Finish the task you already accepted. Its giver is still waiting.");
     return TRUE;
-   }
+ }
+ if(field_door(FALSE))return TRUE;
+ if(handoff_mobility_interact())return TRUE;
+ if(!in_field)return FALSE;
    field_quest_start();return TRUE;
   }
  }
