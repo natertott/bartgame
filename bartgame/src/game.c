@@ -530,8 +530,10 @@ static void check_exits(void) {
     }
     int cell = gGame.cell;
     if (gGame.area == AREA_MYST) {
-        /* the way out is in the bottom wall; the mouth, back in the wood */
-        if (room_type_px(px, py - 4) == TT_MYST)
+        /* Retreat is always deliberate. A hit at the entrance must not
+           eject Bloom and reset the active trial. */
+        if ((a->state == PS_NORMAL || a->state == PS_CARRY) && !a->z &&
+            (gKeysHeld & KEY_DOWN) && room_type_px(px, py - 4) == TT_MYST)
             begin_transition(AREA_FOREST, cell, SIDE_MOUTH);
         return;
     }
@@ -1041,6 +1043,18 @@ static void debug_spawn(void) {
     }
 }
 
+static bool8 try_facing_npc(void) {
+    if (!(gKeysDown & KEY_A) || !npc_try_talk())
+        return FALSE;
+    bomb_charge_cancel();
+    gKeysDown &= ~KEY_A;
+    if (shop_active())
+        shop_draw();
+    else
+        draw_world();
+    return TRUE;
+}
+
 static void update_play(void) {
 #if BART_ENEMY_LAB
     enemy_prototypes_tick();
@@ -1070,25 +1084,27 @@ static void update_play(void) {
         else if(handoff_starting_draft())return;
     }
     if ((gKeysDown & KEY_SELECT) && gPlayer->state == PS_NORMAL && card_traders_try_open()) return;
+    /* Facing an actual Forest quest giver wins over a nearby annex's broad
+       A radius. The annex is still available at its mouth. */
+    if (gGame.area == AREA_FOREST && try_facing_npc())
+        return;
     if((gKeysDown&KEY_A)&&gPlayer->state==PS_CARRY&&handoff_try_interact()) {gKeysDown&=~KEY_A;if(!handoff_menu_active())draw_world();return;}
     if((gKeysDown&KEY_A)&&gPlayer->state==PS_NORMAL) {
         if(sewer_use_new_door(FALSE)){gKeysDown&=~KEY_A;return;}
-        if(cream_runtime_interact()||handoff_try_interact()){gKeysDown&=~KEY_A;if(!handoff_menu_active())draw_world();return;}
+        if((gGame.area==AREA_MYST && myst_try_interact()) ||
+           cream_runtime_interact() || handoff_try_interact()) {
+            gKeysDown &= ~KEY_A;
+            if (!handoff_menu_active()) draw_world();
+            return;
+        }
     }
     if ((gKeysDown&KEY_A) && cabinet_try_interact()) {
         bomb_charge_cancel();
         gKeysDown &= ~KEY_A;
         return;
     }
-    if ((gKeysDown & KEY_A) && npc_try_talk()) {
-        bomb_charge_cancel();
-        gKeysDown &= ~KEY_A;
-        if (shop_active())
-            shop_draw();
-        else
-            draw_world();
+    if (gGame.area != AREA_FOREST && try_facing_npc())
         return;
-    }
     int previous_terrace=gCreamNode;
     bool8 tool_movement=legacy_items_pre_player();
     if(!tool_movement&&!handoff_pre_player()&&!cream_runtime_pre_player())PERF_CALL(PF_PLAYER_UPDATE,player_update());

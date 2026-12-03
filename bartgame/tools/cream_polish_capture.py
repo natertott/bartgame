@@ -180,7 +180,7 @@ def isolated_drops(bundle,out,seed):
     report=dict(seed=seed,rom_sha256=sha(bundle/'bartgame.gba'),cases=[],complete=False)
     for kind in ('local','one-row'):
         capture=PolishCapture(bundle,out/('private-cores/'+kind),seed)
-        candidates=[(n,i,e) for n in range(50) for i,e in enumerate(capture.world.edges[n][:capture.world.degree[n]])
+        candidates=[(n,i,e) for n in range(G.NODES) for i,e in enumerate(capture.world.edges[n][:capture.world.degree[n]])
                     if e.kind==3 and not e.require and ((e.target//2==n//2) if kind=='local' else
                         (e.target//10==n//10+1 and e.target//2!=n//2))]
         priority={21:0,18:1,0:2}
@@ -197,7 +197,7 @@ def waterfalls(bundle,out,seed):
     """Select actual generated width1/2/3 falls; never stamp test water."""
     out.mkdir(parents=True,exist_ok=True);found={};selections=[]
     finder=PolishCapture(bundle,out/'private-cores/finder',seed)
-    for cell in [21,18,0]+[c for c in range(25) if c not in (21,18,0)]:
+    for cell in [12,9,0]+[c for c in range(G.ROOMS) if c not in (12,9,0)]:
         finder.request(cell)
         fall=finder.fall()
         if fall['w'] and fall['w'] not in found:

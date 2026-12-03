@@ -82,6 +82,38 @@ static void open_gate_tiles(int side, u16 mt) {
     world_open_gate(gGame.cell, side);
 }
 
+static void reaction_center(int side, int tx, int ty, int* px, int* py) {
+    if (side >= 0) {
+        int x0, y0, x1, y1;
+        roomgen_gate_tiles(side, &x0, &y0, &x1, &y1);
+        *px = (x0 + x1) * 8 + 8;
+        *py = (y0 + y1) * 8 + 8;
+    } else {
+        *px = tx * 16 + 8;
+        *py = ty * 16 + 8;
+    }
+}
+
+void room_plate_press_feedback(int px, int py) {
+    sfx_play(SFX_PLATE);
+    fx_spawn(FX_SPARK, px, py + 4);
+}
+
+void room_fire_feedback(int px, int py) {
+    fx_spawn(FX_FIXTURE_FIRE, px, py);
+    sfx_play(SFX_LAMP);
+}
+
+void room_web_gust_feedback(int px, int py) {
+    fx_spawn(FX_PUFF, px, py);
+    sfx_play(SFX_SECRET);
+}
+
+void room_gate_open_feedback(int px, int py) {
+    fx_spawn(FX_PUFF, px, py);
+    sfx_play(SFX_DOOR);
+}
+
 void room_crack_open(int tx, int ty) {
     int side = tile_gate_side(tx, ty);
     if(trial_gate_blocked(side))return;
@@ -98,8 +130,9 @@ void room_crack_open(int tx, int ty) {
     tile_cleared(tx,ty);
 }
 
-void room_web_burn(int tx, int ty) {
+static void clear_web(int tx, int ty, bool8 burned) {
     int side = tile_gate_side(tx, ty);
+    int px, py;
     if(trial_gate_blocked(side))return;
     if (side >= 0)
         open_gate_tiles(side, trail_here());
@@ -109,13 +142,25 @@ void room_web_burn(int tx, int ty) {
             tx == gSpots.pocket_gate.x && ty == gSpots.pocket_gate.y && gSpots.pocket_kind == 2)
             gWorld.cells[gGame.cell].opened |= CELL_POCKET_OPEN;
     }
-    fx_spawn(FX_FLAME, tx * 16 + 8, ty * 16 + 8);
-    sfx_play(SFX_LAMP);
+    reaction_center(side, tx, ty, &px, &py);
+    if (burned)
+        room_fire_feedback(px, py);
+    else
+        room_web_gust_feedback(px, py);
     tile_cleared(tx,ty);
+}
+
+void room_web_burn(int tx, int ty) {
+    clear_web(tx, ty, TRUE);
+}
+
+void room_web_gust(int tx, int ty) {
+    clear_web(tx, ty, FALSE);
 }
 
 bool8 room_door_unlock(int tx, int ty) {
     int side = tile_gate_side(tx, ty);
+    int px, py;
     if (gPl.keys == 0)
         return FALSE;
     gPl.keys--;
@@ -123,15 +168,15 @@ bool8 room_door_unlock(int tx, int ty) {
         open_gate_tiles(side, MT_DOOR_OPEN);
     else
         room_change(tx, ty, MT_DOOR_OPEN);
-    sfx_play(SFX_DOOR);
+    reaction_center(side, tx, ty, &px, &py);
+    room_gate_open_feedback(px, py);
     tile_cleared(tx,ty);
     return TRUE;
 }
 
 void room_torch_light(int tx, int ty) {
     room_change(tx, ty, gGame.area==AREA_CREAM?MT_CREAM_LAMP_LIT:MT_TORCH_LIT);
-    fx_spawn(FX_FLAME, tx * 16 + 8, ty * 16);
-    sfx_play(SFX_LAMP);
+    room_fire_feedback(tx * 16 + 8, ty * 16 + 5);
 }
 
 void room_thorn_cut(int tx, int ty) {

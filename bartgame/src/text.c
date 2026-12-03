@@ -136,10 +136,9 @@ void bg0_show(const Canvas* c, int tx, int ty, bool8 on) {
     HUD_MAP_INVALIDATE();
 }
 
-void bg0_plate(Canvas* c, int tx, int ty, const char* s, int ink, bool8 edge) {
-    int w = vwf_width(s), n = ui_plate_tiles(w, 6), i;
-    if (!bg0_canvas(c, tx, ty, n, 2))
-        return;
+static void paint_plate(Canvas* c, const char* s, int w, int ink, bool8 edge) {
+    int n = c->tw;
+    int i;
     for (i = 0; i < n; i++) {
         bool8 end = i == 0 || i == n - 1;
         int fl = (i == n - 1) ? 1 : 0;
@@ -149,6 +148,12 @@ void bg0_plate(Canvas* c, int tx, int ty, const char* s, int ink, bool8 edge) {
         vwf_kit(c, i, 1, end ? UI_PLATE_L_BOT : UI_PLATE_M_BOT, fl, TRUE);
     }
     vwf_text(c, (n * 8 - w) / 2, 4, s, ink);
+}
+
+void bg0_plate(Canvas* c, int tx, int ty, const char* s, int ink, bool8 edge) {
+    int w = vwf_width(s);
+    if (bg0_canvas(c, tx, ty, ui_plate_tiles(w, 6), 2))
+        paint_plate(c, s, w, ink, edge);
 }
 
 /* Push the shadow maps at VBlank. */
@@ -191,26 +196,38 @@ void face_draw(int x, int y, int prio) {
 #define TB_LINES 3
 #define TB_PITCH 13
 #define TB_TOP 2   /* the first line in the canvas */
+#define TB_PROMPT_W 6
+#define TB_PROMPT_X (TB_X + TB_W - TB_PROMPT_W - 1)
+#define TB_CONFIRM (KEY_A | KEY_B)
 #define FACE_X 12
 #define FACE_Y 108
 
-static Canvas sTbCanvas, sTbName;
+static Canvas sTbCanvas, sTbName, sTbPrompt;
 /* Text is consumed across frames. Copy dialogue composed by a caller in
    work RAM before that caller returns. Cartridge strings remain resident. */
 static char sTbMessage[768] EWRAM_BSS;
 static const char* sTbText;
 static const char* sTbPos; /* the next letter to type */
 u8 gTbActive;              /* probes read it */
-static u8 sTbLine, sTbDone, sTbInk, sTbDirty;
+static u8 sTbLine, sTbDone, sTbInk, sTbDirty, sTbInputReady;
 static u8 sTbX0, sTbW;     /* where the lines start in the canvas, how wide they run */
 static s16 sTbX;
 static s8 sTbFace = -1;
+
+static void tb_prompt(const char* message) {
+    vwf_clear(&sTbPrompt, 0);
+    paint_plate(&sTbPrompt, message, vwf_width(message), UI_INK_CREAM, TRUE);
+    vwf_flush(&sTbPrompt, FALSE);
+}
 
 static void tb_page(void) {
     vwf_clear(&sTbCanvas, UI_INK_NAVY);
     sTbLine = 0;
     sTbX = sTbX0;
     sTbDirty = 1;
+    sTbDone = 0;
+    sTbInputReady = 0;
+    tb_prompt("A Reveal");
 }
 
 static void tb_newline(void) {
@@ -239,7 +256,6 @@ void textbox_open_named(const char* name, int face, const char* s) {
     sTbText = s;
     sTbPos = s;
     gTbActive = 1;
-    sTbDone = 0;
     sTbInk = UI_INK_CREAM;
     bg0_pool_reset();
     bg0_fill(0, TB_Y - 1, 32, TB_H + 1, 0);
@@ -258,7 +274,10 @@ void textbox_open_named(const char* name, int face, const char* s) {
     sTbW = face >= 0 ? 140 : 192;
     vwf_canvas(&sTbCanvas, TB_X + TB_W - 1 - ctx, TB_H - 2);
     vwf_map(&sTbCanvas, m, ctx, TB_Y + 1, UI_PAL);
+    bg0_canvas(&sTbPrompt, TB_PROMPT_X, TB_Y - 1, TB_PROMPT_W, 2);
     tb_page();
+    vwf_flush(&sTbCanvas, FALSE);
+    sTbDirty = 0;
 }
 
 void textbox_open(const char* s) {
@@ -275,15 +294,9 @@ void textbox_close(void) {
     bg0_fill(0, TB_Y - 1, 32, TB_H + 1, 0);
 }
 
-/* the face, and the arrow that bobs while the page waits; first in OAM,
-   for between sprites the order rules and not the priority */
+/* Give the face the first OAM entry so it stays above other sprites. */
 void textbox_draw(void) {
-    static const u8 bob[4] = { 0, 1, 2, 1 };
-    if (!gTbActive)
-        return;
-    if (sTbDone)
-        draw_sprite(214, 143 + bob[(gFrame >> 3) & 3], SHEET_UIMARKS, OBJ_TILE_UI, F_UIMARKS_NEXT, 0, 0, PAL_OBJ_UI);
-    if (sTbFace >= 0)
+    if (gTbActive && sTbFace >= 0)
         face_draw(FACE_X, FACE_Y, 0);
 }
 
@@ -295,27 +308,38 @@ static int word_px(const char* s) {
     return w;
 }
 
-/* A turns a full page, B shows the rest of the page at once */
+static const char* tb_next_page(void) {
+    const char* next = sTbPos;
+    if (*next == '|')
+        next++;
+    while (*next == ' ' || *next == '\n')
+        next++;
+    return next;
+}
+
+/* A fresh A or B reveals a typing page or confirms a completed one. */
 void textbox_update(void) {
     int n, per;
+    bool8 confirm;
     if (!gTbActive)
         return;
+    if (!(gKeysHeld & TB_CONFIRM))
+        sTbInputReady = 1;
+    confirm = sTbInputReady && (gKeysDown & TB_CONFIRM);
+    if (confirm)
+        sTbInputReady = 0;
     if (sTbDone) {
-        if (gKeysDown & (KEY_A | KEY_B)) {
-            if (*sTbPos == '|')
-                sTbPos++;
-            while (*sTbPos == ' ' || *sTbPos == '\n')
-                sTbPos++;
+        if (confirm) {
+            sTbPos = tb_next_page();
             if (*sTbPos == 0) {
                 textbox_close();
                 return;
             }
             tb_page();
-            sTbDone = 0;
             sfx_play(SFX_TEXT);
         }
     } else {
-        per = (gKeysHeld & KEY_B) ? 40 : 2;
+        per = confirm ? sizeof(sTbMessage) : 2;
         for (n = 0; n < per && !sTbDone;) {
             u8 ch = (u8)*sTbPos;
             if (ch == 0 || ch == '|') {
@@ -350,6 +374,11 @@ void textbox_update(void) {
             sTbDirty = 1;
             if ((n & 3) == 1)
                 sfx_play(SFX_TEXT);
+        }
+        if (sTbDone) {
+            /* Let the completed page become visible before accepting input. */
+            sTbInputReady = 0;
+            tb_prompt(*tb_next_page() ? "A Next" : "A Close");
         }
     }
     if (sTbDirty) {
@@ -896,8 +925,9 @@ void hud_draw(void) {
     hud_refresh();hud_bar();
     if(sMapStamp!=stamp) {
         int here=gGame.area==AREA_SEWER?gWorld.entry:gGame.cell;
+        int goal=gGame.area==AREA_CREAM?cream_cell(gCreamWorld.goal_node):gWorld.goal;
         if(sMapSeed!=gWorld.seed || sMapVisited!=minimap_visited() ||
-           sMapHere!=here || sMapArea!=gGame.area || sMapGoal!=gWorld.goal)
+           sMapHere!=here || sMapArea!=gGame.area || sMapGoal!=goal)
             minimap_render();
         else minimap_animate();
     }
@@ -914,9 +944,12 @@ static void minimap_pixel(int x,int y,int ink) {
 
 static void minimap_current(void) {
     int x,y,here=gGame.area==AREA_SEWER?gWorld.entry:gGame.cell;
-    int cx=2+(here%MAZE_W)*4,cy=2+(here/MAZE_W)*4;
+    int width=gGame.area==AREA_CREAM?CC_WIDTH:MAZE_W;
+    int height=gGame.area==AREA_CREAM?CC_HEIGHT:MAZE_H;
+    int cx=12-width*2+(here%width)*4,cy=12-height*2+(here/width)*4;
     int blink=(gFrame>>5)&1;
     int center=gGame.area==AREA_MYST?UI_INK_GOLD:UI_INK_RED;
+    if(here>=width*height)return;
     for(y=0;y<3;y++)for(x=0;x<3;x++) {
         int ink=UI_INK_CREAM;
         if(gGame.area!=AREA_SEWER)
@@ -935,11 +968,14 @@ static void minimap_animate(void) {
     sMapStamp=gFrame>>3;
 }
 
-/* The five-room grid receives a20px field inside its own24px gold frame.
+/* The room grid is centered inside its own 24px gold frame.
    Three visible pixels per room and a dark separator distinguish fog, seen
    land, goal and the blinking current position without revealing events. */
 void minimap_render(void) {
     int x,y,i;
+    bool8 cream=gGame.area==AREA_CREAM;
+    int width=cream?CC_WIDTH:MAZE_W,height=cream?CC_HEIGHT:MAZE_H;
+    int goal=cream?cream_cell(gCreamWorld.goal_node):gWorld.goal;
     memset32(sMapTiles,0,sizeof(sMapTiles));
     for(y=0;y<HUD_MAP_PAINTED;y++)for(x=0;x<HUD_MAP_PAINTED;x++) {
         int ink=UI_INK_DARK;
@@ -951,20 +987,17 @@ void minimap_render(void) {
     }
     minimap_pixel(1,2,UI_INK_PALE);
     minimap_pixel(21,22,UI_INK_GOLD_MID);
-    for(i=0;i<CELLS;i++) {
-        Cell* cell=&gWorld.cells[i];
-        int cx=2+(i%MAZE_W)*4,cy=2+(i/MAZE_W)*4;
-        bool8 cream=gGame.area==AREA_CREAM;
-        bool8 seen=cream?(gCreamProgress.visited&(1u<<i))!=0:(cell->flags&CF_VISITED)!=0;
-        bool8 goal=i==(cream?cream_cell(gCreamWorld.goal_node):gWorld.goal);
+    for(i=0;i<width*height;i++) {
+        int cx=12-width*2+(i%width)*4,cy=12-height*2+(i/width)*4;
+        bool8 seen=cream?(gCreamProgress.visited&(1u<<i))!=0:(gWorld.cells[i].flags&CF_VISITED)!=0;
         for(y=0;y<3;y++)for(x=0;x<3;x++) {
-            int ink=!seen?UI_INK_RAISED:goal?UI_INK_GOLD:(y==0?OBJ_INK_GREEN_LIT:OBJ_INK_GREEN);
+            int ink=!seen?UI_INK_RAISED:i==goal?UI_INK_GOLD:(y==0?OBJ_INK_GREEN_LIT:OBJ_INK_GREEN);
             minimap_pixel(cx+x,cy+y,ink);
         }
     }
     sMapVisited=minimap_visited();sMapSeed=gWorld.seed;
     sMapHere=gGame.area==AREA_SEWER?gWorld.entry:gGame.cell;
-    sMapArea=gGame.area;sMapGoal=gWorld.goal;
+    sMapArea=gGame.area;sMapGoal=goal;
     minimap_animate();
 }
 
@@ -1220,25 +1253,24 @@ void hud_draw(void) {
 }
 
 /* The compact map occupies a small lower-right corner, leaving the northern
-   playfield open. Five by five cells are drawn natively, not scaled from the
-   pause-map illustration. Room-entry calls keep fog and the current cell live. */
+   playfield open. Room-entry calls keep native fog and the current cell live. */
 static u16 sMapTiles[4 * 16];
 
 void minimap_render(void) {
     u8 buf[16 * 16];
-    int x,y,i,here=gGame.area==AREA_FOREST?gGame.cell:gWorld.entry;
+    bool8 cream=gGame.area==AREA_CREAM;
+    int width=cream?CC_WIDTH:MAZE_W,height=cream?CC_HEIGHT:MAZE_H;
+    int here=(cream||gGame.area==AREA_FOREST)?gGame.cell:gWorld.entry;
+    int goal=cream?cream_cell(gCreamWorld.goal_node):gWorld.goal;
     for(y=0;y<16;y++)for(x=0;x<16;x++)
         buf[y*16+x]=(x==0 || y==0 || x==15 || y==15)?UI_INK_DARK:UI_INK_NAVY;
     buf[0]=UI_INK_PALE;buf[15]=buf[240]=UI_INK_GOLD;
-    for(i=0;i<CELLS;i++) {
-        Cell* cell=&gWorld.cells[i];
-        int cx=1+(i%MAZE_W)*3,cy=1+(i/MAZE_W)*3;
-        bool8 cream=gGame.area==AREA_CREAM;
-        bool8 seen=cream?(gCreamProgress.visited&(1u<<i))!=0:(cell->flags&CF_VISITED)!=0;
-        bool8 goal=i==(cream?cream_cell(gCreamWorld.goal_node):gWorld.goal);
+    for(i=0;i<width*height;i++) {
+        int cx=(17-width*3)/2+(i%width)*3,cy=(17-height*3)/2+(i/width)*3;
+        bool8 seen=cream?(gCreamProgress.visited&(1u<<i))!=0:(gWorld.cells[i].flags&CF_VISITED)!=0;
         for(y=0;y<2;y++)for(x=0;x<2;x++) {
-            int ink=!seen?UI_INK_RAISED:goal?UI_INK_GOLD:(y==0?OBJ_INK_GREEN_LIT:OBJ_INK_GREEN);
-            if(i==here)ink=gGame.area==AREA_FOREST?(x==0?UI_INK_PALE:UI_INK_RED):UI_INK_CREAM;
+            int ink=!seen?UI_INK_RAISED:i==goal?UI_INK_GOLD:(y==0?OBJ_INK_GREEN_LIT:OBJ_INK_GREEN);
+            if(i==here)ink=(cream||gGame.area==AREA_FOREST)?(x==0?UI_INK_PALE:UI_INK_RED):UI_INK_CREAM;
             buf[(cy+y)*16+cx+x]=ink;
         }
     }

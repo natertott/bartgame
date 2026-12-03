@@ -2,11 +2,11 @@
 #define CREAM_WORLD_H
 #include "gba.h"
 
-#define CC_WIDTH 5
-#define CC_HEIGHT 5
-#define CC_ROOMS 25
+#define CC_WIDTH 4
+#define CC_HEIGHT 4
+#define CC_ROOMS (CC_WIDTH * CC_HEIGHT)
 #define CC_TERRACES 2
-#define CC_NODES 50
+#define CC_NODES (CC_ROOMS * CC_TERRACES)
 #define CC_EDGE_MAX 6
 #define CC_TOKEN_ALL 7
 #define CC_NO_NODE 255

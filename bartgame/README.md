@@ -103,8 +103,8 @@ The second wall ladder repeats the Forest ladder's selected artwork and leads
 to Cream. See the [regional handoff release and actual mGBA views](../regional-handoff-review/README.md)
 and the [complete handoff ledger](../docs/handoff-restoration/AUDIT.md).
 
-The Cream is a separate 5×5 directed climbing puzzle with multi-tiered rooms,
-ladders, lateral connections, caves and committed one-to-four-screen descents.
+The Cream is a separate 4×4 region with multi-tiered rooms, ladders,
+lateral connections, caves and committed one-to-three-row descents.
 The summit route crosses marked rock faces that require the Grip Bracelet,
 which Bloom receives at the entrance. Press Up to grip a face, use the D-pad
 to climb in four directions, and use the equipped sword button to swing. A
@@ -126,21 +126,25 @@ The original Heart and summit victories remain available. See
 [mechanisms](docs/handoff-restoration/REGIONAL_MECHANISMS.md) for the precise
 adaptations and their verification scopes.
 
-The forest is a seeded 5×5 maze with a balanced target of 24–32 required room
-crossings. Three required trials award Blightseed Bombs, the candle/Grail Lamp
+The forest is a seeded 4×4 maze whose Focused profile targets 12–19 required
+room crossings. Three required trials award Blightseed Bombs, the Grail Lamp
 and Petal Cloak before their corresponding cracked wall, web and chasm gates.
 The route includes reward detours and optional branches without requiring all
-25 rooms. Side locks use small keys; mandatory rewards remain reachable
+16 rooms. Side locks use small keys; mandatory rewards remain reachable
 without spending those keys. Item-gated pockets give reasons to revisit rooms.
 Paths offer clues and occasional detours; tool/barrier meanings stay reliable.
 See [forest generation](docs/FOREST_GENERATION.md) for the generation rules.
 
 Caves, hollows and thickets contain treasure, healing, merchants, fights,
-floor plates, censers or lifting puzzles. Forest strangers offer quests.
+floor plates, censers and lifting puzzles. Read the lectern with A to check
+the task again. In dialogue, a fresh press reveals the current page and
+another press advances it. Quest givers repeat the goal and any tool requirements.
 The deepest room contains the Blight Heart; defeating it releases the Grail.
 Death saves a resumable run to SRAM; victory retires the completed run, so the
 next play starts a new seed. Extended gear, both regional maps and preferences
-use a separate checksummed save extension, retaining the earlier save format.
+use a separate checksummed save extension. The first Continue from a 5×5
+checkpoint keeps earned gear, trial rewards, cards and profile progress,
+then generates the new maps and clears old room-specific history.
 
 ## Trading Cards
 

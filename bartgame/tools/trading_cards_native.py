@@ -10,6 +10,7 @@ Collection, trade, damage, rewards and checkpoint outcomes come from the ROM.
 import argparse
 import json
 from pathlib import Path
+import re
 import traceback
 
 import critical_path as C
@@ -62,6 +63,9 @@ class CardReview(Review):
         self.spot_fields = self.abi.members('RegionalContentSpots')
         self.progress_fields = self.abi.members('TradingCardProgress')
         self.progress_base = P.sym('gTradingCardProgress')
+        rune = re.search(r'^#define MT_MYST_CREAM_RUNE_SUN (\d+)$',
+                         (self.bundle / 'assets.h').read_text(), re.M)
+        self.cream_trial_rune = int(rune[1]) if rune else None
 
     def start(self, label, sram=None, seed=None):
         self.fixtures.append(dict(kind='private cartridge start', label=label, seed=seed,
@@ -114,6 +118,9 @@ class CardReview(Review):
     def forest_boss(self, c):
         return P.r8(c, self.address('World', 'goal'))
 
+    def forest_cells(self, c):
+        return [plan['cell'] for plan in self.plans(c) if plan['area'] == 1]
+
     def seen_frames(self, c, count, predicate):
         for _ in range(count):
             if predicate():
@@ -153,7 +160,7 @@ class CardReview(Review):
         c.clear_keys(*keys)
 
     def forest_kills(self, c, goal, avoid=()):
-        for cell in range(25):
+        for cell in self.forest_cells(c):
             if cell in avoid:
                 continue
             self.load_room(c, 1, cell)
@@ -190,7 +197,7 @@ class CardReview(Review):
                     pattern=pixels, colors=colors, oam=oam)
 
     def loot_card(self, c, card, roll, avoid=()):
-        for cell in range(25):
+        for cell in self.forest_cells(c):
             if cell in avoid:
                 continue
             self.load_room(c, 1, cell)
@@ -206,9 +213,14 @@ class CardReview(Review):
                 if pickup is None:
                     continue
                 self.check(f'an actual sword defeat drops card {card} on the ground', True, pickup)
-                P.run(c, 3)
+                # Position fixtures can move Bloom farther than the easing
+                # camera catches up in three frames. Observe the card as soon
+                # as the normal camera brings its live sprite on screen.
+                visible = self.seen_frames(c, 60,
+                    lambda: any(item['index'] == pickup['index'] and item['card'] == card
+                                for item in self.pickup_cards(c)) and self.card_sprite(c, pickup)['oam'])
                 sprite = self.card_sprite(c, pickup)
-                self.check(f'card {card} appears in native sprite hardware', bool(sprite['oam']), sprite)
+                self.check(f'card {card} appears in native sprite hardware', visible, sprite)
                 self.shot(c, f'ground-card-{card:02d}')
                 counts = self.progress(c)['counts']
                 self.normal(c)
@@ -220,7 +232,7 @@ class CardReview(Review):
         raise AssertionError(f'No live enemy defeat dropped card {card} under the chosen roll')
 
     def open_chest(self, c):
-        for cell in range(25):
+        for cell in self.forest_cells(c):
             if cell == self.forest_boss(c):
                 continue
             self.load_room(c, 1, cell)
@@ -278,8 +290,16 @@ class CardReview(Review):
         self.press(c, 'A', 2, 12)
         self.settle(c, 4)
         count = sum(self.progress(c)['counts'])
-        for plate in (0, 1, 2, 3, 0, 2):
-            self.nav(c, (9 + plate * 4) * 16 + 8, 10 * 16 + 14)
+        if self.cream_trial_rune is None:
+            order, first_plate, plate_row = (0, 1, 2, 3, 0, 2), 9, 10
+        else:
+            overlay = P.sym('gRoom') + self.field('Room', 'overlay')
+            order = [(P.r16(c, overlay + (19 * C.W_ROOM + x) * 2) & 0xffff)
+                     - self.cream_trial_rune for x in range(14, 18)]
+            self.check('Four Seals tablet displays one of each rune', sorted(order) == [0, 1, 2, 3], order)
+            first_plate, plate_row = 10, 16
+        for plate in order:
+            self.nav(c, (first_plate + plate * 4) * 16 + 8, plate_row * 16 + 14)
         self.check('actual switch trial completion grants one copy',
                    sum(self.progress(c)['counts']) == count + 1, self.progress(c))
         self.shot(c, 'card-event-reward')
@@ -619,7 +639,8 @@ def main():
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--seed', type=lambda value: int(value, 0), default=0xb4a7)
-    parser.add_argument('--red-bridge', action='store_true', help='Verify the Rind Collector bridge and reward in isolation. Seed 1 places the island.')
+    parser.add_argument('--red-bridge', action='store_true',
+                        help='Verify the Rind Collector bridge and reward for a seed with a field island.')
     args = parser.parse_args()
     review = CardReview(args)
     error = None

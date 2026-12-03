@@ -32,7 +32,7 @@ extern u8 gMenuStudyPage,gMenuStudyCursor,gMenuStudyMapCell,gMenuStudyZoom;
 /* Map diagnostics report actual visible types and tethered native positions.
    Bits use You,Door,Task,Chest,Heal,Heart,Folk,Relic,Gate order. */
 typedef struct { u8 cell,kind; s16 x,y,source_x,source_y; u8 tile_x,tile_y; } MenuMapMarker;
-extern u16 gMenuMapEvents[25];
+extern u16 gMenuMapEvents[];
 extern MenuMapMarker gMenuMapMarkers[16];
 extern u8 gMenuMapMarkerCount;
 /* Read-only inventory diagnostics. Visible IDs are legacy catalog IDs; gold

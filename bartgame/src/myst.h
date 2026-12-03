@@ -22,6 +22,7 @@ void myst_build(int cell);           /* the room, from the cell's mystery */
 void myst_start_pos(int* px, int* py);
 void myst_enter(void);               /* after the hero stands: the event begins */
 void myst_update(void);              /* each play frame in the room */
+bool8 myst_try_interact(void);       /* reread the lectern or inspect a locked chest */
 void myst_chest_opened(int tx, int ty);
 void myst_tile_cleared(int tx, int ty); /* a pot or a boulder lifted or broken */
 bool8 myst_stranger_trade(void);     /* the stranger's deal; TRUE when it paid */

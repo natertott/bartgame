@@ -2,7 +2,8 @@
 """Execute production regional mechanism/mobility C with explicit host fixtures.
 
 Checks actual builders, bounds, native-type semantics, protected dry perimeter,
-all42 families, tool/state counters, pressure persistence, red-fusion collision,
+all 42 families, unsolved reward isolation, clue replay, tool/state counters,
+pressure persistence, red-fusion collision,
 cart water support/safe stops, bridge planes, descent and once-only rewards.
 These are host logic/geometry checks, not emulator input or screenshot evidence.
 """
@@ -24,12 +25,40 @@ static void stand(Mechanism*m){hero.x=Q16(m->x);hero.y=Q16(m->y);hero.z=0;hero.s
 static void tool(Mechanism*m,int kind){handoff_objects_tool_box(kind,m->x-4,m->y-4,m->x+4,m->y+4);}
 static void press(Mechanism*m){hero.x=Q16(m->x);hero.y=Q16(m->y+18);hero.facing=FACE_N;gKeysDown=KEY_R;CHECK(handoff_objects_pre_player());gKeysDown=0;}
 static void ring(int x,int y,int w,int h){for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)if(xx==x||xx==x+w-1||yy==y||yy==y+h-1){CHECK(room_type(xx,yy)==TT_FLOOR);CHECK(!handoff_objects_box_solid(xx*16+3,yy*16+5,xx*16+12,yy*16+14));}}
+static void regional_border(void){
+ for(int y=0;y<24;y++)for(int x=0;x<32;x++)
+  if(x<2||x>29||y<3||y>21)ground[y*32+x]=MT_CAVE_WALL;
+ for(int x=15;x<=16;x++)ground[22*32+x]=MT_CAVE_FLOOR0;
+}
+static int dry_route(int target_x,int target_y){
+ static const int dx[]={0,1,0,-1},dy[]={-1,0,1,0};
+ int visited[768]={0},queue[768]={20*32+16},head=0,count=1;
+ visited[queue[0]]=1;
+ while(head<count){
+  int cell=queue[head++],x=cell%32,y=cell/32;
+  if(x==target_x&&y==target_y)return 1;
+  for(int dir=0;dir<4;dir++){
+   int xx=x+dx[dir],yy=y+dy[dir],next=yy*32+xx;
+   if(xx<0||xx>=32||yy<0||yy>=24||visited[next])continue;
+   int tile=ground[next];
+   if(tile==MT_CAVE_WALL||tile==MT_LH_LAVA||room_type(xx,yy)!=TT_FLOOR)continue;
+   if(handoff_objects_box_solid(xx*16+3,yy*16+5,xx*16+12,yy*16+14))continue;
+   visited[next]=1;queue[count++]=next;
+  }
+ }
+ return 0;
+}
 int main(void){
  for(unsigned seed=0;seed<64;seed++)for(int pattern=0;pattern<12;pattern++){
-  base();handoff_objects_build_regional(seed,pattern);CHECK(sObj.regional&&!sObj.field);CHECK(sObj.required_goals==128);CHECK(sObj.pattern==pattern);CHECK(sObj.count>0&&sObj.count<=12);CHECK(goal()!=NULL);
+  base();regional_border();handoff_objects_build_regional(seed,pattern);CHECK(sObj.regional&&!sObj.field);CHECK(sObj.required_goals==128);CHECK(sObj.pattern==pattern);CHECK(sObj.count>0&&sObj.count<=12);CHECK(goal()!=NULL);
   for(int i=0;i<sObj.count;i++){Mechanism*m=&sObjects[i];CHECK(m->x>=48&&m->x<=464&&m->y>=48&&m->y<=320);CHECK(m->type<HO_COUNT);families|=1ULL<<m->type;
    if(m->type==HO_WARP||m->type==HO_LADDER_DOWN||m->type==HO_DEST_HOLE)CHECK(m->link<sObj.count);
   }
+  CHECK(dry_route(16,22));CHECK(!dry_route(goal()->x/16,goal()->y/16));
+  CHECK(handoff_objects_hint());CHECK(strstr(last_text,"Press A at the south entrance")!=NULL);
+  stand(goal());CHECK(!handoff_objects_hint());
+  if(goal()->mode==1){handoff_objects_update();CHECK(!sObj.complete);}
+  hero.x=Q16(264);hero.y=Q16(334);
   CHECK(!handoff_objects_box_solid(15*16,21*16,17*16,23*16));handoff_objects_update();CHECK(!sObj.complete);
  }
  CHECK(families==((1ULL<<HO_COUNT)-1));
@@ -57,10 +86,10 @@ int main(void){
  gHandoffState.fusion_flags=4;hero.y=Q16(11*16+12);handoff_objects_update();CHECK(ground[11*32+10]==MT_LH_MOB_RAMP);CHECK(!sObj.complete);
  stand(goal());handoff_objects_update();CHECK(sObj.complete);ring(8,8,5,5);
  /* Pressure requires retained weight; a one-frame visit cannot solve it. */
- base();handoff_objects_build_regional(0,0);Mechanism*p=find(HO_SWITCH),*d=find(HO_METAL_DOOR);stand(p);handoff_objects_update();CHECK(!d->solid);hero.x=Q16(264);hero.y=Q16(334);handoff_objects_update();CHECK(d->solid);
- Mechanism*stone=find(HO_STATUE);stone->x=p->x;stone->y=p->y;handoff_objects_update();CHECK(!d->solid);
+ base();regional_border();handoff_objects_build_regional(0,0);Mechanism*p=find(HO_SWITCH),*d=find(HO_METAL_DOOR);stand(p);handoff_objects_update();CHECK(!d->solid);hero.x=Q16(264);hero.y=Q16(334);handoff_objects_update();CHECK(d->solid);
+ Mechanism*stone=find(HO_STATUE);stone->x=p->x;stone->y=p->y;handoff_objects_update();CHECK(!d->solid);CHECK(dry_route(goal()->x/16,goal()->y/16));stand(goal());handoff_objects_update();CHECK(sObj.complete);
  /* A bridge writes collision at its own mirrored position. */
- for(int seed=0;seed<2;seed++){base();handoff_objects_build_regional(seed,6);Mechanism*b=find(HO_BRIDGE);CHECK(ground[(b->y/16)*32+b->x/16]==MT_LH_MOB_PIT);press(find(HO_PULL_LEVER));handoff_objects_update();CHECK(ground[(b->y/16)*32+b->x/16]==MT_LH_MOB_DECK);}
+ for(int seed=0;seed<2;seed++){base();regional_border();handoff_objects_build_regional(seed,6);Mechanism*b=find(HO_BRIDGE);CHECK(ground[(b->y/16)*32+b->x/16]==MT_LH_MOB_PIT);press(find(HO_PULL_LEVER));handoff_objects_update();CHECK(ground[(b->y/16)*32+b->x/16]==MT_LH_MOB_DECK);CHECK(dry_route(goal()->x/16,goal()->y/16));stand(goal());handoff_objects_update();CHECK(sObj.complete);}
  base();handoff_objects_build_regional(0,8);Mechanism*ray=find(HO_LIGHT_RAY);hero.x=Q16(ray->x);hero.y=Q16(ray->y+32);hero.facing=FACE_N;gPl.shield_up=1;handoff_objects_update();CHECK(find(HO_LIGHT_RECEIVER)->state);CHECK(!find(HO_METAL_DOOR)->solid);
  base();handoff_objects_build_regional(0,10);tool(find(HO_PACCI_POT),LE_HIT_PACCI);tool(find(HO_EYE_SWITCH),LE_HIT_ARROW);tool(find(HO_HIT_LEVER),LE_HIT_THROWN);handoff_objects_update();CHECK((sObj.goals&7)==7&&!find(HO_METAL_DOOR)->solid);CHECK(!sObj.complete);
  base();handoff_objects_build_regional(0,11);tool(find(HO_BIG_ICE),33);CHECK(!find(HO_BIG_ICE)->state);tool(find(HO_BIG_ICE),34);tool(find(HO_FROZEN_FLOWER),LE_HIT_LANTERN);tool(find(HO_BARREL_WEB),LE_HIT_FIRE);handoff_objects_update();CHECK(!find(HO_METAL_DOOR)->solid);
@@ -134,7 +163,9 @@ def compile_run(source,name,out):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
-    object_fixture=O.fixture().replace("bool8 legacy_item_owned(int item){(void)item;return TRUE;}","static u8 itemOwned[256];bool8 legacy_item_owned(int item){return item>=0&&item<256&&itemOwned[item];}");objects=compile_run(object_fixture+OBJECT_MAIN,'regional-objects',a.out)
+    object_fixture=O.fixture().replace("bool8 legacy_item_owned(int item){(void)item;return TRUE;}","static u8 itemOwned[256];bool8 legacy_item_owned(int item){return item>=0&&item<256&&itemOwned[item];}")
+    object_fixture=object_fixture.replace("void textbox_open(const char* msg) {(void)msg;}","static const char* last_text;void textbox_open(const char* msg) {last_text=msg;}")
+    objects=compile_run(object_fixture+OBJECT_MAIN,'regional-objects',a.out)
     mobility=compile_run(M.fixture()+MOBILITY_MAIN,'regional-mobility',a.out)
     files=['src/handoff_objects.c','src/handoff_objects.h','src/handoff_mobility.c','src/handoff_mobility.h','art/handoff_mobility.py']
     adapters=['tools/handoff_mobility_host.py','tools/handoff_objects_host.py']

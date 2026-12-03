@@ -14,10 +14,12 @@ from pathlib import Path
 import probe as P
 import critical_path as C
 import bloom_probe as B
+import release_boundary_review as T
 from sewer_concept_audit import NativeRom
 from types import SimpleNamespace
 
 GAME=Path(__file__).resolve().parents[1]
+SURVEY_SEEDS=(0xb4a7,0x1234,0x28c,7,0xbeef,0x59c3,0xa11e,0x42,1)
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 def abi(bundle,out):
@@ -52,6 +54,7 @@ def abi(bundle,out):
         'menu_active':'__builtin_offsetof(MenuAbi,active)',
         'legacy_minish':'__builtin_offsetof(LegacyAbi,minish)','legacy_clones':'__builtin_offsetof(LegacyAbi,clones)','legacy_size':'sizeof(LegacyAbi)',
         'plan_size':'sizeof(RegionalContentPlan)','spots_door':'__builtin_offsetof(RegionalContentSpots,door)',
+        'forest_cells':'CELLS','cream_cells':'CC_ROOMS',
         'spots_has_door':'__builtin_offsetof(RegionalContentSpots,has_door)','spots_traversal':'__builtin_offsetof(RegionalContentSpots,traversal_rect)',
         'spots_npc':'__builtin_offsetof(RegionalContentSpots,npc)','spots_mechanism':'__builtin_offsetof(RegionalContentSpots,mechanism_rect)',
         'remaining':'__builtin_offsetof(HandoffState,remaining)','completed':'__builtin_offsetof(HandoffState,completed)',
@@ -64,7 +67,7 @@ def abi(bundle,out):
     objsrc=(src/'handoff_objects.c').read_text()
     for name in re.findall(r'\bHO_[A-Z_]+\b',re.search(r'enum\s*\{(.*?)\};',objsrc,re.S).group(1)):
         fields[name]=name
-    code='#include "handoff_objects.c"\n#include "handoff_mobility.c"\n#include "regional_content.h"\ntypedef struct{'+menu+'} MenuAbi;\ntypedef struct{'+legacy_state+'} LegacyAbi;\nconst unsigned int native_abi[] __attribute__((used,section(".abi")))={'+','.join(fields.values())+'};\n'
+    code='#include "handoff_objects.c"\n#include "handoff_mobility.c"\n#include "regional_content.h"\n#include "world.h"\n#include "cream_world.h"\ntypedef struct{'+menu+'} MenuAbi;\ntypedef struct{'+legacy_state+'} LegacyAbi;\nconst unsigned int native_abi[] __attribute__((used,section(".abi")))={'+','.join(fields.values())+'};\n'
     (folder/'abi.c').write_text(code)
     cmd=['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-std=gnu11','-fno-builtin','-I'+str(src),'-I'+str(bundle),'-c',str(folder/'abi.c'),'-o',str(folder/'abi.o')]
     r=subprocess.run(cmd,capture_output=True,text=True);(folder/'compile.log').write_text(r.stdout+r.stderr);r.check_returncode()
@@ -86,7 +89,7 @@ class Review:
         self.legacy_state=candidates[0]
         self.r=self.section('.ewram_bss.regional_events');self.menu=self.section('.ewram_bss.handoff_menu')
         self.native=NativeRom(self.bundle);self.sheet_meta,self.sheet_pixels=self.native.sheet('handoff_mechanisms')
-        self.seed=a.seed;self.checks=[];self.fixtures=[];self.frames=[];self.rooms=[];self.views=[];self.inputs=[];self.seen=set();self.qualifying=False;self.boot_count=0;self.c=P.boot(rom=P.ROM,seed=a.seed);self.settle();self.gear()
+        self.seed=a.seed;self.checks=[];self.fixtures=[];self.frames=[];self.rooms=[];self.views=[];self.inputs=[];self.survey_seeds=[];self.seen=set();self.qualifying=False;self.boot_count=0;self.c=P.boot(rom=P.ROM,seed=a.seed);self.settle();self.gear()
     def section(self,name):
         lines=Path(P.MAP).read_text().splitlines()
         for i,l in enumerate(lines):
@@ -125,12 +128,13 @@ class Review:
         self.w32(li+self.f['inventory_skills'],0x1fff);P.w8(self.c,li+self.f['inventory_level'],4)
         P.w8(self.c,li+self.f['inventory_bottles'],0x27);P.w8(self.c,p+8,0x7f);P.w8(self.c,p+36,15);P.w8(self.c,p+35,50);P.w8(self.c,p+7,20)
         self.fixtures.append(dict(kind='loadout: all tool ownership, original item flags,50 arrows,20seeds,one mineralwater bottle; swordlevel4 and learned skills'))
-    def fresh(self,label):
-        self.qualifying=False;self.c=P.boot(rom=P.ROM,seed=self.seed);self.boot_count+=1;self.settle();self.gear()
-        self.fixtures.append(dict(kind='fresh seeded core before isolated case',label=label,boot=self.boot_count,health=P.r16(self.c,P.sym('gPl'))))
+    def fresh(self,label,seed=None):
+        seed=self.seed if seed is None else seed
+        self.qualifying=False;self.c=P.boot(rom=P.ROM,seed=seed);self.boot_count+=1;self.settle();self.gear()
+        self.fixtures.append(dict(kind='fresh seeded core before isolated case',label=label,seed=seed,boot=self.boot_count,health=P.r16(self.c,P.sym('gPl'))))
         if C.gstate(self.c)!=1 or P.r16(self.c,P.sym('gPl'))<=0:raise AssertionError('fresh core did not produce a living player')
-    def case(self,label,fn,*args):
-        self.fresh(label);self.qualifying=True
+    def case(self,label,fn,*args,seed=None):
+        self.fresh(label,seed);self.qualifying=True
         try:fn(*args)
         finally:self.qualifying=False
     def nav(self,x,y,face=0):
@@ -139,28 +143,46 @@ class Review:
     def equip(self,e):
         p=P.sym('gPl');P.w8(self.c,p+9,e);P.w8(self.c,p+10,1);P.w8(self.c,p+11,5)
         self.fixtures.append(dict(kind='equipment assignment A/B/L',value=[e,1,5]))
-    def warp(self,area,cell):
+    def warp(self,area,cell,terrace=0):
         self.settle();self.c.clear_keys(*range(10))
         for name,v in [('sNextArea',area),('sNextCell',cell),('sNextSide',2),('sTransPhase',0)]:P.w8(self.c,self.syms[name],v)
         if area==3:
-            P.w8(self.c,self.syms['sCreamNextNode'],cell*2);P.w16(self.c,self.syms['sCreamNextX'],65535);P.w16(self.c,self.syms['sCreamNextY'],65535);P.w8(self.c,self.syms['sCreamNextFacing'],2);P.w8(self.c,self.syms['sCreamDropRows'],0)
-        P.w8(self.c,P.sym('gGame'),2);self.fixtures.append(dict(kind='normal regional room transition request',area=area,cell=cell));self.settle();self.run(5)
+            P.w8(self.c,self.syms['sCreamNextNode'],cell*2+terrace);P.w16(self.c,self.syms['sCreamNextX'],65535);P.w16(self.c,self.syms['sCreamNextY'],65535);P.w8(self.c,self.syms['sCreamNextFacing'],2);P.w8(self.c,self.syms['sCreamDropRows'],0)
+        P.w8(self.c,P.sym('gGame'),2);self.fixtures.append(dict(kind='normal regional room transition request',area=area,cell=cell,terrace=terrace));self.settle();self.run(5)
     def plan(self):
         vals=self.raw(self.r,self.f['plan_size']);names=['area','cell','field_site','interior_site','event_kind','quest_kind','mechanism_variant','traversal_variant','fusion_color','has_wave','stage','terrace','field_mechanism_variant'];return dict(zip(names,vals))
-    def scan(self,expect_fields=True):
-        found={};fields={}
-        for area in [1,3]:
-            for cell in range(25):
-                if P.r16(self.c,P.sym('gPl'))<P.r16(self.c,P.sym('gPl')+2):self.fresh('read-only survey continuation')
-                self.warp(area,cell);p=self.plan();sp=P.sym('gRegionalSpots')
-                p['door']=list(self.raw(sp+self.f['spots_door'],2));p['has_door']=P.r8(self.c,sp+self.f['spots_has_door']);p['traversal_rect']=list(self.raw(sp+self.f['spots_traversal'],4));p['mechanism_rect']=list(self.raw(sp+self.f['spots_mechanism'],4));p['mob_active']=P.r8(self.c,self.syms['sMob']+self.f['mob_active']);self.rooms.append(p)
-                if p['event_kind']==28 and p['has_door'] and p['fusion_color']!=1:found.setdefault(p['mechanism_variant'],p)
-                if p['traversal_variant']<3 and p['mob_active'] and p['traversal_rect'][2]>=5 and p['traversal_rect'][3]>=5:fields.setdefault(p['traversal_variant'],p)
-        (self.out/'survey.json').write_text(json.dumps(self.rooms,indent=2)+'\n');self.check('actual generated mechanism room vocabulary',len(found)>=10,list(found))
-        if expect_fields:self.check('actual admitted field traversal stamps exist',len(fields)>0,list(fields))
-        return found,fields
+    def scan(self,ferry_only=False,fields_only=False):
+        found,fields,dry={}, {}, {}
+        red=None
+        seeds=[self.seed] if ferry_only else list(dict.fromkeys((self.seed,*SURVEY_SEEDS)))
+        for seed in seeds:
+            self.survey_seeds.append(seed);self.fresh('regional survey',seed)
+            for area,count in ((1,self.f['forest_cells']),(3,self.f['cream_cells'])):
+                for cell in range(count):
+                    if P.r16(self.c,P.sym('gPl'))<P.r16(self.c,P.sym('gPl')+2):self.fresh('survey continuation',seed)
+                    self.warp(area,cell);p=self.plan()
+                    if (p['area'],p['cell'])!=(area,cell):raise RuntimeError(('requested room disagrees with active plan',area,cell,p))
+                    if area==3 and p['terrace']:self.warp(area,cell,p['terrace'])
+                    sp=P.sym('gRegionalSpots')
+                    p.update(seed=seed,door=list(self.raw(sp+self.f['spots_door'],2)),has_door=P.r8(self.c,sp+self.f['spots_has_door']),traversal_rect=list(self.raw(sp+self.f['spots_traversal'],4)),mechanism_rect=list(self.raw(sp+self.f['spots_mechanism'],4)),mob_active=P.r8(self.c,self.syms['sMob']+self.f['mob_active']))
+                    self.rooms.append(p)
+                    if p['has_door'] and p['fusion_color']!=1:
+                        if p['event_kind']==28:found.setdefault(p['mechanism_variant'],p)
+                        if p['event_kind']==27:dry.setdefault(p['traversal_variant'],p)
+                    if p['traversal_variant']<3 and p['mob_active'] and min(p['traversal_rect'][2:])>=5:
+                        fields.setdefault(p['traversal_variant'],p)
+                    if red is None and p['fusion_color']==2 and min(p['mechanism_rect'][2:])>=5:red=p
+            if len(fields)==3 and red and (fields_only or (len(found)==12 and len(dry)==3)):break
+        (self.out/'survey.json').write_text(json.dumps(self.rooms,indent=2)+'\n')
+        if ferry_only:self.check('actual generated ferry room',2 in found,found.get(2))
+        else:
+            if not fields_only:
+                self.check('all twelve mechanism patterns across seeded regions',len(found)==12,sorted(found))
+                self.check('all three dry traversal interiors across seeded regions',len(dry)==3,sorted(dry))
+            self.check('all three admitted field traversal stamps across seeded regions',len(fields)==3,sorted(fields))
+        return found,fields,dry,red
     def enter(self,p,label):
-        self.warp(p['area'],p['cell']);sp=P.sym('gRegionalSpots');door=self.raw(sp+self.f['spots_door'],2);self.nav(door[0]*16+8,door[1]*16+24);self.run(45);P.snap(self.c,str(self.out/(label+'-entrance.png')))
+        self.warp(p['area'],p['cell'],p['terrace']);sp=P.sym('gRegionalSpots');door=self.raw(sp+self.f['spots_door'],2);self.nav(door[0]*16+8,door[1]*16+24);self.run(45);P.snap(self.c,str(self.out/(label+'-entrance.png')))
         self.entry_hp=P.r16(self.c,P.sym('gPl'));self.run(2,'A');self.settle();self.check(label+': ordinary generated door enters own interior',C.area(self.c)==4 and P.r8(self.c,self.syms['sHandoffSite'])==p['interior_site'],self.status());self.run(30);P.snap(self.c,str(self.out/(label+'-inside.png')))
         return C.area(self.c)==4
     def objects(self):
@@ -171,6 +193,12 @@ class Review:
     def inspect(self,p,pattern):
         label='pattern-'+str(pattern)
         if not self.enter(p,label):return
+        if 'handoff_objects_hint' in self.syms:
+            self.run(2,'A')
+            clue=T.text_message(self.c)
+            self.check(label+': south entrance reopens its mechanism clue','Press A at the south entrance' in clue,clue)
+            P.snap(self.c,str(self.out/(label+'-clue.png')))
+            self.settle()
         rows=self.objects();self.seen.update(o['type'] for o in rows)
         for o in rows:
             expected=self.sheet_pixels[o['frame']*512:(o['frame']+1)*512]
@@ -258,7 +286,7 @@ class Review:
             m=self.obj(kind);self.equip(17);self.nav(m['x'],m['y']+36);self.run(2,'A',True);self.run(45,record=True);self.check('real fire frees '+kind,self.obj(kind)['state']==1 and not self.obj(kind)['solid'],self.objects())
         self.check('three actual fire contacts release cellar seal',not self.obj('HO_METAL_DOOR')['solid'],self.objects());P.snap(self.c,str(self.out/'frozen-open.png'));self.movie('frozen')
     def field(self,p,pattern):
-        self.warp(p['area'],p['cell']);mob=self.syms['sMob'];get=lambda n:P.r8(self.c,mob+self.f['mob_'+n])
+        self.warp(p['area'],p['cell'],p['terrace']);mob=self.syms['sMob'];get=lambda n:P.r8(self.c,mob+self.f['mob_'+n])
         self.check('field traversal '+str(pattern)+' is the actual regional variant',get('field')==1 and get('pattern')==pattern,self.status())
         rx,ry,rw,rh=self.raw(P.sym('gRegionalSpots')+self.f['spots_traversal'],4);ring=[];rm=P.sym('gRoom')
         for yy in range(ry,ry+rh):
@@ -280,6 +308,8 @@ class Review:
             x=P.r16(self.c,P.sym('gMobilityCartX'));y=P.r16(self.c,P.sym('gMobilityCartY'));self.nav(x,y+16);self.run(20);self.run(2,'A',True);self.check('real A boards regional cart',P.r8(self.c,P.sym('gMobilityMode'))==1,self.status());self.run(4);self.run(2,'A',True);self.run(500,record=True,pred=lambda:P.r8(self.c,P.sym('gMobilityMode'))==0);self.check('cart crosses and dismounts on dry station',get('cart_done')==1 and P.r8(self.c,P.sym('gMobilityMode'))==0,self.status())
         elif pattern==1:
             x=(get('bx0')+1)*16+8;top=get('by0');bottom=get('by1');self.nav(x,bottom*16+14);self.run(3);self.run((bottom-top+2)*16,'UP',True,pred=lambda:get('bridge_done')==1);self.check('upper deck is a real completed field crossing',get('bridge_done')==1,self.status())
+            self.run(48,'UP',True,pred=lambda:P.r8(self.c,P.sym('gMobilityLayer'))==0)
+            self.check('walking past the far bridge ramp returns to ground',P.r8(self.c,P.sym('gMobilityLayer'))==0,self.status())
         else:
             x=(get('cx0')+1)*16+8;y=get('launch')*16+14;self.nav(x,y);self.run(20);self.run(2,'R',True);self.check('real R launches parachute from field ledge',P.r8(self.c,P.sym('gMobilityMode'))==2,self.status());self.run(300,['RIGHT','DOWN'],True,pred=lambda:P.r8(self.c,P.sym('gMobilityMode'))==0);self.check('controlled field descent reaches dry lower shelf',get('chute_done')==1 and P.r8(self.c,P.sym('gMobilityMode'))==0,self.status())
         # Return to the cache only after the route flag was earned by controls.
@@ -288,9 +318,6 @@ class Review:
         self.check('field '+str(pattern)+' crossing pays its actual cache',bool(P.r16(self.c,remaining)&0x4000) and after==100,self.status())
         self.run(2,'A');self.settle();self.check('field '+str(pattern)+' cache cannot pay twice',(P.r16(self.c,P.sym('gPl')+self.f['player_gilt'])&65535)==after,self.status())
         if pattern==1:
-            center=(get('bx0')+1)*16+8;bottom=get('by1')*16+14
-            self.nav(center,bottom);self.run(45,'DOWN',True,pred=lambda:P.r8(self.c,P.sym('gMobilityLayer'))==0)
-            self.check('bridge ramp returns to ground plane',P.r8(self.c,P.sym('gMobilityLayer'))==0,self.status())
             uy=get('undery')*16+14;self.nav(rx*16+8,uy);self.run(rw*20,'RIGHT',True,pred=lambda:get('under_done')==1)
             self.check('actual low-bank walk passes beneath bridge',get('under_done')==1 and P.r8(self.c,P.sym('gMobilityLayer'))==0,self.status())
             self.walk_to(get('underx')*16+8,uy,True);self.run(2,'A',True);self.settle();paid=P.r16(self.c,P.sym('gPl')+self.f['player_gilt'])&65535
@@ -298,12 +325,16 @@ class Review:
             self.run(2,'A');self.settle();self.check('underpass cache cannot pay twice',(P.r16(self.c,P.sym('gPl')+self.f['player_gilt'])&65535)==paid,self.status())
         self.movie('field-'+str(pattern));P.snap(self.c,str(self.out/('field-'+str(pattern)+'-result.png')))
     def red_fusion(self,p):
-        self.warp(p['area'],p['cell']);sp=P.sym('gRegionalSpots');x,y,w,h=self.raw(sp+self.f['spots_mechanism'],4);hs=P.sym('gHandoffState');npc=self.raw(sp+self.f['spots_npc'],2)
+        self.warp(p['area'],p['cell'],p['terrace']);sp=P.sym('gRegionalSpots');x,y,w,h=self.raw(sp+self.f['spots_mechanism'],4);hs=P.sym('gHandoffState');npc=self.raw(sp+self.f['spots_npc'],2)
         self.check('red fusion has a physical field pool',w>=5 and h>=5 and P.r8(self.c,self.syms['sObj']+self.f['objects_field'])==1,dict(plan=p,rect=[x,y,w,h]))
         if w<5 or h<5:return
         tile=lambda tx,ty:P.r16(self.c,P.sym('gRoom')+self.f['room_ground']+(ty*self.f['room_stride']+tx)*2)&65535
         old=tile(x+2,y+3);self.nav((x+2)*16+8,(y+4)*16+12);self.frames=[];self.run(30,'UP',True)
         self.check('unfused field island cannot yield its reward',not self.complete() and not(P.r16(self.c,hs+self.f['remaining']+p['field_site']*2)&0x8000),self.status())
+        if 'gTradingCardProgress' in self.syms:
+            # The retail card route earns its card and combat unlock through
+            # real play in trading_cards_native.py --red-bridge.
+            P.snap(self.c,str(self.out/'red-island-before-trade.png'));self.movie('red-island-before-trade');return
         self.nav(npc[0]*16+8,npc[1]*16+26);shape=P.r8(self.c,hs+self.f['fuser_shape']+2);P.w8(self.c,hs+self.f['halves']+6+shape,1);self.fixtures.append(dict(kind='one matching red kinstone half',shape=shape))
         self.run(2,'A',True);self.settle();self.run(10,record=True)
         self.check('real fuser A consumes half and raises field bridge',(P.r8(self.c,hs+self.f['fusion_flags'])&4)!=0 and P.r8(self.c,hs+self.f['halves']+6+shape)==0 and tile(x+2,y+3)!=old,self.status())
@@ -318,29 +349,25 @@ class Review:
         self.check(label+': no swimming gear needed to stand at actual arrival',P.r8(self.c,P.sym('metatile_type')+mt)==0 and actor['state']==0 and self.entry_hp>0 and P.r16(self.c,P.sym('gPl'))==self.entry_hp,self.status())
         self.run(160,'DOWN',True,pred=lambda:C.area(self.c)!=4);self.settle();self.check(label+': actual southward walking returns to parent',C.area(self.c)==p['area'] and C.cell(self.c)==p['cell'],self.status());self.movie(label);self.w32(at,old);self.fixtures.append(dict(kind='restore prior Flippers ownership after isolated safety check'))
     def report(self,error=None):
-        data=dict(method=__doc__,seed=self.seed,source_commit=(self.bundle/'source-commit.txt').read_text().strip(),rom_sha256=sha(self.bundle/'bartgame.gba'),tool_sha256=sha(__file__),checks=self.checks,fixtures=self.fixtures,input_trace=self.inputs,rooms=self.rooms,views=self.views,observed_object_families=sorted(self.seen),passed=sum(c['passed'] for c in self.checks),total=len(self.checks),error=error)
+        data=dict(method=__doc__,seed=self.seed,survey_seeds=self.survey_seeds,red_card_trade_suite='trading_cards_native.py --red-bridge' if 'gTradingCardProgress' in self.syms else None,source_commit=(self.bundle/'source-commit.txt').read_text().strip(),rom_sha256=sha(self.bundle/'bartgame.gba'),tool_sha256=sha(__file__),checks=self.checks,fixtures=self.fixtures,input_trace=self.inputs,rooms=self.rooms,views=self.views,observed_object_families=sorted(self.seen),passed=sum(c['passed'] for c in self.checks),total=len(self.checks),error=error)
         (self.out/'report.json').write_text(json.dumps(data,indent=2)+'\n');return data
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--bundle',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);ap.add_argument('--seed',type=lambda x:int(x,0),default=0xb4a7);ap.add_argument('--ferry-only',action='store_true');ap.add_argument('--fields-only',action='store_true');a=ap.parse_args();r=Review(a)
     try:
-        found,fields=r.scan(not a.ferry_only)
+        found,fields,dry,red=r.scan(a.ferry_only,a.fields_only)
         for pattern,p in sorted(found.items()):
-            if not a.fields_only and (not a.ferry_only or pattern==2):r.case('render pattern '+str(pattern),r.inspect,p,pattern)
+            if not a.fields_only and (not a.ferry_only or pattern==2):r.case('render pattern '+str(pattern),r.inspect,p,pattern,seed=p['seed'])
         if not a.ferry_only:
             if not a.fields_only:
                 for pattern,fn in [(0,r.pressure),(4,r.garden),(6,r.bridge),(8,r.mirror),(9,r.clones),(10,r.crypt_tools),(11,r.frozen)]:
-                    if pattern in found:r.case('controller pattern '+str(pattern),fn,found[pattern])
+                    if pattern in found:r.case('controller pattern '+str(pattern),fn,found[pattern],seed=found[pattern]['seed'])
                     else:r.check('generated pattern '+str(pattern)+' present',False)
-            for p,room in fields.items():r.case('field traversal '+str(p),r.field,room,p)
-            red=next((p for p in r.rooms if p['fusion_color']==2 and p['mechanism_rect'][2]>=5),None)
-            if red:r.case('red fusion',r.red_fusion,red)
+            for p,room in fields.items():r.case('field traversal '+str(p),r.field,room,p,seed=room['seed'])
+            if red:r.case('red fusion',r.red_fusion,red,seed=red['seed'])
             else:r.check('red fusion physical field host exists',False)
             if not a.fields_only:
-                for pattern in range(3):
-                    p=next((p for p in r.rooms if p['event_kind']==27 and p['traversal_variant']==pattern and p['has_door'] and p['fusion_color']!=1),None)
-                    if p:r.case('unassisted entrance '+str(pattern),r.entrance_safety,p,pattern)
-                    else:r.check('generated traversal entrance '+str(pattern)+' exists',False)
+                for pattern,p in dry.items():r.case('unassisted entrance '+str(pattern),r.entrance_safety,p,pattern,seed=p['seed'])
     except Exception as e:r.report(repr(e));raise
     d=r.report();print('RESULT',d['passed'],'/',d['total']);raise SystemExit(0 if d['passed']==d['total'] else 1)
 if __name__=='__main__':main()

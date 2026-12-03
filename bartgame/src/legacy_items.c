@@ -541,7 +541,7 @@ static void gust_action(void) {
         if((gFrame&7)==0) {
             front_center(16,&x,&y);
             if(legacy_surface_at(x,y)==LS_DUST)clear_surface(x>>4,y>>4);
-            if(room_type_px(x,y)==TT_WEB)room_web_burn(x>>4,y>>4);
+            if(room_type_px(x,y)==TT_WEB)room_web_gust(x>>4,y>>4);
         }
     }else if(s.gust_charge) {
         int charge=s.gust_charge;s.gust_charge=0;

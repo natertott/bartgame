@@ -1,6 +1,6 @@
 """Warp through every forest cell of a seed: render each room from RAM
 (a layout review, art sources and all) and take an in-game screenshot at
-its first monster spot; then a 5x5 sheet of each.
+its first monster spot; then a 4x4 sheet of each.
 
     python3 tools/roomshots.py OUTDIR [--seed N]
 """
@@ -52,7 +52,7 @@ w = CP.world(c)
 P.enter_forest(c)
 W = P.sym('gWorld')
 renders, snaps, info = [], [], []
-for cell in range(25):
+for cell in range(CP.FOREST_CELLS):
     gates = w['cells'][cell]['gate']
     side = [s for s in range(4) if gates[s] not in (0,)][0]
     warp(c, cell, side)
@@ -74,12 +74,12 @@ for cell in range(25):
     snaps.append(Image.open(os.path.join(OUT, 'snap_%02d.png' % cell)).convert('RGB'))
     print('cell %2d %-8s stage %d floor %d/%d gates %s spots %d' % (cell, ARCH[arch], stage, floor, len(flat), gates, len(sp)), flush=True)
 
-sheet = Image.new('RGB', (5 * 256, 5 * 192))
+sheet = Image.new('RGB', (CP.FOREST_WIDTH * 256, CP.FOREST_HEIGHT * 192))
 for i, im in enumerate(renders):
-    sheet.paste(im.resize((256, 192)), ((i % 5) * 256, (i // 5) * 192))
+    sheet.paste(im.resize((256, 192)), ((i % CP.FOREST_WIDTH) * 256, (i // CP.FOREST_WIDTH) * 192))
 sheet.save(os.path.join(OUT, 'rooms_sheet.png'))
-sheet = Image.new('RGB', (5 * 240, 5 * 160))
+sheet = Image.new('RGB', (CP.FOREST_WIDTH * 240, CP.FOREST_HEIGHT * 160))
 for i, im in enumerate(snaps):
-    sheet.paste(im, ((i % 5) * 240, (i // 5) * 160))
+    sheet.paste(im, ((i % CP.FOREST_WIDTH) * 240, (i // CP.FOREST_WIDTH) * 160))
 sheet.save(os.path.join(OUT, 'snaps_sheet.png'))
 print('done')

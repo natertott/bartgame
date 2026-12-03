@@ -107,7 +107,7 @@ static void field_board_setup(void){
  gHandoffBoardPlayer=handoff_puzzle(gHandoffPuzzleIndex)->entry;gHandoffPushes=gHandoffBoardSolved=0;
 }
 static void field_quest_start(void){
- HandoffQuest*q=&gHandoffState.quest;char message[300],*p;int kind=r.plan.quest_kind;
+ HandoffQuest*q=&gHandoffState.quest;int kind=r.plan.quest_kind;
  if(!kind||kind==RC_NONE)return;
  clear_bytes(q,sizeof(*q));q->kind=kind;q->state=1;q->difficulty=gHandoffState.difficulty;
  q->stake=q->difficulty<4?0:q->difficulty<8?1:q->difficulty<12?2:3;
@@ -126,12 +126,8 @@ static void field_quest_start(void){
  }
  if(kind==HQ_BLOCKS){field_board_setup();if(!r.board){q->state=0;say("The stones need a wider clearing. The route remains open; return after exploring another approach.");return;}}
  if(kind==HQ_COURIER)q->cargo_held=1;
- p=cat(message,"Quest accepted. Failure costs ");p=cat(p,q->stake==0?"nothing":q->stake==1?"up to 50 gilt":q->stake==2?"up to 100 gilt and half health":"up to 200 gilt, half health and one good charm");p=cat(p,". ");
- if(kind==HQ_COURIER){
-  p=cat(p,q->target_area==AREA_FOREST?"\nTake the Drain's left ladder.\nFind the messenger in Forest ":"\nTake the Drain's right ladder.\nFind the messenger in Cream ");
-  p=num(p,q->target_cell%5+1);p=cat(p,",");p=num(p,q->target_cell/5+1);cat(p,".");
- }else cat(p,kind==HQ_POT?"Search these marked pots with your sword.":kind==HQ_HUNT?"Defeat the pack within 30 seconds.":kind==HQ_SCAV?"Follow the glint. Catch it, cut its cover, or dig its earth.":kind==HQ_STEALTH?"Reach the far seal without entering the watchers' sight.":kind==HQ_CARRY?"A lifts the sound pot. Carry it through two ambushes to the receiver. Recover it if thrown.":"Push the field stones to open the marked goal. Select safely resets them.");
- say(message);if(kind==HQ_HUNT){cast_wave();field_refill(MIN(4,q->quota));}
+ quest_guidance(q,FALSE);
+ if(kind==HQ_HUNT){cast_wave();field_refill(MIN(4,q->quota));}
 }
 static void field_icon_load(int frame){
  const SpriteSheet*sh=&sheets[SHEET_HANDOFF];u16 tile;
@@ -242,7 +238,7 @@ static bool8 regional_interact(void){
   }
   if(q->cargo_held && near(q->receiver_x,q->receiver_y,24)) {
    if(q->wave<2 || q->count || field_alive()) {
-    say("Two ambushes stand between this pot and rest."); return TRUE;
+    say("Clear both ambushes first. R throws the pot so you can fight. Pick it up again with A."); return TRUE;
    }
    q->cargo_held=0; gPl.carry=CARRY_NONE; gPlayer->state=PS_NORMAL;
    field_quest_win(); say("Not a crack. A careful field delivery."); return TRUE;
@@ -255,7 +251,11 @@ static bool8 regional_interact(void){
   if(r.plan.fusion_color!=RC_NONE){card_traders_explain(CARD_TRADER_GREEN+r.plan.fusion_color);return TRUE;}
   if(r.plan.quest_kind&&r.plan.quest_kind!=RC_NONE){
    if(HBIT(gHandoffState.completed,site)){say("Your kindness left its mark on this place.");return TRUE;}
-   if(q->state==1||q->state==2){say(regional_quest_local()?"The task is still before you. Its stake has not changed.":"Finish the task you already accepted; its giver is still waiting.");return TRUE;}
+   if(q->state==1||q->state==2){
+    if(regional_quest_local())quest_guidance(q,TRUE);
+    else say("Finish the task you already accepted. Its giver is still waiting.");
+    return TRUE;
+   }
    field_quest_start();return TRUE;
   }
  }

@@ -697,7 +697,7 @@ void cream_room_preview(int cell,CreamRoomInfo* out,u8 mask[CREAM_ROOM_W*CREAM_R
         for(i=0;i<cream_edge_count(node);i++) {
             const CreamEdge* e=cream_edge(node,i);int target=cream_cell(e->target),x0=cx,x1=cx+1,y0=out->lower_top[cx],y1=y0;
             if(e->kind==CC_WALK) {
-                int left=target%5<cell%5;
+                int left=target%CC_WIDTH<cell%CC_WIDTH;
 #if BART_CREAM_VARIANT == 12
                 wy=walk_lane_y(node,e);
 #endif

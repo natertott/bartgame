@@ -13,6 +13,7 @@
 #include "player.h"
 #include "sound.h"
 #include "text.h"
+#include "vwf.h"
 #include "world.h"
 #include "roomgen.h"
 #include "enemy.h"
@@ -368,6 +369,11 @@ static void bufcat(const char* s) {
     sBuf[n] = 0;
 }
 
+static void bufnum(int value) {
+    char digits[12];
+    bufcat(vwf_num(digits, value, 0));
+}
+
 static void reward_drop(Actor* a, int kind) {
     int px = PX(a->x), py = PX(a->y) + 10;
     pickup_spawn(kind, px, py);
@@ -473,10 +479,11 @@ static void talk_hermit(Actor* a) {
     }
     if (!(c->flags & CF_QUEST_ACTIVE)) {
         c->flags |= CF_QUEST_ACTIVE;
-        start_text("I was a knight of the Grail before the wood rotted. My sword is rust.|Slay every beast in this glade. I will pay what a knight can still pay.");
+        start_text("I was a knight of the Grail before the wood rotted. My sword is rust.|Defeat every foe in this glade. Then speak to me again for a key and gilt.");
         return;
     }
-    if (enemies_alive() == 0) {
+    int left = enemies_alive();
+    if (left == 0) {
         c->flags |= CF_QUEST_DONE;
         trading_card_reward(CARD_REWARD_QUEST, AREA_FOREST, gGame.cell);
         sPendingReward = 1;
@@ -487,7 +494,10 @@ static void talk_hermit(Actor* a) {
         sfx_play(SFX_SECRET);
         return;
     }
-    start_text("They still breathe. I can hear them chewing.");
+    sBuf[0] = 0;
+    bufnum(left);
+    bufcat(left==1?" foe still breathes in this glade. Return when it falls.":" foes still breathe in this glade. Return when they fall.");
+    start_text(sBuf);
 }
 
 static void talk_nun(Actor* a) {
@@ -509,9 +519,13 @@ static void talk_nun(Actor* a) {
     }
     c->flags |= CF_QUEST_ACTIVE;
     sBuf[0] = 0;
-    bufcat("I wept and the relic slipped from my hands into the chamber to the ");
+    bufcat("My relic lies ");
     bufcat(dir_words(gGame.cell, c->role_arg));
-    bufcat(" of here. Bring it back and I will give you what I have.");
+    bufcat(", in Forest room (");
+    bufnum(cell_x(c->role_arg) + 1);
+    bufcat(",");
+    bufnum(cell_y(c->role_arg) + 1);
+    bufcat("). Look for the relic mark on your map.|Pick it up and bring it back. I will give you a heart container.");
     start_text(sBuf);
     (void)a;
 }
@@ -522,7 +536,8 @@ static void talk_gardener(Actor* a) {
         start_text("I can feel the warmth of the censers on my face. Thank you, child of the stalk.");
         return;
     }
-    if (room_torches_unlit() == 0) {
+    int unlit = room_torches_unlit();
+    if (unlit == 0) {
         c->flags |= CF_QUEST_DONE;
         trading_card_reward(CARD_REWARD_QUEST, AREA_FOREST, gGame.cell);
         reward_drop(a, PK_KEY);
@@ -532,21 +547,25 @@ static void talk_gardener(Actor* a) {
         return;
     }
     c->flags |= CF_QUEST_ACTIVE;
+    sBuf[0] = 0;
+    bufnum(unlit);
+    bufcat(unlit==1?" censer is still cold.":" censers are still cold.");
     if (gPl.items & ITEM_LAMP)
-        start_text("Four censers stand cold in this garden. I cannot see to light them. Your lamp can.");
+        bufcat(" Equip the Grail Lamp and use it facing each censer. Speak to me once they all burn.");
     else
-        start_text("Four censers stand cold in this garden. Somewhere in the wood is a flame that is not of this wood. Bring it.");
+        bufcat(" Earn the Grail Lamp in the Forest's second trial. Bring it here to light them.");
+    start_text(sBuf);
 }
 
 /* the stranger in a mystery room: a piece of heart for ten gilt, once */
 static void talk_stranger(Actor* a) {
     (void)a;
     if (myst_done()) {
-        start_text("I have nothing more. The wood has nothing more. Go on, little petal.");
+        start_text("You already bought my only Heart Piece. Go on, little petal.");
         return;
     }
     if (myst_stranger_trade())
-        start_text("Ten gilt, and a piece of a heart that was somebody's. Fair, I'd say.|It beats a little on your stalk. A " INK_HIGH "piece of heart" INK_BASE ".");
+        start_text("Ten gilt paid. This old heart is yours now, little petal.|You received a " INK_HIGH "Heart Piece" INK_BASE ".");
     else
         start_text("I sell pieces of hearts. Ten gilt the piece. You have less. Come back heavier.");
 }

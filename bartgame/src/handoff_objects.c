@@ -5,6 +5,7 @@
 #include "legacy_items.h"
 #include "legacy_enemies.h"
 #include "player.h"
+#include "react.h"
 #include "room.h"
 #include "actor.h"
 #include "objects.h"
@@ -134,7 +135,10 @@ static int rx(int x) {return sObj.mirror?31-x:x;}
 static Mechanism* radd(int type,int x,int y,int solid,int goal) {return add(type,rx(x),y,solid,goal);}
 static void rpatch(int x,int y,int w,int h,u16 mt) {for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)room_set(rx(xx),yy,mt);}
 static void rwall(int y,int x0,int x1,int gap) {for(int x=x0;x<=x1;x++)if(x!=gap)room_set(rx(x),y,MT_CAVE_WALL);}
-static void reward_goal(int x,int y) {radd(HO_TARGET,x,y,0,128);}
+static void reward_goal(int x,int y,int prerequisites) {
+ Mechanism* goal=radd(HO_TARGET,x,y,0,128);
+ if(goal&&prerequisites) {goal->mode=1;sObj.interlock=prerequisites;}
+}
 static void bonus_goal(int x,int y,int bit) {
  Mechanism*m=radd(HO_TARGET,x,y,0,0);if(m){m->mode=2;m->link=bit;
   if(gHandoffState.remaining[handoff_current_site()]&(1u<<bit))m->state=1;}
@@ -167,47 +171,47 @@ void handoff_objects_build_regional(u32 seed,int pattern) {
  sObj.mirror=seed&1;sObj.required_goals=128;
  switch(sObj.pattern) {
  case 0: /* A storeroom: move the statue onto its plate to open the old seal. */
-  rwall(9,4,27,15);m=radd(HO_METAL_DOOR,15,9,1,0);if(m){m->mode=2;m->link=1;}
+  rwall(9,2,29,15);m=radd(HO_METAL_DOOR,15,9,1,0);if(m){m->mode=2;m->link=1;}
   a=radd(HO_SWITCH,11,14,0,1);if(a)a->link=0;
   radd(HO_STATUE,11,16,1,0);radd(HO_GRAVE,22,16,1,0);
   radd(HO_FURNITURE,6,17,1,0);radd(HO_PULL_ROCK,25,13,1,0);
-  reward_goal(15,6);break;
+  reward_goal(15,6,1);break;
  case 1: /* Three sealed vaults share a courtyard; each has a different verb. */
-  for(int y=4;y<=16;y++){rpatch(3,y,1,1,MT_CAVE_WALL);rpatch(12,y,1,1,MT_CAVE_WALL);rpatch(21,y,1,1,MT_CAVE_WALL);rpatch(29,y,1,1,MT_CAVE_WALL);}
+  for(int y=3;y<=16;y++){rpatch(3,y,1,1,MT_CAVE_WALL);rpatch(12,y,1,1,MT_CAVE_WALL);rpatch(21,y,1,1,MT_CAVE_WALL);rpatch(29,y,1,1,MT_CAVE_WALL);}
   rwall(9,4,11,7);rwall(9,13,20,16);rwall(9,22,28,25);
   radd(HO_BIG_DOOR,7,9,1,0);radd(HO_LIGHT_DOOR,16,9,1,0);radd(HO_BOSS_DOOR,25,9,1,0);
   radd(HO_LIGHT_SWITCH,16,14,0,0);radd(HO_TORCH,18,15,1,0);
   /* The final goal is the guardian vault; side vaults offer their own caches. */
-  reward_goal(25,6);bonus_goal(7,6,0);bonus_goal(16,6,1);break;
+  reward_goal(25,6,0);bonus_goal(7,6,0);bonus_goal(16,6,1);break;
  case 2: { /* A working ferry spans the only channel to the far-bank hoard. */
   int platform=HO_FLOAT+(seed>>4)%3;
-  for(int y=5;y<=17;y++){rpatch(10,y,1,1,MT_CAVE_WALL);rpatch(21,y,1,1,MT_CAVE_WALL);}
+  for(int y=3;y<=17;y++){rpatch(10,y,1,1,MT_CAVE_WALL);rpatch(21,y,1,1,MT_CAVE_WALL);}
   rpatch(11,11,10,3,platform==HO_LAVA?MT_LH_LAVA:platform==HO_LILY?MT_LH_MOB_WATER:MT_LH_MOB_PIT);
   m=radd(platform,15,14,0,0);if(m)m->mode=1;
-  reward_goal(15,7);break;}
+  reward_goal(15,7,0);break;}
  case 3: /* A windy mine gallery, with steam and rotating hazards to time. */
-  for(int y=5;y<=18;y++){rpatch(9,y,1,1,MT_CAVE_WALL);rpatch(22,y,1,1,MT_CAVE_WALL);}
+  for(int y=3;y<=18;y++){rpatch(9,y,1,1,MT_CAVE_WALL);rpatch(22,y,1,1,MT_CAVE_WALL);}
   rpatch(10,10,12,2,MT_LH_MOB_PIT);radd(HO_WHIRLWIND,15,13,0,0);
   radd(HO_FAN,12,17,1,0);radd(HO_STEAM,19,15,0,0);
   radd(HO_BAR,12,7,0,0);radd(HO_CHAIN,19,7,0,0);
-  reward_goal(15,5);break;
+  reward_goal(15,5,0);break;
  case 4: /* Water feeds the dead garden; a loose stair and weather vane remain. */
   radd(HO_HIDDEN_LADDER,7,15,0,1);radd(HO_BEANSTALK,15,13,1,2);radd(HO_WEATHER,24,15,1,4);
-  rwall(8,5,26,15);m=radd(HO_METAL_DOOR,15,8,1,0);if(m)m->mode=3;
-  reward_goal(15,5);break;
+  rwall(8,2,29,15);m=radd(HO_METAL_DOOR,15,8,1,0);if(m)m->mode=3;
+  reward_goal(15,5,7);break;
  case 5: /* A visibly paired staircase reaches a sealed upper pocket. */
-  rwall(9,3,28,-1);
+  rwall(9,2,29,-1);
   a=radd(HO_LADDER_DOWN,7,17,0,0);b=radd(HO_DEST_HOLE,24,6,0,0);
   if(a&&b){a->link=(u8)(b-sObjects);b->link=(u8)(a-sObjects);}
   a=radd(HO_WARP,24,15,0,0);b=radd(HO_WARP,7,6,0,0);
   if(a&&b){a->link=(u8)(b-sObjects);b->link=(u8)(a-sObjects);}
-  radd(HO_TRAP,15,16,0,0);radd(HO_ROTATING_TRAP,19,13,0,0);reward_goal(15,5);break;
+  radd(HO_TRAP,15,16,0,0);radd(HO_ROTATING_TRAP,19,13,0,0);reward_goal(15,5,0);break;
  case 6: /* Pulling the lower-bank handle raises the missing bridge itself. */
-  for(int y=5;y<=18;y++){rpatch(10,y,1,1,MT_CAVE_WALL);rpatch(21,y,1,1,MT_CAVE_WALL);}
+  for(int y=3;y<=18;y++){rpatch(10,y,1,1,MT_CAVE_WALL);rpatch(21,y,1,1,MT_CAVE_WALL);}
   rpatch(11,11,10,3,MT_LH_MOB_PIT);radd(HO_BRIDGE,15,12,0,0);
-  radd(HO_PULL_LEVER,15,17,1,1);reward_goal(15,6);break;
+  radd(HO_PULL_LEVER,15,17,1,1);reward_goal(15,6,1);break;
  case 7: /* Farm/grave keys and three styles of handle guard a compact crypt. */
-  rwall(9,3,28,15);m=radd(HO_METAL_DOOR,15,9,1,0);if(m)m->mode=3;
+  rwall(9,2,29,15);m=radd(HO_METAL_DOOR,15,9,1,0);if(m)m->mode=3;
   radd(HO_PULL_LEVER,8,16,1,1);radd(HO_PUSH_LEVER,15,16,1,2);radd(HO_BIG_LEVER,23,16,1,4);
   for(int i=0;i<4;i++)room_set(rx(18+i*2),19,MT_LH_CLONE_PLATE);
   rwall(6,4,11,8);rwall(6,20,27,23);
@@ -216,31 +220,31 @@ void handoff_objects_build_regional(u32 seed,int pattern) {
   m=radd(HO_BIG_DOOR,23,6,1,0);if(m)m->mode=2;
   bonus_goal(8,4,0);bonus_goal(23,4,1);
   rpatch(11,18,2,1,MT_LH_CONVEYOR_N);rpatch(19,18,2,1,MT_LH_CONVEYOR_S);
-  reward_goal(15,5);break;
+  reward_goal(15,5,7);break;
  case 8: /* Reflect the ray into its north receiver to release the shrine seal. */
-  rwall(8,3,28,15);m=radd(HO_METAL_DOOR,15,8,1,0);
+  rwall(8,2,29,15);m=radd(HO_METAL_DOOR,15,8,1,0);
   a=radd(HO_LIGHT_RECEIVER,15,9,0,1);if(a)a->link=0;
-  radd(HO_LIGHT_RAY,15,12,0,0);reward_goal(15,4);break;
+  radd(HO_LIGHT_RAY,15,12,0,0);reward_goal(15,4,1);break;
  case 9: /* A Four Sword formation opens a real gate; the jar is a small route. */
-  rwall(9,4,27,15);m=radd(HO_METAL_DOOR,15,9,1,0);if(m)m->mode=1;
+  rwall(9,2,29,15);m=radd(HO_METAL_DOOR,15,9,1,0);if(m)m->mode=1;
   for(int i=0;i<4;i++)room_set(rx(10+i*2),19,MT_LH_CLONE_PLATE);
   for(int i=0;i<3;i++)radd(HO_SWITCH,10+i*2,17,0,0);
   radd(HO_JAR_PORTAL,4,19,0,0);legacy_surface_set(rx(4),19,LS_MINISH_PORTAL);room_set(rx(4),19,MT_LH_MINISH_PORTAL);
   rpatch(23,14,5,5,MT_CAVE_WALL);rpatch(24,15,3,3,MT_CAVE_FLOOR0);room_set(rx(23),17,MT_LH_MINISH_GAP);
-  bonus_goal(25,16,0);reward_goal(15,6);break;
+  bonus_goal(25,16,0);reward_goal(15,6,0);break;
  case 10: /* The three tool seals use actual projectiles, not menu checks. */
-  rwall(8,3,28,15);m=radd(HO_METAL_DOOR,15,8,1,0);if(m)m->mode=3;
+  rwall(8,2,29,15);m=radd(HO_METAL_DOOR,15,8,1,0);if(m)m->mode=3;
   radd(HO_PACCI_POT,8,13,1,1);radd(HO_EYE_SWITCH,15,11,0,2);radd(HO_HIT_LEVER,23,13,1,4);
   radd(HO_GUST_LOAD,20,17,0,0);radd(HO_LIGHT_SWITCH,6,17,0,0);radd(HO_LIGHT_DOOR,6,11,1,0);
   room_set(rx(8),16,MT_LH_SPRING);rpatch(4,18,2,2,MT_LH_DIG);rpatch(6,18,1,2,MT_LH_DIG_WALL);
   room_set(rx(25),17,MT_LH_DASH_WALL);room_set(rx(27),12,MT_LH_WATER_SPROUT);
-  reward_goal(15,5);break;
+  reward_goal(15,5,7);break;
  default: /* Thaw the cellar, free its flower, and burn or draw away the silk. */
-  rwall(8,3,28,15);m=radd(HO_METAL_DOOR,15,8,1,0);if(m)m->mode=3;
+  rwall(8,2,29,15);m=radd(HO_METAL_DOOR,15,8,1,0);if(m)m->mode=3;
   radd(HO_BIG_ICE,8,14,1,1);radd(HO_FROZEN_FLOWER,16,14,1,2);radd(HO_BARREL_WEB,24,14,1,4);
   rpatch(11,11,10,2,MT_LH_ICE);rpatch(5,18,4,1,MT_LH_SHALLOW);rpatch(22,18,4,1,MT_LH_SWAMP);
   room_set(rx(25),10,MT_LH_CRUMBLE);room_set(rx(6),11,MT_LH_DUST);room_set(rx(20),18,MT_LH_ICE_BLOCK);
-  reward_goal(15,5);break;
+  reward_goal(15,5,7);break;
  }
  /* Consumed regional keys leave their matching doors open on later visits. */
  for(int i=0;i<sObj.count;i++)if(sObjects[i].type==HO_BIG_DOOR&&sObjects[i].mode<3&&
@@ -307,6 +311,33 @@ bool8 handoff_objects_build_fusion(u32 seed,int x,int y,int w,int h) {
  return object_field_validate(&before,x,y,w,h);
 }
 
+#define RETURN_CLUE "|Press A at the south entrance to read this again."
+static void regional_clue(void) {
+ static const char* const clues[HANDOFF_REGIONAL_MECHANISMS] = {
+  "Hold R facing the statue and walk toward it to push. Leave it on the pressure plate to hold the north door open." RETURN_CLUE,
+  "Defeat the guardians to open their vault. The side vaults answer a Big Key and fire from the Grail Lamp or Fire Rod." RETURN_CLUE,
+  "Wait on the near bank. Step onto the broad center of the ferry when it reaches you. Ride it to the far bank and touch the gold mark." RETURN_CLUE,
+  "Wait for the steam to clear. Step into the rising swirl to cross the pit, then dodge the circling fire to reach the gold mark." RETURN_CLUE,
+  "Face the loose stair and press R. Pour bottled water on the root. Face the weather vane and press R to turn it." RETURN_CLUE,
+  "Face a paired stair or violet pad and press R to reach the upper pocket. Return the same way. Keep moving over the trapdoors." RETURN_CLUE,
+  "Face the handle on the near bank and press R to raise the bridge. Walk across to the gold mark." RETURN_CLUE,
+  "Press R at each handle. The heavy one needs Power Bracelets or a Four Sword copy. The Farm and Graveyard Keys open optional vaults." RETURN_CLUE,
+  "Stand south of the light ray and face north. Hold your equipped Mirror Shield to send the beam into the seal's receiver." RETURN_CLUE,
+  "Charge the Four Sword on the glowing pads and walk across them to make copies. Place three bodies on the plates. The shrinking jar leads to an optional alcove." RETURN_CLUE,
+  "Turn the pot with the Cane of Pacci, shoot the eye with the Bow, and strike the far handle. The Gust Jar can draw in a clod and launch it at the handle." RETURN_CLUE,
+  "Melt the large ice with the Fire Rod or Mineral Water. Light the flower with the Grail Lamp or Fire Rod. Burn the silk or draw it away with the Gust Jar." RETURN_CLUE,
+ };
+ textbox_open(clues[sObj.pattern]);
+}
+#undef RETURN_CLUE
+
+bool8 handoff_objects_hint(void) {
+ if(!sObj.active||!sObj.regional||sObj.field||!gPlayer||gPlayer->state!=PS_NORMAL)return FALSE;
+ if(HO_ABS(PX(gPlayer->x)-(16*16+8))>24||HO_ABS(PX(gPlayer->y)-(20*16+14))>12)return FALSE;
+ regional_clue();
+ return TRUE;
+}
+
 void handoff_objects_enter(void) {
  int i;if(!sObj.active)return;
  for(i=0;i<sObj.count;i++) {sObjects[i].tile=sprite_alloc(16);sObjects[i].pending=1;}
@@ -319,20 +350,7 @@ void handoff_objects_enter(void) {
  if(sObj.regional&&!sObj.field&&sObj.pattern==1&&!(gHandoffState.remaining[handoff_current_site()]&0x100)&&!legacy_item_owned(LI_BIG_KEY))legacy_item_spawn(LI_BIG_KEY,rx(7)*16+8,17*16+8);
  if(sObj.regional&&!sObj.field&&sObj.pattern==10&&!gPl.arrows&&(legacy_item_owned(LI_BOW)||legacy_item_owned(LI_LIGHT_ARROW)))legacy_item_spawn(LI_ARROWS5,rx(15)*16+8,18*16+8);
  if(sObj.regional) {
-  static const char* const clues[HANDOFF_REGIONAL_MECHANISMS]={
-   "The stone keeper rests beside an empty pressure plate. Its weight may open the northern seal.",
-   "Three vaults: a great key, a flame, and the defeat of the guardians. The north courtyard holds their prize.",
-   "The old ferry still reaches both banks. Stand on its broad center and let it carry you across.",
-   "The mine breathes. Time the steam, take the rising wind, and watch the circling fire.",
-   "A loose stair, a thirsty root, a weather vane. Wake all three to open the garden's seal.",
-   "Paired stairs and violet pads reach the upper pocket. The southern passage remains the way home.",
-   "The handle on this bank raises the bridge. The far bank holds a golden mark.",
-   "Pull, push, and weight answer the three handles. Smaller locks remember farm and grave keys.",
-   "Face the falling light with a mirror. Its receiver is fixed to the front of the northern seal.",
-   "Three copies can hold the plates. A small jar offers another route to a hidden alcove.",
-   "Turn the pot, strike the eye, and cut the far handle. The jar can send a clod across the gap.",
-   "Fire frees the flower and silk; mineral water also melts the great ice. Three signs wake the northern seal."};
-  if(!sObj.field)textbox_open(clues[sObj.pattern]);
+  if(!sObj.field)regional_clue();
   return;
  }
  textbox_open(sObj.variant==0?"Mechanism court. Hold R and a direction to push or pull. Levers answer a pull, a push, or a sword. Three gold marks complete the trial.":
@@ -351,7 +369,12 @@ static bool8 target_free(int index,int x,int y) {
  return TRUE;
 }
 static void open_link(Mechanism*m) {
- int i;if(m->link<sObj.count){sObjects[m->link].state=1;sObjects[m->link].solid=0;sObjects[m->link].pending=1;}
+ int i;
+ if(m->link<sObj.count){
+  Mechanism*gate=&sObjects[m->link];
+  if(gate->type==HO_METAL_DOOR&&gate->mode==2&&!gate->state)room_gate_open_feedback(gate->x,gate->y-7);
+  gate->state=1;gate->solid=0;gate->pending=1;
+ }
  for(i=0;i<sObj.count;i++)if(sObjects[i].type==HO_METAL_DOOR&&!sObjects[i].mode){sObjects[i].state=1;sObjects[i].solid=0;}
 }
 bool8 handoff_objects_pre_player(void) {
@@ -400,7 +423,7 @@ bool8 handoff_objects_pre_player(void) {
    if(!legacy_item_owned(key)){textbox_open(m->mode==1?"The farm gate needs the Farm Key.":m->mode==2?"The grave gate needs the Graveyard Key.":"The large keyhole needs a Big Key. Ordinary keys do not fit.");return TRUE;}
    legacy_item_remove(key);m->solid=0;m->state=1;
    if(sObj.regional&&!sObj.field)gHandoffState.remaining[handoff_current_site()]|=1u<<(8+m->mode);
-   flag_goal(m);ping(m);gKeysDown&=~KEY_R;return TRUE;
+   flag_goal(m);room_gate_open_feedback(m->x,m->y-7);gKeysDown&=~KEY_R;return TRUE;
   }
   if(kind==HO_HIDDEN_LADDER) {
    if(m->state){player_set_pos(m->x,m->y+4);sObj.climb_ticks=64;}
@@ -443,15 +466,24 @@ void handoff_objects_tool_box(int kind,int x0,int y0,int x1,int y1) {
   if((m->type==HO_HIT_LEVER&&(kind==LE_HIT_SWORD||kind==LE_HIT_BOOMERANG||kind==LE_HIT_THROWN))||
      (m->type==HO_EYE_SWITCH&&(kind==LE_HIT_ARROW||kind==LE_HIT_BEAM))||
      ((m->type==HO_LIGHT_SWITCH||m->type==HO_LIGHT_DOOR||m->type==HO_TORCH)&&(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE))) {
-   if(!m->state){m->state=1;m->solid=0;flag_goal(m);open_link(m);if(m->type==HO_TORCH)m->timer=240;ping(m);}
+   if(!m->state){
+    m->state=1;m->solid=0;flag_goal(m);open_link(m);
+    if(m->type==HO_TORCH){m->timer=240;room_fire_feedback(m->x,m->y-19);}
+    else ping(m);
+   }
   }
   if(m->type==HO_BEANSTALK&&(kind==33||kind==34)&&!m->state){m->state=1;flag_goal(m);ping(m);}
   if(m->type==HO_PACCI_POT&&kind==LE_HIT_PACCI){m->state=1;m->timer=180;m->solid=0;flag_goal(m);ping(m);}
   if((m->type==HO_BIG_ICE&&(kind==LE_HIT_FIRE||kind==34))||
      (m->type==HO_FROZEN_FLOWER&&(kind==LE_HIT_FIRE||kind==LE_HIT_LANTERN))||
-     (m->type==HO_BARREL_WEB&&(kind==LE_HIT_FIRE||kind==LE_HIT_LANTERN||kind==LE_HIT_GUST_SMALL||kind==LE_HIT_GUST_BIG))||
      (m->type==HO_LIGHT_RECEIVER&&kind==LE_HIT_REFLECTED)) {
    if(!m->state){m->state=1;m->solid=0;flag_goal(m);open_link(m);ping(m);}
+  }
+  if(m->type==HO_BARREL_WEB&&!m->state&&
+     (kind==LE_HIT_FIRE||kind==LE_HIT_LANTERN||kind==LE_HIT_GUST_SMALL||kind==LE_HIT_GUST_BIG)) {
+   m->state=1;m->solid=0;flag_goal(m);open_link(m);
+   if(kind==LE_HIT_FIRE||kind==LE_HIT_LANTERN)room_fire_feedback(m->x,m->y-10);
+   else room_web_gust_feedback(m->x,m->y-10);
   }
   if(m->type==HO_GUST_LOAD&&(kind==LE_HIT_GUST_SMALL||kind==LE_HIT_GUST_BIG)&&!sObj.jar_load) {sObj.jar_load=1;m->state=1;m->solid=0;ping(m);}
  }
@@ -504,6 +536,7 @@ void handoff_objects_update(void) {
    for(j=0;j<legacy_player_clone_count();j++) {
     int cx,cy;if(legacy_clone_position(j,&cx,&cy)&&overlap(m,cx,cy,cx,cy,10,8))pressed=1;
    }
+   if(pressed&&!m->state)room_plate_press_feedback(m->x,m->y-7);
    m->state=pressed;
    if(pressed){flag_goal(m);open_link(m);}
   }
@@ -545,14 +578,22 @@ void handoff_objects_update(void) {
  /* Pressure gates remain open while their actual plate has weight. */
  for(i=0;i<sObj.count;i++)if(sObjects[i].type==HO_METAL_DOOR&&sObjects[i].mode==2) {
   Mechanism*m=&sObjects[i];bool8 held=m->link<sObj.count&&sObjects[m->link].type==HO_SWITCH&&sObjects[m->link].state;
-  if(held||(!m->solid&&overlap(m,PX(a->x)-5,PX(a->y)-8,PX(a->x)+4,PX(a->y),12,8))) {m->state=1;m->solid=0;}
+  if(held||(!m->solid&&overlap(m,PX(a->x)-5,PX(a->y)-8,PX(a->x)+4,PX(a->y),12,8))) {
+   if(!m->state)room_gate_open_feedback(m->x,m->y-7);
+   m->state=1;m->solid=0;
+  }
   else {m->state=0;m->solid=1;}
   m->frame=HO_METAL_DOOR*2+m->state;if(m->last_frame!=m->frame){m->last_frame=m->frame;m->pending=1;}
  }
  /* A regional three-verb seal waits for its own flags; generic one-handle
     doors do not accidentally open it. */
  for(i=0;i<sObj.count;i++)if(sObjects[i].type==HO_METAL_DOOR&&sObjects[i].mode==3) {
-  if((sObj.goals&7)==7){Mechanism*m=&sObjects[i];m->state=1;m->solid=0;m->frame=HO_METAL_DOOR*2+1;if(m->last_frame!=m->frame){m->last_frame=m->frame;m->pending=1;}}
+  Mechanism*m=&sObjects[i];
+  if((sObj.goals&7)==7){
+   if(!m->state)room_gate_open_feedback(m->x,m->y-7);
+   m->state=1;m->solid=0;m->frame=HO_METAL_DOOR*2+1;
+   if(m->last_frame!=m->frame){m->last_frame=m->frame;m->pending=1;}
+  }
  }
  /* The cloned formation, actual movable props, and the hero all feed
     the same pressure test. Solving all three plates latches the bonus gate. */

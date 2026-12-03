@@ -49,7 +49,7 @@ static void ma_frame(int x,int y,int w,int h) {
     cm_line(x+w-1,y+h-7,x+w-1,y+h-1,CM_GOLD);
 }
 static void ma_cell_label(int x,int y,int cell,int ink) {
-    char label[3];label[0]='A'+cell%5;label[1]='1'+cell/5;label[2]=0;
+    char label[3];label[0]='A'+cell%CC_WIDTH;label[1]='1'+cell/CC_WIDTH;label[2]=0;
     cm_text(x,y,label,ink);
 }
 static int ma_event(int bits) {
@@ -135,17 +135,17 @@ static void ma_plan(const CreamMapData* d,int x,int y,int w,int h,bool8 markers,
     if(markers)ma_markers(d,x,y,w,h);
 }
 
-/* The selected map keeps Folio's exact grid and uses Exploded Shelves'
+/* The selected map uses the four-column Folio grid and uses Exploded Shelves'
    colored event vocabulary, two-icon groups and extra-content pips. */
 static void ma_contour_grid(const CreamMapData* d) {
     int cell;
-    for(cell=0;cell<25;cell++) {
-        int x=12+(cell%5)*30,y=28+(cell/5)*108/5;
+    for(cell=0;cell<CC_ROOMS;cell++) {
+        int x=12+(cell%CC_WIDTH)*38,y=28+(cell/CC_WIDTH)*27;
         int ink=d->known[cell]?(d->corruption[cell]?CM_LEVEL2:CM_LEVEL1):CM_INK;
-        cm_fill(x,y,28,19,ink);
-        cm_box(x,y,28,19,cell==d->selected?CM_GOLD:CM_EDGE);
+        cm_fill(x,y,36,23,ink);
+        cm_box(x,y,36,23,cell==d->selected?CM_GOLD:CM_EDGE);
         if(!d->known[cell])continue;
-        ma_events(d,cell,x+14,y+9);
+        ma_events(d,cell,x+18,y+11);
         if(cell==d->current)cm_fill(x+1,y+1,2,2,CM_RED);
     }
 }
@@ -175,10 +175,10 @@ static void ma_iso_point(const CreamMapData* d,int tx,int ty,int* x,int* y) {
 }
 static void ma_region_iso(const CreamMapData* d) {
     int cell,order;
-    /* Broad raised chips preserve the actual5x5 relationship. Their thickness
+    /* Broad raised chips preserve the actual grid relationship. Their thickness
        is the room's measured range, not a north-row elevation guess. */
-    for(order=0;order<9;order++)for(cell=0;cell<25;cell++)if(cell%5+cell/5==order) {
-        int gx=cell%5,gy=cell/5,x=106+(gx-gy)*20,y=29+(gx+gy)*10;
+    for(order=0;order<CC_WIDTH+CC_HEIGHT-1;order++)for(cell=0;cell<CC_ROOMS;cell++)if(cell%CC_WIDTH+cell/CC_WIDTH==order) {
+        int gx=cell%CC_WIDTH,gy=cell/CC_WIDTH,x=119+(gx-gy)*24,y=36+(gx+gy)*12;
         int thick=d->known[cell]?2+ma_min(d->high[cell]-d->low[cell],4):1;
         int i,ink=d->known[cell]?ma_ink(d->high[cell]):CM_BG;
         for(i=thick;i>0;i--)cm_diamond(x,y+6+i,32,13,CM_INK,TRUE);
@@ -242,8 +242,8 @@ static void ma_section(const CreamMapData* d) {
     int cell,y;
     if(!d->zoom) {
         ma_frame(8,24,224,119);
-        for(cell=0;cell<25;cell++) {
-            int gx=cell%5,gy=cell/5,x=15+gx*44,base=44+gy*22;
+        for(cell=0;cell<CC_ROOMS;cell++) {
+            int gx=cell%CC_WIDTH,gy=cell/CC_WIDTH,x=24+gx*52,base=48+gy*24;
             int hi=ma_min(d->high[cell],6),lo=ma_min(d->low[cell],6),z;
             cm_fill(x,base+1,34,3,CM_INK);
             if(d->known[cell]) {
@@ -310,8 +310,8 @@ static int ma_levels(const CreamMapData* d,u8 levels[7]) {
 static void ma_exploded(const CreamMapData* d) {
     int cell,i,x,y;
     if(!d->zoom) {
-        for(cell=0;cell<25;cell++) {
-            int gx=cell%5,gy=cell/5,px=12+gx*44,py=28+gy*22;
+        for(cell=0;cell<CC_ROOMS;cell++) {
+            int gx=cell%CC_WIDTH,gy=cell/CC_WIDTH,px=23+gx*53,py=32+gy*26;
             int n=d->known[cell]?ma_clamp(d->levels[cell],1,4):1;
             for(i=0;i<n;i++) {
                 cm_fill(px+i*2,py+12-i*3,29,5,CM_INK);
@@ -354,13 +354,13 @@ static void ma_exploded(const CreamMapData* d) {
 }
 
 static void ma_route_point(int cell,int* x,int* y) {
-    int gx=cell%5,gy=cell/5;*x=22+gx*44+(gy&1)*3;*y=31+gy*24;
+    int gx=cell%CC_WIDTH,gy=cell/CC_WIDTH;*x=30+gx*56+(gy&1)*3;*y=34+gy*30;
 }
 static void ma_region_routes(const CreamMapData* d) {
     int from,i,cell;
-    for(from=0;from<25;from++)if(d->known[from])for(i=0;i<cm_routes(from);i++) {
+    for(from=0;from<CC_ROOMS;from++)if(d->known[from])for(i=0;i<cm_routes(from);i++) {
         CMRoute edge;int x,y,xx,yy,ink;
-        if(!cm_route(from,i,&edge)||edge.target>=25||edge.target==from||!d->known[edge.target])continue;
+        if(!cm_route(from,i,&edge)||edge.target>=CC_ROOMS||edge.target==from||!d->known[edge.target])continue;
         if(edge.kind==CC_WALK&&from>edge.target)continue;
         ma_route_point(from,&x,&y);ma_route_point(edge.target,&xx,&yy);
         ink=!edge.open?CM_RED:edge.kind==CC_CLIMB?CM_GOLD:edge.kind==CC_DROP?CM_BLIGHT:CM_EDGE;
@@ -370,7 +370,7 @@ static void ma_region_routes(const CreamMapData* d) {
         } else if(edge.kind==CC_WALK)cm_line(x,y,xx,yy,ink);
         else cm_arrow(x,y,xx,yy,ink);
     }
-    for(cell=0;cell<25;cell++) {
+    for(cell=0;cell<CC_ROOMS;cell++) {
         int x,y,e;ma_route_point(cell,&x,&y);
         cm_fill(x-13,y-6,27,14,CM_INK);cm_box(x-13,y-6,27,14,d->known[cell]?CM_GOLD_DIM:CM_EDGE);
         if(d->known[cell]) {

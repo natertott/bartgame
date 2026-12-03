@@ -134,3 +134,17 @@ if cream_terrain.VARIANT == 12:
     import cream_wall_faces
     TYPES.append('CREAM_WALL')
     METATILES.extend(cream_wall_faces.METATILES)
+
+import cream_trial_art
+METATILES.extend(cream_trial_art.METATILES)
+for mt in cream_trial_art.METATILES:
+    COVERAGE.append({'name': mt['name'], 'owner': 'cream_trial_art',
+                     'frames': len(mt.get('frames') or [mt['art']]),
+                     'material': mt['pal'], 'glitter': False})
+
+import mystery_puzzles
+METATILES.extend(mystery_puzzles.METATILES)
+for mt in mystery_puzzles.METATILES:
+    COVERAGE.append({'name': mt['name'], 'owner': 'mystery_puzzles',
+                     'frames': len(mt.get('frames') or [mt['art']]),
+                     'material': mt['pal'], 'glitter': False})

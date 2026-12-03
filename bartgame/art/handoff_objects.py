@@ -1,8 +1,7 @@
 """Original annex mechanisms, native32px canvases with16/24px silhouettes.
 
-Broad stone/bronze masses share the existing material palette. Verb marks
-(keyhole, eye, handle, flame, grate) use the brightest compact clusters.
-These added pictures never replace a current tile or sprite.
+Broad stone and bronze masses share the existing material palette. Compact
+marks identify what each mechanism accepts, and moving parts show its state.
 """
 from pathlib import Path
 import json
@@ -16,6 +15,36 @@ TYPES=('statue','grave','furniture','big_door','boss_door','light_door','metal_d
  'switch','pull_rock','light_switch','eye_switch','light_ray','jar_portal','big_ice','frozen_flower','barrel_web','ladder_down','dest_hole','light_receiver')
 DIGITS='0123456789abcdef'
 def rows(im):return [''.join(DIGITS[im.getpixel((x,y))] for x in range(im.width)) for y in range(im.height)]
+
+
+def pressure_plate(d, pressed):
+ d.polygon([(3,20),(7,16),(24,16),(28,20),(27,26),(23,29),(7,29),(3,26)],fill=1)
+ d.polygon([(4,21),(8,17),(23,17),(27,21),(25,26),(22,27),(8,27),(5,25)],fill=3)
+ top=17 if pressed else 13
+ d.polygon([(7,top+4),(10,top),(21,top),(25,top+4),(23,top+9),(9,top+9),(7,top+7)],fill=1)
+ d.polygon([(8,top+4),(11,top+1),(21,top+1),(23,top+4),(21,top+7),(10,top+7)],fill=11 if pressed else 6)
+ d.line((9,top+3,11,top+1,20,top+1),fill=14 if pressed else 8)
+ d.line((12,top+4,19,top+4),fill=13 if pressed else 10)
+ d.rectangle((12,27,19,28),fill=13 if pressed else 2)
+
+
+def eye_switch(d, latched):
+ d.polygon([(5,27),(8,22),(6,15),(9,11),(16,9),(23,11),(26,15),(24,22),(27,27),(24,29),(8,29)],fill=1)
+ d.polygon([(7,26),(10,22),(10,17),(22,17),(22,22),(25,26),(23,27),(9,27)],fill=5)
+ d.line((10,26,22,26),fill=7)
+ eye=[(8,17),(12,13),(16,12),(21,13),(24,17),(21,21),(16,22),(12,21)]
+ if latched:
+  d.polygon(eye,fill=11)
+  d.line((9,17,13,19,19,19,23,17),fill=1,width=2)
+  d.line((13,14,19,14),fill=14)
+  d.rectangle((15,23,17,24),fill=15)
+ else:
+  d.polygon(eye,fill=15)
+  d.ellipse((13,13,19,21),fill=10)
+  d.rectangle((15,15,17,19),fill=1)
+  d.point((17,15),fill=15)
+
+
 def paint(kind,state):
  im=Image.new('P',(32,32),0);d=ImageDraw.Draw(im)
  # Small subdued contact shadows make grounded props read as part of a room.
@@ -57,6 +86,18 @@ def paint(kind,state):
     d.line((15,14,15,24),fill=13);d.line((11,19,20,19),fill=13);d.point((15,18),fill=15)
    else:
     d.polygon([(11,17),(14,15),(16,17),(19,15),(22,18),(16,24)],fill=12);d.line((16,17,16,23),fill=1)
+  else:
+   # The open floor continues through the frame under the retracted shutter.
+   d.pieslice((7,7,24,25),180,360,fill=0)
+   d.rectangle((7,16,24,30),fill=0)
+   d.arc((6,6,25,26),180,360,fill=4)
+   d.line((6,28,9,25),fill=4);d.line((22,25,25,28),fill=4)
+   if kind=='metal_door':
+    d.rectangle((7,13,24,15),fill=4)
+    for x in (10,15,20):d.line((x,13,x,17),fill=7,width=2)
+    d.line((13,5,18,5),fill=14)
+   elif kind=='light_door':
+    d.line((12,5,20,5),fill=13);d.line((16,3,16,6),fill=15)
  elif 'lever' in kind:
   d.rectangle((8,22,24,28),fill=1);d.rectangle((10,23,22,26),fill=5);d.line((10,23,22,23),fill=8)
   x=22 if state else 10;y=10 if kind!='big_lever' else 6
@@ -126,17 +167,31 @@ def paint(kind,state):
  elif kind=='gust_load':
   d.polygon([(8,21),(14,16),(23,18),(25,26),(17,29),(7,27)],fill=1)
   d.polygon([(10,21),(15,18),(21,20),(22,25),(17,27),(10,25)],fill=5);d.line((12,21,16,20,19,22),fill=8)
- elif kind in ('torch','light_switch'):
-  d.rectangle((11,14,21,28),fill=1);d.rectangle((12,15,19,25),fill=10);d.line((13,15,13,24),fill=14)
-  d.rectangle((9,12,23,16),fill=1);d.line((10,13,22,13),fill=14)
-  if state:d.polygon([(11,10),(13,4),(16,1),(18,6),(23,8),(21,13),(15,15)],fill=12);d.polygon([(14,10),(16,6),(19,11),(16,13)],fill=15)
- elif kind in ('target','switch','eye_switch'):
-  d.polygon([(3,19),(7,14),(25,14),(29,19),(27,28),(5,28)],fill=1)
-  d.polygon([(5,19),(8,16),(23,16),(27,19),(25,25),(7,25)],fill=13 if not state else 5)
-  d.line((7,17,23,17),fill=15 if not state else 8)
-  if kind=='eye_switch':d.ellipse((9,18,23,24),fill=8);d.rectangle((14,18,17,24),fill=1)
-  elif kind=='target':d.line((16,18,16,24),fill=15);d.line((12,21,20,21),fill=15)
-  else:d.rectangle((11,19,21,23),fill=14 if not state else 6)
+ elif kind=='torch':
+  d.polygon([(8,27),(12,24),(13,17),(8,14),(7,11),(24,11),(23,14),(18,17),(19,24),(23,27),(22,29),(9,29)],fill=1)
+  d.polygon([(10,12),(21,12),(20,14),(17,16),(16,24),(20,27),(11,27),(14,24),(14,16)],fill=11)
+  d.line((9,12,22,12),fill=14);d.line((13,27,19,27),fill=13)
+  if state:
+   d.polygon([(11,11),(12,7),(15,5),(16,1),(18,6),(21,8),(20,11),(17,13)],fill=12)
+   d.polygon([(14,11),(16,7),(19,10),(18,12),(15,12)],fill=15)
+  else:
+   d.line((12,10,18,10),fill=2);d.point((15,10),fill=10)
+ elif kind=='light_switch':
+  d.polygon([(7,25),(10,21),(10,12),(16,8),(22,12),(22,21),(25,25),(23,28),(9,28)],fill=1)
+  d.polygon([(9,25),(12,21),(12,13),(16,10),(20,13),(20,21),(23,25),(21,26),(11,26)],fill=11)
+  d.polygon([(12,16),(16,11),(20,16),(16,22)],fill=14 if state else 3)
+  d.line((14,17,16,13,18,16),fill=15 if state else 7)
+  d.line((14,24,18,24),fill=15 if state else 9)
+ elif kind=='target':
+  d.ellipse((3,15,28,29),fill=1)
+  d.ellipse((5,16,26,27),fill=11 if state else 5)
+  d.ellipse((8,17,23,25),outline=14 if state else 8,width=2)
+  d.line((12,21,19,21),fill=15 if state else 8)
+  d.line((16,19,16,23),fill=15 if state else 8)
+ elif kind=='switch':
+  pressure_plate(d,state)
+ elif kind=='eye_switch':
+  eye_switch(d,state)
  if kind=='light_ray':
   d.rectangle((5,14,27,27),fill=1);d.rectangle((7,15,25,24),fill=10)
   d.ellipse((10,6,22,20),fill=1);d.ellipse((12,8,20,18),fill=14);d.ellipse((14,10,18,16),fill=15)
@@ -164,9 +219,14 @@ def paint(kind,state):
   d.rectangle((8,11,24,14),fill=3);d.rectangle((8,23,24,26),fill=3)
   d.line((11,15,11,22),fill=9);d.line((21,15,21,22),fill=9)
   if not state:
-   for end in ((5,7),(26,7),(6,28),(27,29),(3,18),(29,18)):d.line((16,18,*end),fill=8)
-   d.polygon([(8,12),(22,12),(24,23),(8,25)],outline=7)
-  else:d.ellipse((11,15,23,26),fill=1)
+   for end in ((5,7),(15,7),(26,8),(27,28),(16,28),(6,27),(3,18),(29,18)):
+    d.line((16,18,*end),fill=7)
+   d.polygon([(9,12),(15,11),(22,12),(24,17),(22,23),(16,25),(9,23),(8,18)],outline=8)
+   d.polygon([(13,15),(18,14),(20,18),(18,21),(14,21),(12,18)],outline=15)
+   d.line((8,18,11,18),fill=8);d.line((16,21,16,25),fill=8)
+  else:
+   d.ellipse((10,13,23,26),fill=1)
+   d.arc((11,14,22,24),185,340,fill=10)
  elif kind in ('ladder_down','dest_hole'):
   d.ellipse((2,13,30,30),fill=1);d.arc((3,13,29,29),180,360,fill=6,width=2)
   for x in (10,23):d.line((x,15,x,29),fill=11,width=2)
@@ -188,14 +248,14 @@ def build_sheets():
 
 def write_review(destination):
  dst=Path(destination);dst.mkdir(parents=True,exist_ok=True);font=ImageFont.load_default()
- out=Image.new('RGB',(640,780),'#181820');d=ImageDraw.Draw(out);d.text((6,4),'ADDITIVE MECHANISM SOURCE ART | native32px, no old art changed',fill='#f8e8c0',font=font)
+ out=Image.new('RGB',(640,780),'#181820');d=ImageDraw.Draw(out);d.text((6,4),'MECHANISM SOURCE ART | native 32px, idle then active',fill='#f8e8c0',font=font)
  for i,kind in enumerate(TYPES):
   x=8+(i%5)*126;y=24+(i//5)*82
   for p in (0,1):
    im=paint(kind,p);pal=R.PALETTES['blight' if palette(kind)=='blight' else 'stone'];im.putpalette([v for c in pal for v in R.rgb(c)]+[0]*720)
    out.paste(im.convert('RGB'),(x+p*42,y))
   d.text((x,y+36),kind,fill='#d8d0b0',font=font)
- out.save(dst/'mechanisms-source.png');(dst/'mechanisms-manifest.json').write_text(json.dumps({'types':TYPES,'native_canvas':[32,32],'poses':['idle','active'],'existing_art_changed':False},indent=2)+'\n')
+ out.save(dst/'mechanisms-source.png');(dst/'mechanisms-manifest.json').write_text(json.dumps({'types':TYPES,'native_canvas':[32,32],'poses':['idle','active']},indent=2)+'\n')
 if __name__=='__main__':
  import sys
  write_review(sys.argv[1] if len(sys.argv)>1 else '/workspace/setup/handoff-objects/source')

@@ -2463,3 +2463,93 @@ Production ROM source `e2c687c9` and SHA-256
 The art branch also keeps this review and test documentation. The capture
 archive records individual PNG hashes and includes native screenshots
 alongside a separate decode of all 3,479 packed sprite frames.
+
+## 2026-12-02 — Curdled Cream trial chambers
+
+The Cream ascent now uses three chambers with tasks and repeatable clues
+suited to their rewards. The original pixel art in `art/cream_trial_art.py`
+uses the existing stone palette. Engraved shapes identify pressure plates,
+lit stone records progress, and the iron shutter marks the chest approach.
+Lamps flicker while an encounter is active and hold gold after a clear.
+The arena uses existing cave masonry so the sigils, encounters and exits
+carry the strongest contrast. Four Seals varies its order by seed. The plates,
+encounter positions and exits are fixed so each doorway has a reliable approach.
+
+| Chamber | Solution | Chest |
+| --- | --- | --- |
+| Four Seals | Read the four lower floor emblems left to right. Step on their matches in that order. A wrong plate clears the lights and restarts the sequence. | Blightseeds |
+| Three Wicks | Defeat all foes in each of three waves. The shutter opens when all three wicks hold gold. | Grail Lamp |
+| The Turned Guard | Draw the guard's cut, step aside, and strike its back during recovery. The columns leave space to circle. | Petal Cloak and Pacci Cane |
+
+The south stairs work before and after a clear. The tool is awarded at the
+chest. An unclaimed chest persists after leaving, and gear already in the
+Pack remains usable. The `cream_runtime_review.py` route verified all three
+solutions and chest rewards, both halves of the closed shutter with actual
+Cape jumps, the open south exit, and the final Pacci summit victory. The
+integrated candidate with ROM SHA-256 beginning `6bbbd9b05a06` passed 72
+checks in the default mGBA route. Four different seeds reached the summit
+with all four authored sigil orders represented. The Cape test grants its
+item bit in an isolated snapshot and restores the original inventory before
+the route continues.
+
+## 2026-12-02 — Puzzle device feedback
+
+Raised pressure plates sink into their base under weight. A short click
+and a flash mark the moment they engage. The target, arrow eye, light
+receiver and censer each have a distinct silhouette. Open gates reveal
+the floor through the frame, with the metal shutter visible overhead.
+The Lantern and Fire Rod leave a brief stationary flame at the fixture.
+The Gust Jar clears silk with a puff. Keyed gates release with dust and a
+clunk across the opening.
+
+`art/handoff_objects.py` updates 16 regional device frames.
+`art/forest_cohesion_props.py` updates six metatile frames in Forest
+profile 32. The source comparison used the shipped RGB555 banks and
+verified palette assignments, frame order and liftable carry pairs.
+Live mGBA checks on the isolated `3d93a4e5` feedback build verified the
+press and release transitions, continued weight, fire and gust cues, and
+single-use Big Key release. The source assembly and live screenshots
+are separate in the puzzle-feedback review captures. The isolated ROM
+SHA-256 is `40c1fcb4a9cb3ccd9f8fb96ed4f5136a8a0f73e3f9c9c7b2bde77464c9cd4c4c`.
+
+The integrated 4×4 candidate passed 17 controller checks at ordinary
+generated entrances on seeds `0xb4a7` and `0xa117`. A real statue push
+held the plate and kept the gate open after Bloom walked away. Its close
+and open states were captured in the room at 240×160. A separate native
+check also captured the Gust Jar clearing a generated Forest web tile.
+The integration
+ROM SHA-256 is `6bbbd9b05a0629d69584a15e44615fcf4e06c484c1f4889b126e94c60c934e79`.
+
+
+## 2026-12-02 — Compact Cream atlas
+
+The request for a smaller Curdled Cream reduces its generated overworld to
+four rows and four columns. The production atlas uses the larger room slots
+and existing colored event glyphs. The matching native HUD map centers its
+four-by-four grid. The engraved room markers and local terrain previews still
+use each generated chamber and its existing native pixel art.
+
+On integrated ROM `6bbbd9b0`, 72 mGBA atlas checks covered every cursor
+position, edge stops, overview and zoom, and restoration of the live room.
+Eight displayed room archetypes matched native BG2 composition. Real input
+also crossed a three-row drop through cells 1, 5, 9 and 13. The
+[graph and save notes](../curdled-cream/GRAPH.md) record the compact generator,
+compatibility choices and separate native and host evidence.
+
+## 2026-12-02 — Mystery-room clues and response
+
+The user reported empty chambers, unclear tool requirements and text
+advancing before it could be read. The adopted Forest mystery treatment
+puts an ivory paper lectern at the room's entry, a bronze aisle on
+walkable floor, a marked pot or latched chest where needed, and a small
+row of lit progress jewels. The compact medium and large rooms keep
+clear approaches on both sides of the objective. Use warm metal at
+interactions and hold ordinary furniture to the room's stone, root or
+leaf palette.
+
+`art/mystery_puzzles.py` supplies the original indexed signs, exit,
+reward marking and jewel frames. `myst.c` drives the state changes and
+generic regional chambers reuse the same lectern and sealed jar. The
+dialogue panel has a fixed action label and requires separate input
+edges for reveal and advance. [Puzzle revision](../PUZZLE_REVISION.md)
+records the active task families, access rules and save behavior.

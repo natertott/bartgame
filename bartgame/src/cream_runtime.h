@@ -9,6 +9,9 @@ typedef struct {
 } CreamProgress;
 extern CreamProgress gCreamProgress;
 extern u8 gCreamNode;
+enum { CREAM_TRIAL_FIRST = 160, CREAM_TRIAL_COUNT = 3 };
+const char* cream_trial_name(int trial);
+void cream_runtime_claim_trial(int site);
 void cream_runtime_new_run(u32 seed);
 u8 cream_runtime_tokens(void);
 void cream_runtime_build(int node);

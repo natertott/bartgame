@@ -56,7 +56,7 @@ int gear_menu_region(int* cell) {
         if(site>=160&&site<163) {area=AREA_CREAM;at=cream_cell(gCreamWorld.reward_node[site-160]);}
         else for(int i=0;i<RC_ROOMS;i++) {
             RegionalContentPlan p;
-            if(regional_content_get(i<25?AREA_FOREST:AREA_CREAM,i%25,&p)&&p.interior_site==site) {area=p.area;at=p.cell;break;}
+            if(regional_content_get(i<RC_FIELD_STRIDE?AREA_FOREST:AREA_CREAM,i%RC_FIELD_STRIDE,&p)&&p.interior_site==site) {area=p.area;at=p.cell;break;}
         }
     }
     if(area!=AREA_CREAM) {area=AREA_FOREST;if(at>=CELLS||gGame.area==AREA_SEWER)at=gWorld.entry;}
@@ -213,11 +213,11 @@ static void overview_body(void) {
     int cell,i,t,node=sMapCell*2+sTerrace;
     vwf_clear(&sBody,UI_INK_DEEP);
     for(cell=0;cell<CC_ROOMS;cell++) {
-        int x=2+(cell%5)*23,y=1+(cell/5)*17;
+        int x=2+(cell%CC_WIDTH)*29,y=3+(cell/CC_WIDTH)*21;
         bool8 known=surveyed(cell),here=gGame.area==AREA_CREAM&&cell==gGame.cell;
         int edge=cell==sMapCell?UI_INK_HIGH:here&&!(gFrame&16)?UI_INK_GOLD:UI_INK_EDGE;
-        rect(&sBody,x,y,22,16,UI_INK_NAVY,TRUE);rect(&sBody,x,y,22,16,edge,FALSE);
-        line(&sBody,x+1,y+7,x+20,y+7,UI_INK_EDGE);
+        rect(&sBody,x,y,27,18,UI_INK_NAVY,TRUE);rect(&sBody,x,y,27,18,edge,FALSE);
+        line(&sBody,x+1,y+8,x+25,y+8,UI_INK_EDGE);
         if(!known) {
             if(chain_room(AREA_CREAM,cell,NULL,NULL)) {tiny(&sBody,x+4,y+5,'O',UI_INK_GOLD);tiny(&sBody,x+13,y+5,'?',UI_INK_DIM);}
             else tiny(&sBody,x+9,y+5,'?',UI_INK_DIM);
@@ -230,27 +230,27 @@ static void overview_body(void) {
                 tiny(&sBody,x+3+k*4,y+1+t*8,ch,ch=='@'?UI_INK_RED:ch=='T'||ch=='O'?UI_INK_GOLD:UI_INK_CREAM);
             }
         }
-        if(here && !(gFrame&16)) {vwf_pixel(&sBody,x+1,y+1,UI_INK_PALE);vwf_pixel(&sBody,x+20,y+14,UI_INK_PALE);}
+        if(here && !(gFrame&16)) {vwf_pixel(&sBody,x+1,y+1,UI_INK_PALE);vwf_pixel(&sBody,x+25,y+16,UI_INK_PALE);}
     }
     if(surveyed(sMapCell)) for(i=0;i<cream_edge_count(node);i++) {
-        const CreamEdge* e=cream_edge(node,i);int target=cream_cell(e->target),dx=target%5-sMapCell%5,dy=target/5-sMapCell/5;
-        int sx=2+(sMapCell%5)*23,sy=1+(sMapCell/5)*17,tx=2+(target%5)*23,ty=1+(target/5)*17;
+        const CreamEdge* e=cream_edge(node,i);int target=cream_cell(e->target),dx=target%CC_WIDTH-sMapCell%CC_WIDTH,dy=target/CC_WIDTH-sMapCell/CC_WIDTH;
+        int sx=2+(sMapCell%CC_WIDTH)*29,sy=3+(sMapCell/CC_WIDTH)*21,tx=2+(target%CC_WIDTH)*29,ty=3+(target/CC_WIDTH)*21;
         int ink=e->kind==CC_DROP?UI_INK_RED:e->kind==CC_CAVE?UI_INK_HIGH:UI_INK_GOLD;
         if(target==sMapCell||!surveyed(target))continue;
         if(dy) {
-            int gx=sx+22;
-            line(&sBody,sx+21,sy+7,gx,sy+7,ink);
-            line(&sBody,gx,sy+7,gx,ty+7,ink);
-            arrow(&sBody,gx,ty+7,tx+21,ty+7,ink);
-        } else if(dx>0) arrow(&sBody,sx+21,sy+7,tx,ty+7,ink);
-        else arrow(&sBody,sx,sy+7,tx+21,ty+7,ink);
+            int gx=sx+27;
+            line(&sBody,sx+26,sy+8,gx,sy+8,ink);
+            line(&sBody,gx,sy+8,gx,ty+8,ink);
+            arrow(&sBody,gx,ty+8,tx+26,ty+8,ink);
+        } else if(dx>0) arrow(&sBody,sx+26,sy+8,tx,ty+8,ink);
+        else arrow(&sBody,sx,sy+8,tx+26,ty+8,ink);
     }
     vwf_flush(&sBody,FALSE);
 }
 static void route_words(Canvas* c,int y,const CreamEdge* e) {
     static const char* const kinds[]={"","Walk ","Climb ","Drop ","Cave "};
     char dest[5];int cell=cream_cell(e->target);
-    dest[0]='A'+cell%5;dest[1]='1'+cell/5;dest[2]=cream_terrace(e->target)==CC_UPPER?'U':'L';dest[3]=0;
+    dest[0]='A'+cell%CC_WIDTH;dest[1]='1'+cell/CC_WIDTH;dest[2]=cream_terrace(e->target)==CC_UPPER?'U':'L';dest[3]=0;
     text_at(c,1,y,kinds[e->kind],cream_edge_open(e,cream_runtime_tokens())?UI_INK_CREAM:UI_INK_RED);
     text_at(c,31,y,dest,UI_INK_GOLD);
 }
@@ -261,7 +261,7 @@ static void paired_legend(int* count,const char* label,int ink) {
 static void map_side(void) {
     int node=sMapCell*2+sTerrace,i,yy=18;char loc[6];
     vwf_clear(&sSide,0);
-    loc[0]='A'+sMapCell%5;loc[1]='1'+sMapCell/5;loc[2]=' ';loc[3]=sTerrace?'U':'L';loc[4]=0;
+    loc[0]='A'+sMapCell%CC_WIDTH;loc[1]='1'+sMapCell/CC_WIDTH;loc[2]=' ';loc[3]=sTerrace?'U':'L';loc[4]=0;
     text_at(&sSide,0,0,loc,UI_INK_GOLD);text_at(&sSide,0,9,sTerrace?"Upper shelf":"Lower shelf",UI_INK_CREAM);
     if(!surveyed(sMapCell)) {vwf_block(&sSide,0,24,80,9,chain_room(AREA_CREAM,sMapCell,NULL,NULL)?"Goal here. Explore to locate its feature.":"Uncharted. A map reveals the unvisited shelves.",UI_INK_DIM,5);vwf_flush(&sSide,FALSE);return;}
     if(sZoom) {
@@ -457,10 +457,10 @@ void gear_menu_update(void) {
         if(gKeysDown&KEY_L) {sTerrace^=1;dirty=TRUE;}
 #endif
         if(!sZoom) {
-            if((gKeysDown&KEY_LEFT)&&c%5)c--;
-            if((gKeysDown&KEY_RIGHT)&&c%5<4)c++;
-            if((gKeysDown&KEY_UP)&&c>=5)c-=5;
-            if((gKeysDown&KEY_DOWN)&&c<20)c+=5;
+            if((gKeysDown&KEY_LEFT)&&c%CC_WIDTH)c--;
+            if((gKeysDown&KEY_RIGHT)&&c%CC_WIDTH<CC_WIDTH-1)c++;
+            if((gKeysDown&KEY_UP)&&c>=CC_WIDTH)c-=CC_WIDTH;
+            if((gKeysDown&KEY_DOWN)&&c+CC_WIDTH<CC_ROOMS)c+=CC_WIDTH;
             if(c!=sMapCell) {sMapCell=c;dirty=TRUE;}
             if(gKeysDown&KEY_A) {sZoom=1;dirty=TRUE;}
         }

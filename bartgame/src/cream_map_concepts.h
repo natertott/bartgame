@@ -14,8 +14,8 @@ typedef struct {u8 target,kind,required,open;} CMRoute;
 typedef struct {
     const u8 *kind,*height,*owner; /* selectedroom:32x24, pure preview */
     u8 selected,current,here_x,here_y,zoom,concept,marker_count;
-    u8 known[25],visited[25],events[25],summit[25],corruption[25];
-    u8 low[25],high[25],levels[25]; /* actualcoreterrainranges; zero if unknown */
+    u8 known[CC_ROOMS],visited[CC_ROOMS],events[CC_ROOMS],summit[CC_ROOMS],corruption[CC_ROOMS];
+    u8 low[CC_ROOMS],high[CC_ROOMS],levels[CC_ROOMS]; /* actualcoreterrainranges; zero if unknown */
     CMMarker markers[32];
 } CreamMapData;
 void cm_pixel(int x,int y,int ink);

@@ -21,7 +21,6 @@ VRAM = 0x06000000
 BG_PALETTES = 0x05000000
 BG1CNT, BG2CNT = 0x0400000A, 0x0400000C
 ROOM_STRIDE = 32
-CELL_COUNT = 25
 
 
 def gba_color(value):
@@ -82,15 +81,15 @@ def render(c, out, scale=2):
 
 
 def main():
-    from critical_path import cell, world
+    from critical_path import FOREST_CELLS, cell, world
     from lift_probe import warp
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('cell', nargs='?', type=int, metavar='CELL')
     parser.add_argument('out', nargs='?', type=Path, default=Path('/tmp/room.png'))
     args = parser.parse_args()
-    if args.cell is not None and not 0 <= args.cell < CELL_COUNT:
-        parser.error(f'CELL must be in 0..{CELL_COUNT - 1}')
+    if args.cell is not None and not 0 <= args.cell < FOREST_CELLS:
+        parser.error(f'CELL must be in 0..{FOREST_CELLS - 1}')
 
     c = P.boot()
     P.enter_forest(c)

@@ -7,6 +7,7 @@
 #include "player.h"
 #include "room.h"
 #include "world.h"
+#include "react.h"
 #include "game.h"
 #include "video.h"
 #include "objects.h"
@@ -277,7 +278,7 @@ void handoff_new_run(u32 seed){
  gHandoffState.difficulty=MIN(12,difficulty);gHandoffState.highest_difficulty=highest;gHandoffState.entitlement_mode=mode;
  gHandoffState.rank=score>=2000?4:score>=800?3:score>=250?2:score>=50?1:0;
  clear_bytes(&s,sizeof(s));s.request=255;rng_seed(&s.rng,seed^0xA44E177u);
- gHandoffState.fuser_cell[0]=gWorld.entry;gHandoffState.fuser_cell[1]=rng_range(&s.rng,25);gHandoffState.fuser_cell[2]=rng_range(&s.rng,25);
+ gHandoffState.fuser_cell[0]=gWorld.entry;gHandoffState.fuser_cell[1]=rng_range(&s.rng,CELLS);gHandoffState.fuser_cell[2]=rng_range(&s.rng,CC_ROOMS);
  gHandoffState.fuser_shape[0]=rng_range(&s.rng,3);gHandoffState.fuser_shape[1]=rng_range(&s.rng,3);gHandoffState.fuser_shape[2]=rng_range(&s.rng,3);
  gHandoffState.memory_length=4;
  for(int i=0;i<6;i++)gHandoffState.memory_code[i]=rng_range(&s.rng,4);
@@ -455,6 +456,9 @@ static void finish(void){
 static void claim(void){
  int item;if(!s.prize||!HBIT(gHandoffState.won,s.site))return;
  s.prize=0;room_change_overlay(NODE_X,NODE_Y,MT_MYST_CHEST_OPEN);gHandoffState.won[s.site>>3]&=~(1<<(s.site&7));
+ if(s.site>=CREAM_TRIAL_FIRST&&s.site<CREAM_TRIAL_FIRST+CREAM_TRIAL_COUNT) {
+  cream_runtime_claim_trial(s.site);sfx_play(SFX_CHEST);return;
+ }
  item=gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&s.site==gHandoffState.contract_target?gHandoffState.contract_item:random_reward(s.kind==HS_BOSS?2:s.kind==HS_MINIBOSS?1:-1);give(item);sfx_play(SFX_CHEST);
 }
 typedef struct{u8 min_diff,weight,slots,percent,force;u8 role[5],share[5];} WaveShape;
@@ -548,8 +552,58 @@ static void quest_win(void){
  q->state=3;gHandoffState.score+=20+5*q->difficulty;refresh_rank();
  handoff_notify(HN_QUEST,gGame.area,gGame.cell,0);finish();
 }
+
+static void quest_guidance(const HandoffQuest* q,bool8 repeat){
+ char message[320];
+ char* p=cat(message,repeat?"":"Quest accepted. ");
+ switch(q->kind){
+  case HQ_POT:
+   p=cat(p,q->origin_area==AREA_HANDOFF?"Break the marked pots with your sword to find the prize.":"Search the marked pots. Press A beside one or break it with your sword.");
+   break;
+  case HQ_HUNT:
+   p=cat(p,"Defeat ");p=num(p,MAX(0,(int)q->quota-q->count));
+   p=cat(p,repeat?" more foes in ":" foes in ");p=num(p,(q->timer+59)/60);
+   p=cat(p," seconds. Stay in this clearing.");
+   break;
+  case HQ_SCAV:
+   if(q->mode==2)p=cat(p,"Equip the Mole Mitts. Hold their button at the soil marked by the gold glint.");
+   else if(q->mode==1)p=cat(p,"Cut the brush marked by the glint with your sword.");
+   else p=cat(p,"Follow the moving glint and touch it before time runs out.");
+   break;
+  case HQ_STEALTH:
+   p=cat(p,"Reach the far gold seal. Keep to the watchers' sides or wait behind a wall until they turn.");
+   break;
+  case HQ_CARRY:
+   p=cat(p,"Press A to lift the pot. Clear both ambushes, then press A at the receiver. Press R to throw the pot onto dry ground and free your hands.");
+   break;
+  case HQ_COURIER:{
+   bool8 forest=q->target_area==AREA_FOREST;
+   if(forest){
+    p=cat(p,"Take the Drain's left ladder. Find the messenger at the Forest entrance (");
+    p=num(p,cell_x(q->target_cell)+1);p=cat(p,",");p=num(p,cell_y(q->target_cell)+1);p=cat(p,").");
+   }else{
+    p=cat(p,"Take the Drain's right ladder. Find the messenger at the Cream entrance in ");
+    *p++='A'+q->target_cell%CC_WIDTH;*p=0;p=num(p,q->target_cell/CC_WIDTH+1);p=cat(p,".");
+   }
+   p=cat(p," Press A to deliver the parcel.");
+   break;}
+  case HQ_BLOCKS:
+   if(handoff_puzzle(gHandoffPuzzleIndex)->kind)
+    p=cat(p,"Face a block and press A to push. Striped blocks slide along their stripes. Reach the gold square. Select resets the board.");
+   else p=cat(p,"Face a block and press A to push it onto the matching square. Select resets the board.");
+   break;
+  default:return;
+ }
+ if(!repeat){
+  p=cat(p,"|Failure costs ");
+  p=cat(p,q->stake==0?"nothing":q->stake==1?"up to 50 gilt":q->stake==2?"up to 100 gilt and half health":"up to 200 gilt, half health and a good charm. No charm means a curse");
+  cat(p,".");
+ }
+ say(message);
+}
+
 static void quest_start(int kind){
- HandoffQuest* q=&gHandoffState.quest;char msg[288];char* p;
+ HandoffQuest* q=&gHandoffState.quest;
  clear_bytes(q,sizeof(*q));q->kind=kind;q->state=1;q->difficulty=gHandoffState.difficulty;
  q->stake=q->difficulty<4?0:q->difficulty<8?1:q->difficulty<12?2:3;
  q->origin_area=AREA_HANDOFF;q->origin_cell=s.site;q->quota=kind==HQ_HUNT?7+rng_range(&s.rng,7):kind==HQ_POT?6:1;
@@ -566,8 +620,7 @@ static void quest_start(int kind){
    q->cargo_x=sx(found.x);q->cargo_y=sy(found.y);
   }else q->mode=0;
  }
- p=cat(msg,"Contract accepted. Failure costs ");p=cat(p,q->stake==0?"nothing":q->stake==1?"up to 50 gilt":q->stake==2?"up to 100 gilt and half health":"up to 200 gilt, half health and one good charm");
- p=cat(p,". ");cat(p,kind==HQ_POT?"Find the marked pot.":kind==HQ_HUNT?"Defeat the quota within 30 seconds.":kind==HQ_SCAV?"Find the glint: catch, cut, or dig it.":kind==HQ_STEALTH?"Reach the far seal without entering the watchers' gaze.":kind==HQ_CARRY?"Lift this pot with A, carry it to the receiver, and clear both ambushes. R throws it; recover it safely.":kind==HQ_COURIER?"Deliver the parcel to the messenger at the Forest entrance. Return for your prize.":"Push the blocks to match the reference. Select resets safely.");say(msg);
+ quest_guidance(q,FALSE);
  if(kind==HQ_HUNT)refill(4);
  if(kind==HQ_COURIER)q->cargo_held=1;
 }
@@ -587,7 +640,7 @@ static void menu_close(void){
 }
 static bool8 decode_site(int site,RegionalContentPlan* out){
  int region,cell;
- for(region=0;region<2;region++)for(cell=0;cell<25;cell++){
+ for(region=0;region<2;region++)for(cell=0;cell<(region?CC_ROOMS:CELLS);cell++){
   RegionalContentPlan p;if(!regional_content_get(region?AREA_CREAM:AREA_FOREST,cell,&p))continue;
   if(p.field_site==site||p.interior_site==site){if(out)*out=p;return TRUE;}
  }
@@ -605,7 +658,7 @@ static bool8 event_completable(int kind){
 }
 static bool8 regional_trials_ready(void){
  if((gCreamProgress.rewards&7)==7)return TRUE;
- for(int i=0;i<3;i++){int cell=gWorld.key_cell[i];if(cell>=25||!(gWorld.cells[cell].flags&CF_ITEM_TAKEN)||!(gWorld.myst_flags[cell]&MF_WON))return FALSE;}
+ for(int i=0;i<3;i++){int cell=gWorld.key_cell[i];if(cell>=CELLS||!(gWorld.cells[cell].flags&CF_ITEM_TAKEN)||!(gWorld.myst_flags[cell]&MF_WON))return FALSE;}
  return TRUE;
 }
 static void contract_next(void){
@@ -623,14 +676,14 @@ static void contract_next(void){
     graphs for each candidate stalled the ARM7 for dozens of video frames. */
  regional_content_reach_masks(reachable);
  for(int pass=0;pass<3&&chosen==255;pass++){
-  for(region=0;region<2;region++)for(cell=0;cell<25;cell++){
+  for(region=0;region<2;region++)for(cell=0;cell<(region?CC_ROOMS:CELLS);cell++){
    RegionalContentPlan p;int site=255;
    if(!(reachable[region]&(1u<<cell))||!regional_content_get(region?AREA_CREAM:AREA_FOREST,cell,&p))continue;
    if(kind==HC_ITEM){RegionalContentDiscovery d;regional_content_marks(p.area,p.cell,&d);if(p.interior_site!=RC_NONE&&p.fusion_color==RC_NONE&&d.cache.x&&d.cache.y)site=p.field_site;}
    else if(kind==HC_QUEST){HandoffQuest*q=&gHandoffState.quest;if(p.quest_kind&&(q->state==1||q->state==2)&&q->origin_area==p.area&&q->origin_cell==p.cell&&!HBIT(gHandoffState.completed,p.field_site))site=p.field_site;}
    else if(kind==HC_WAVE){if(p.has_wave)site=p.field_site;}
    else if(p.interior_site!=RC_NONE&&regional_content_door_open(p.area,p.cell)&&event_completable(p.event_kind)&&(p.event_kind!=HS_OBJECT_COURSE||handoff_objects_can_solve(p.mechanism_variant))&&(!HBIT(gHandoffState.completed,p.interior_site)||(kind==HC_BOSS&&pass>0))){
-    if(kind==HC_BOSS?(p.event_kind==HS_BOSS||(p.event_kind==HS_MINIBOSS&&p.stage>=2)):p.event_kind!=HS_BOSS)site=p.interior_site;
+    if(kind==HC_BOSS?(p.event_kind==HS_BOSS||(p.event_kind==HS_MINIBOSS&&(p.stage>=2||pass==2))):p.event_kind!=HS_BOSS)site=p.interior_site;
    }
    if(site!=255&&hash32(roll,site)%(++count)==0)chosen=site;
   }
@@ -675,15 +728,22 @@ void handoff_chain_text(char* out,int capacity){
  if(!handoff_chain_location(&area,&cell,NULL,NULL)){p=cat(p,gHandoffState.contract_state==2?"Four regional seals complete.":"Explore a region to discover the next seal.");}
  else{
   action=gHandoffState.contract_kind==HC_EVENT?"Solve the marked chamber":gHandoffState.contract_kind==HC_WAVE?"Clear the next field wave":gHandoffState.contract_kind==HC_BOSS?"Defeat the chamber guardian":gHandoffState.contract_kind==HC_QUEST?"Complete the local quest":"Open the marked gift cache";
-  p=cat(p,"Seal ");p=num(p,gHandoffState.contract_step+1);p=cat(p,"/4: ");p=cat(p,action);p=cat(p," in ");p=cat(p,area==AREA_FOREST?"Forest ":"Cream ");p=num(p,cell%5+1);p=cat(p,",");p=num(p,cell/5+1);cat(p,".");
+  p=cat(p,"Seal ");p=num(p,gHandoffState.contract_step+1);p=cat(p,"/4: ");p=cat(p,action);p=cat(p," in ");p=cat(p,area==AREA_FOREST?"Forest ":"Cream ");p=num(p,cell%(area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);p=cat(p,",");p=num(p,cell/(area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);cat(p,".");
  }
  for(int i=0;i<capacity-1;i++){out[i]=text[i];if(!text[i])return;}out[capacity-1]=0;
 }
 static void regional_hint(char* out,int capacity){
  char text[240],*p=text;int missing=-1;
- for(int i=0;i<3;i++){int c=gWorld.key_cell[i];if(c<25&&(!(gWorld.cells[c].flags&CF_ITEM_TAKEN)||!(gWorld.myst_flags[c]&MF_WON))){missing=i;break;}}
- if(missing>=0){int c=gWorld.key_cell[missing];p=cat(p,"A trial in Forest ");p=num(p,c%5+1);p=cat(p,",");p=num(p,c/5+1);p=cat(p,missing==0?" holds the seeds for cracked stone.":missing==1?" holds the flame for silk and brush.":" holds the cape for the broken path.");cat(p," Its chamber must be won and its gift claimed.");}
- else if((gCreamProgress.rewards&7)!=7){int i=0;while(i<3&&(gCreamProgress.rewards&(1<<i)))i++;int n=gCreamWorld.reward_node[MIN(i,2)],c=cream_cell(n);p=cat(p,"Climb and explore Cream ");p=num(p,c%5+1);p=cat(p,",");p=num(p,c/5+1);cat(p,". A local trial offers another ascent tool. Ledges drop; climbing marks lead upward.");}
+ for(int i=0;i<3;i++){int c=gWorld.key_cell[i];if(c<CELLS&&(!(gWorld.cells[c].flags&CF_ITEM_TAKEN)||!(gWorld.myst_flags[c]&MF_WON))){missing=i;break;}}
+ if(missing>=0){int c=gWorld.key_cell[missing];p=cat(p,"A trial in Forest ");p=num(p,cell_x(c)+1);p=cat(p,",");p=num(p,cell_y(c)+1);p=cat(p,missing==0?" holds the seeds for cracked stone.":missing==1?" holds the flame for silk and brush.":" holds the cape for the broken path.");cat(p," Its chamber must be won and its gift claimed.");}
+ else if((gCreamProgress.rewards&7)!=7){
+  int i=0;while(i<CREAM_TRIAL_COUNT&&(gCreamProgress.rewards&(1<<i)))i++;
+  int node=gCreamWorld.reward_node[i],cell=cream_cell(node);
+  p=cat(p,cream_trial_name(i));p=cat(p," waits at Cream ");
+  *p++='A'+cell%CC_WIDTH;*p=0;p=num(p,cell/CC_WIDTH+1);
+  p=cat(p,cream_terrace(node)==CC_UPPER?" on the upper shelf.":" on the lower shelf.");
+  cat(p," Complete its task and open the chest for the ascent tool.");
+ }
  else{handoff_chain_text(text,sizeof(text));}
  for(int i=0;i<capacity-1;i++){out[i]=text[i];if(!text[i])return;}if(capacity>0)out[capacity-1]=0;
 }
@@ -778,7 +838,7 @@ static void fusion_hint(int index){
  if(!found){say("No one sent word from that part of the region yet. Explore and return.");return;}
  if(index<3){out=cat(out,card_traders_name(CARD_TRADER_GREEN+index));out=cat(out," waits in ");}
  else out=cat(out,index==3?"Bring the Flow gold half to the sealed chamber in ":"Bring left, middle and right gold halves to the statues in ");
- out=cat(out,p.area==AREA_FOREST?"Forest ":"Cream ");out=num(out,p.cell%5+1);out=cat(out,",");out=num(out,p.cell/5+1);out=cat(out,".");
+ out=cat(out,p.area==AREA_FOREST?"Forest ":"Cream ");out=num(out,p.cell%(p.area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);out=cat(out,",");out=num(out,p.cell/(p.area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);out=cat(out,".");
  if(index<3){out=cat(out," Requests ");out=cat(out,gTradingCards[card_traders_request(CARD_TRADER_GREEN+index)].name);cat(out,".");}
  say(message);
 }
@@ -856,6 +916,7 @@ enum { HA_DESK,HA_FUSER,HA_GOLD,HA_PORTAL,HA_TOKEN,HA_BLOCK_FREE,HA_BLOCK_H,
  HA_GREEN_HALF,HA_GREEN_1,HA_GREEN_2,HA_BLUE_HALF,HA_BLUE_1,HA_BLUE_2,HA_RED_HALF,HA_RED_1,HA_RED_2,HA_LEAF,HA_COUNT };
 static u16 sFieldTile __attribute__((section(".ewram_bss.handoff_field_tile")));
 static bool8 inside_hand(void){return gGame.area==AREA_HANDOFF;}
+#include "cream_trials.inc"
 static void paint_border(void){
  int x,y;room_clear(32,24,MT_CAVE_FLOOR0);
  for(y=0;y<24;y++)for(x=0;x<32;x++){
@@ -877,6 +938,36 @@ static void regional_theme(const RegionalContentPlan* p){
   if(mapped!=t)room_set(x,y,mapped);
  }
 }
+static const char* chamber_clue(void) {
+ switch(s.kind) {
+ case HS_ITEM: return "Press A at the relic to collect it.";
+ case HS_NPC: return "Press A at the keeper. A piece of heart costs ten gilt.";
+ case HS_FAIRY: return "Press A by the spring to restore your hearts.";
+ case HS_POTS: return "Find the gold-sealed jar. Face it and press R to lift it. The sealed jar reveals the chest.";
+ case HS_SWITCHES:
+  if(s.theme==1)return "Each plate flips its own light and the next light. Light all four.";
+  if(s.theme==2)return "Step on the plates left to right before the lights fade. A wrong step resets the row.";
+  return "Step on all four plates. The raised plates stay down after you touch them.";
+ case HS_MEMORY_SHOW: return "Watch which of the four plates lights up, in sequence. It repeats. Enter that sequence at the Recall chamber.";
+ case HS_MEMORY_INPUT: return gHandoffState.memory_known
+    ? "Step on plates in the order shown in the Learn chamber. A wrong plate resets your answer."
+    : "Find the Learn chamber and watch its four plates before you try this one.";
+ case HS_BLOCK_TEMPLATE: return "Face a block and press A to push. Match all three marked squares. Select resets the board.";
+ case HS_BLOCK_MAZE: return "Face a block and press A to push. Reach the goal mark. Select resets the board.";
+ case HS_TORCHES: return "Equip the Grail Lamp or Fire Rod and light the three censers. The final flame reveals the chest.";
+ case HS_CLEANUP:
+  if(s.theme==1)return "Use the Gust Jar to draw away the dust from each marked pile.";
+  return s.quota>6 ? "Use the Grail Lamp or Fire Rod on silk, then use the Gust Jar to clear the dust."
+                   : "Use the Grail Lamp or Fire Rod to burn every sheet of silk.";
+ case HS_WAVES: return "Defeat all three enemy waves to earn the chest. The south stairs are open if you need to retreat.";
+ case HS_SURVIVE: return "Stay alive until the siege ends. Roll past attackers and keep moving. The south stairs allow retreat.";
+ case HS_MINIBOSS: return "Draw the guard's swing, step aside, and strike its back during recovery.";
+ case HS_BOSS: return "Watch the guardian's attacks and strike its exposed face as it recovers.";
+ case HS_GOLD_GATE: return "Bring four gold seals. Press A at each brass seal stand to fit them. The reward opens once all four are fused.";
+ default: return NULL;
+ }
+}
+
 void handoff_build(int site,int kind,u32 seed){
  int i;RegionalContentPlan rp;bool8 regional=decode_site(site,&rp)&&site==rp.interior_site;
  clear_bytes(&r,sizeof(r));
@@ -889,6 +980,11 @@ void handoff_build(int site,int kind,u32 seed){
  s.board_x=7;s.board_y=8;s.site=CLAMP(site,0,255);s.kind=CLAMP(kind,0,HS_COUNT-1);s.seed=seed;s.clock=0;s.phase=0;s.count=0;s.quota=0;s.timer=0;s.plate=255;s.last_plate=255;s.memory_input=0;s.memory_show=0;s.exit=0;s.request=255;s.clean=0;s.switch_mask=0;s.cast_count=0;s.goal_spawned=0;s.prize=HBIT(gHandoffState.won,s.site);s.recipient_x=s.recipient_y=-1;
  rng_seed(&s.rng,hash32(seed,site+kind*257));
  tiles_load(TS_MYST);paint_border();
+ if(cream_trial_index()>=0) {
+  cream_trial_build();
+  HSET(gHandoffState.visited,s.site);room_build_solid();room_render();
+  return;
+ }
  if(board_kind()){
   int base=s.kind==HS_BLOCK_MAZE?768:s.kind==HS_QUEST_BLOCKS?(rng_range(&s.rng,2)?768:0):0;
   gHandoffPuzzleIndex=base+rng_range(&s.rng,base?760:768);
@@ -898,8 +994,8 @@ void handoff_build(int site,int kind,u32 seed){
   gHandoffBoardPlayer=handoff_puzzle(gHandoffPuzzleIndex)->entry;gHandoffPushes=0;gHandoffBoardSolved=finished();
  }
  if(s.kind==HS_POTS||s.kind==HS_QUEST_POT){
-  s.quota=6;for(i=0;i<6;i++){room_set(7+(i%3)*8,7+(i/3)*8,MT_CAVE_FLOOR_LIFT);room_set_overlay(7+(i%3)*8,7+(i/3)*8,MT_MYST_POT);}
   s.count=rng_range(&s.rng,6);
+  s.quota=6;for(i=0;i<6;i++){room_set(7+(i%3)*8,7+(i/3)*8,MT_CAVE_FLOOR_LIFT);room_set_overlay(7+(i%3)*8,7+(i/3)*8,i==s.count?MT_MYST_SEALED_POT:MT_MYST_POT);}
  }
  if(s.kind==HS_SWITCHES||s.kind==HS_MEMORY_SHOW||s.kind==HS_MEMORY_INPUT){
   for(i=0;i<4;i++)room_set_overlay(9+i*4,10,MT_MYST_SWITCH);
@@ -917,6 +1013,7 @@ void handoff_build(int site,int kind,u32 seed){
  if(s.prize)room_set_overlay(NODE_X,NODE_Y,MT_MYST_CHEST);
  if(s.kind==HS_TRAVERSAL){if(regional)handoff_mobility_build_regional(seed,rp.traversal_variant,site);else handoff_mobility_build(seed);}
  if(s.kind==HS_OBJECT_COURSE){if(regional)handoff_objects_build_regional(seed,rp.mechanism_variant);else handoff_objects_build(seed);}
+ if(chamber_clue()&&!board_kind())room_set_overlay(16,18,MT_MYST_LECTERN);
  if(regional)regional_theme(&rp);
  HSET(gHandoffState.visited,s.site);room_build_solid();room_render();
 }
@@ -932,6 +1029,8 @@ void handoff_enter(void){
  s.tile=sprite_load_sheet(SHEET_HANDOFF);
  if(FOOD(HF_FLEET))s.invulnerable=MAX(s.invulnerable,120);
  if(finished()){s.phase=9;materialize_goal();return;}
+ if(cream_trial_index()>=0){cream_trial_hint();return;}
+ if(board_kind()&&chamber_clue()){say(chamber_clue());return;}
  switch(s.kind){
  case HS_ITEM:case HS_NPC:s.phase=0;break;
  case HS_FAIRY:legacy_item_spawn(LI_FAIRY,sx(14),sy(11));legacy_item_spawn(LI_FAIRY,sx(18),sy(11));break;
@@ -1045,7 +1144,11 @@ void handoff_tool_box(int kind,int x0,int y0,int x1,int y1){
  if(s.kind==HS_CLEANUP||s.kind==HS_TORCHES)for(i=0;i<s.quota;i++){
   int x=sx(s.kind==HS_TORCHES?8+i*8:7+(i%4)*6),y=sy(s.kind==HS_TORCHES?10:7+(i/4)*5);
   bool8 correct=s.kind==HS_TORCHES?(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE):(i<6&&s.theme!=1)?(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE):(kind==LE_HIT_GUST_SMALL||kind==LE_HIT_GUST_BIG);
-  if(correct&&x>=x0-8&&x<=x1+8&&y>=y0&&y<=y1+14)s.clean&=~(1u<<i);
+  if((s.clean&(1u<<i))&&correct&&x>=x0-8&&x<=x1+8&&y>=y0&&y<=y1+14){
+   s.clean&=~(1u<<i);
+   if(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE)room_fire_feedback(x,y-8);
+   else room_web_gust_feedback(x,y-6);
+  }
  }
  if(q->state==2&&q->kind==HQ_SCAV&&q->origin_cell==s.site){
   int x=q->cargo_x,y=q->cargo_y;bool8 correct=q->mode==2?kind==HTOOL_DIG:q->mode==1?kind==LE_HIT_SWORD:FALSE;
@@ -1076,7 +1179,7 @@ static void draw_prop(int frame,int x,int y,int priority){
  draw_sprite(x-8-gCamX,y-16-gCamY,SHEET_HANDOFF,s.tile,frame,0,priority,PAL_OBJ_FX);
 }
 static int plate_at(void){
- int i;if(!gPlayer||PX(gPlayer->z)>1)return 255;
+ int i;if(!gPlayer||gPlayer->z||gPlayer->state==PS_JUMP||gPlayer->state==PS_FALL)return 255;
  for(i=0;i<4;i++)if(near(sx(9+i*4),sy(10),9))return i;
  return 255;
 }
@@ -1088,7 +1191,7 @@ static void memory_tick(void){
   if(t==(int)gHandoffState.memory_length*60){gHandoffState.memory_known=1;sfx_play(SFX_SECRET);}
  }else if(s.kind==HS_MEMORY_INPUT&&!finished()&&gHandoffState.memory_known){
   if(plate!=255&&plate!=s.last_plate){
-   if(plate==gHandoffState.memory_code[s.memory_input]){s.memory_input++;sfx_play(SFX_KEY);if(s.memory_input>=gHandoffState.memory_length)finish();}
+   if(plate==gHandoffState.memory_code[s.memory_input]){s.memory_input++;room_plate_press_feedback(sx(9+plate*4),sy(10)-6);if(s.memory_input>=gHandoffState.memory_length)finish();}
    else{s.memory_input=0;sfx_play(SFX_BUMP);}
   }
  }
@@ -1096,14 +1199,22 @@ static void memory_tick(void){
 }
 static void switch_tick(void){
  int p=plate_at();
+ if(s.theme==2&&s.timer&&!--s.timer&&!finished()){
+  s.count=s.switch_mask=0;
+  for(int i=0;i<4;i++)room_change_overlay(9+i*4,10,MT_MYST_SWITCH);
+ }
  if(p!=255&&p!=s.last_plate&&!finished()){
   if(s.theme==0)s.switch_mask|=1<<p;
   else if(s.theme==1)s.switch_mask^=(1<<p)|(1<<((p+1)&3));
-  else{if(p==s.count){s.count++;s.timer=180;if(s.count==4)s.switch_mask=15;}else{s.count=0;sfx_play(SFX_BUMP);}}
+  else{
+   if(p==s.count){s.count++;s.timer=180;}
+   else{s.count=s.timer=0;sfx_play(SFX_BUMP);}
+   s.switch_mask=(1<<s.count)-1;
+  }
   for(int i=0;i<4;i++)room_change_overlay(9+i*4,10,s.switch_mask&(1<<i)?MT_MYST_SWITCH_DOWN:MT_MYST_SWITCH);
-  sfx_play(SFX_MENU);if(s.switch_mask==15)finish();
+  if(s.theme!=2||s.count)room_plate_press_feedback(sx(9+p*4),sy(10)-6);
+  if(s.switch_mask==15)finish();
  }
- if(s.theme==2&&s.timer){s.timer--;if(!s.timer)s.count=0;}
  s.last_plate=p;
 }
 static bool8 watcher_sees(int wx,int wy,int face){
@@ -1123,8 +1234,18 @@ bool8 handoff_try_interact(void){
   }else card_traders_explain(CARD_TRADER_GREEN+MIN(2,s.visited_courier));return TRUE;
  }
  if(!inside_hand())return FALSE;
+ if(cream_trial_index()>=0) {
+  if(gPlayer->state!=PS_NORMAL || gPlayer->z)return FALSE;
+  if(s.prize&&near(sx(NODE_X),sy(NODE_Y),22)){claim();return TRUE;}
+  if(near(sx(16),sy(CREAM_TRIAL_CLUE_Y),26)){cream_trial_hint();return TRUE;}
+  return FALSE;
+ }
  if(s.kind==HS_TRAVERSAL)return handoff_mobility_interact();
- if(s.kind==HS_OBJECT_COURSE)return FALSE;
+ if(s.kind==HS_OBJECT_COURSE)return handoff_objects_hint();
+ if(!board_kind()&&near(sx(16),sy(18),20)){
+  const char* clue=chamber_clue();
+  if(clue){say(s.prize?"The trial is won. Press A at the chest to claim its gift.":clue);return TRUE;}
+ }
  if(s.kind==HS_HUB){
   if(gHandoffState.inn_reward&&near(sx(12),sy(10),22)){int item=gHandoffState.inn_reward;gHandoffState.inn_reward=0;room_change_overlay(12,10,MT_MYST_CHEST_OPEN);give(item);sfx_play(SFX_CHEST);return TRUE;}
   static const u8 service[8]={HM_DRAFT,HM_INN,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT};
@@ -1177,7 +1298,7 @@ bool8 handoff_try_interact(void){
    if(q->wave<2||enemies_alive()){say("Keep the pot safe until both ambushes are clear.");return TRUE;}
    q->cargo_held=0;gPl.carry=CARRY_NONE;gPlayer->state=PS_NORMAL;quest_win();say("Not a crack. A careful delivery earns its keep.");return TRUE;}
  }
- if(q->kind==HQ_COURIER&&q->state==2&&s.kind==HS_QUEST_COURIER&&near(sx(8),sy(17),24)){say("Take the parcel to the messenger at the Forest entry. The Compass marks their location.");return TRUE;}
+ if(q->kind==HQ_COURIER&&q->state==2&&s.kind==HS_QUEST_COURIER&&near(sx(8),sy(17),24)){quest_guidance(q,TRUE);return TRUE;}
  if(q->state==4&&q->origin_cell==s.site&&near(sx(8),sy(17),24)){quest_start(q->kind);return TRUE;}
  return FALSE;
 }
@@ -1226,6 +1347,7 @@ void handoff_update(void){
   if(s.kind==HS_POCKET&&(s.site<RC_INTERIOR_BASE||s.site>=128)){s.request=HS_HUB;return;}
   s.exit=1;return;
  }
+ if(cream_trial_index()>=0){cream_trial_update();return;}
  if(s.kind==HS_TRAVERSAL){handoff_mobility_update();return;}
  if(s.kind==HS_OBJECT_COURSE){handoff_objects_update();if(handoff_objects_complete()&&!finished()){HSET(gHandoffState.completed,s.site);give(random_reward(1));sfx_play(SFX_CHEST);handoff_notify(HN_EVENT,AREA_HANDOFF,s.site,0);}return;}
  if(q->state==1&&!textbox_active())q->state=2;
@@ -1253,13 +1375,17 @@ void handoff_update(void){
  if(s.kind==HS_WAVES||s.kind==HS_ARENA||s.kind==HS_SURVIVE||s.kind==HS_POCKET||(s.kind==HS_PORTAL&&s.site>=RC_INTERIOR_BASE&&s.site<128)){
   if(s.kind==HS_SURVIVE&&s.timer&&!--s.timer)finish();
   if(!s.cadence&&(!finished()||(s.prize&&(s.site<160||s.site>162))||s.kind==HS_ARENA)){
-   if(!gHandoffState.remaining[s.site]&&s.kind!=HS_SURVIVE){
+   if(!gHandoffState.remaining[s.site]&&s.kind!=HS_SURVIVE&&enemies_alive()==0){
     if(s.kind==HS_ARENA){gHandoffState.wave[s.site]++;if(gHandoffState.wave[s.site]==5&&!FOOD(HF_FLEET)){give(HANDOFF_FLEET);say("Five waves. A golden croissant grants Fleet: brief safety on entering each room.");}if(!finished())finish();wave_begin();}
     else if(gHandoffState.wave[s.site]>=3)finish();
     else{gHandoffState.wave[s.site]++;wave_begin();}
    }
    /* Cleared challenge rooms never repopulate after prize collection. */
-   if(enemies_alive()<MIN(3,s.wave_target))refill(MIN(3,s.wave_target));
+   if(!finished()||s.kind==HS_ARENA){
+    int target=MIN(3,s.wave_target);
+    if(s.kind!=HS_SURVIVE&&s.kind!=HS_ARENA)target=MIN(target,gHandoffState.remaining[s.site]);
+    if(enemies_alive()<target)refill(target);
+   }
   }
  }
  s.cadence=(s.cadence+1)%20;
@@ -1279,7 +1405,9 @@ void handoff_draw(void){
   for(i=0;i<8;i++)draw_prop(HA_DESK,sx(sDesk[i][0]),sy(sDesk[i][1]),1);
   draw_prop(HA_FUSER,sx(5),sy(5),1);draw_prop(HA_PORTAL,sx(25),sy(5),1);
  }
- if(s.kind==HS_MEMORY_SHOW||s.kind==HS_MEMORY_INPUT)for(i=0;i<4;i++)if((s.kind==HS_MEMORY_SHOW&&s.memory_show==i)||(s.kind==HS_MEMORY_INPUT&&i==s.memory_input-1))draw_prop(HA_TOKEN,sx(9+i*4),sy(10)-2,1);
+ if(s.kind==HS_MEMORY_SHOW&&s.memory_show<4)draw_prop(HA_TOKEN,sx(9+s.memory_show*4),sy(10)-2,1);
+ if(s.kind==HS_MEMORY_INPUT&&s.memory_input)
+  draw_prop(HA_TOKEN,sx(9+gHandoffState.memory_code[s.memory_input-1]*4),sy(10)-2,1);
  if(board_kind()){
   const HandoffPuzzle*p=handoff_puzzle(gHandoffPuzzleIndex);
   for(i=0;i<3;i++)draw_prop(HA_BLOCK_FREE+p->axes[i],sx(BOARD_X+gHandoffBoardBlocks[i]%5),sy(BOARD_Y+gHandoffBoardBlocks[i]/5),1);

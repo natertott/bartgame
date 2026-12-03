@@ -5,13 +5,13 @@ Hero navigation/facing/standing and the selected new-run seed are disclosed
 fixtures. Every trial completion, earned tool, equipment change, gate reaction,
 climb/fall/cave transition and enemy HP change comes from real game input.
 No inventory grant, player health, enemy state/health, completion, terrain,
-VRAM, palette or framebuffer is assigned during progression. The optional
-wall probe branches from that run with disclosed inventory and enemy-position
-fixtures and restores the pre-probe emulator state. A separate cold core
+VRAM, palette or framebuffer is assigned during progression. The Cape bypass
+and optional wall probes branch from the run with disclosed fixtures and restore
+the pre-probe emulator state. A separate cold core
 replays SRAM produced by the summit victory. Navigation fixtures select the
 approaches to the tested mechanics.
 
-Use --stop-after-long-drop --seed 5 or --seed 1432 to qualify the3/4-row falls.
+Use --stop-after-long-drop to qualify the chosen seed’s two- or three-row fall.
 """
 from pathlib import Path
 import sys,ctypes as C,json,hashlib,struct,argparse,atexit,subprocess,re
@@ -120,10 +120,41 @@ def review_exception(kind,value,tb):
  fatal_errors.append(str(value));sys.__excepthook__(kind,value,tb)
 sys.excepthook=review_exception
 def save_report():
- (out/'report.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,seed=args.seed,scope_complete=review_complete,errors=fatal_errors,handoff_completed_offset=completed_offset,harness_sha256=harness_sha256,assets_header_sha256=hashlib.sha256((bundle/'assets.h').read_bytes()).hexdigest(),final=core_status(),sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),limitations='Navigation fixtures select hero position, standing state and facing. Seed and erased in-memory SRAM are explicit start fixtures. All equipment choices and tools/rewards/combat use real input. The optional wall probe temporarily masks the owned Bracelet bit and positions an existing enemy, then restores its snapshot. No enemy HP/state, inventory grants, player health, completion, gates, terrain, palette, VRAM or framebuffer writes.'),indent=2))
+ (out/'report.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,seed=args.seed,scope_complete=review_complete,errors=fatal_errors,handoff_completed_offset=completed_offset,harness_sha256=harness_sha256,assets_header_sha256=hashlib.sha256((bundle/'assets.h').read_bytes()).hexdigest(),final=core_status(),sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),limitations='Navigation fixtures select hero position, standing state and facing. Seed and erased in-memory SRAM are explicit start fixtures. Equipment choices and tools/rewards/combat use real input. The isolated Cape test adds one item bit to simulate inherited gear. The optional wall probe temporarily masks the owned Bracelet bit and positions an existing enemy. Both restore their snapshots. No enemy HP/state, player health, completion, gates, terrain, palette, VRAM or framebuffer writes.'),indent=2))
 atexit.register(save_report)
 def return_from_trial():
  tp(c,16*16+8,21*16+14);P.run(c,3);drive('DOWN',100,lambda:status(c)['area']!=4);return dismiss()
+
+def trial_overlay(x,y):
+ return P.r16(c,P.sym('gRoom')+2+32*32*2+(y*32+x)*2)&0xffff
+
+def probe_trial_cape():
+ before=c.save_raw_state()
+ if before is None:raise RuntimeError('mGBA could not snapshot the Cream shutter approach')
+ jumps=[]
+ try:
+  P.w8(c,gp()+8,P.r8(c,gp()+8)|8)
+  fixtures.append(dict(kind='isolated shutter probe adds Cape ownership to simulate inherited gear'))
+  equip(0x14,'A')
+  for x in (15*16+8,16*16+8):
+   tp(c,x,15*16+6);face(0);P.run(c,3)
+   P.hold(c,['UP','A'],1)
+   states=[status(c)['actor']]
+   for _ in range(45):
+    P.hold(c,'UP',1);states.append(status(c)['actor'])
+   jumps.append(dict(x=x,highest=max(a['z'] for a in states),nearest=min(a['y'] for a in states)))
+  check('inherited Cape jumps meet the wall at both shutter halves',
+        all(j['highest']>0 and j['nearest']>=14*16 for j in jumps)
+        and not task_done(160) and not (reward()&1),jumps)
+ finally:
+  if not c.load_raw_state(before):raise RuntimeError('mGBA could not restore the Cream shutter approach')
+
+def claim_trial(which):
+ tp(c,16*16+8,15*16+14);P.run(c,3)
+ drive('UP',90,lambda:status(c)['actor']['y']<=12*16+14)
+ face(0);P.press(c,'A',2,12)
+ check('trial%d chest grants the actual tool'%(which+1),bool(reward()&(1<<which)),core_status())
+ shot(c,'trial%d-claimed'%(which+1));dismiss()
 
 def available_tokens():
  m=P.r8(c,gp()+8);return (1 if m&2 else 0)|(2 if m&4 else 0)|(4 if m&8 and owned(0x12) else 0)
@@ -264,7 +295,7 @@ def use_gate(n,i,e):
  r=P.sym('gCreamRoom');cx=P.r8(c,r+3);t=n&1;wy=6 if t else 19;other=e.target//2
  if e.kind==1:
   wy=walk_lane(n,e.target)
-  left=other%5<(n//2)%5;px=40 if left else 472;py=wy*16+14;f=3 if left else 1;gx=1 if left else 30;gy=wy
+  left=other%G.WIDTH<(n//2)%G.WIDTH;px=40 if left else 472;py=wy*16+14;f=3 if left else 1;gx=1 if left else 30;gy=wy
  elif e.kind==4:
   px=112;py=(wy+1)*16+14;f=0;gx=6;gy=wy
  elif e.kind==2:
@@ -291,7 +322,7 @@ def edge(n,i):
  # Idling at a just-climbed rock crest needlessly exposes Bloom to its enemies.
  if e.kind!=2 or target==cell:P.run(c,26)
  if e.kind==1:
-  left=target%5<cell%5;tp(c,20 if left else 492,walk_lane(n,e.target)*16+14);drive('LEFT' if left else 'RIGHT',100,lambda:P.r8(c,P.sym('gCreamNode'))==e.target and status(c)['state']==1)
+  left=target%G.WIDTH<cell%G.WIDTH;tp(c,20 if left else 492,walk_lane(n,e.target)*16+14);drive('LEFT' if left else 'RIGHT',100,lambda:P.r8(c,P.sym('gCreamNode'))==e.target and status(c)['state']==1)
  elif e.kind==2:
   if e.flags & G.WALL_FACE:
    tp(c,*wall_approach());face(0)
@@ -329,8 +360,8 @@ def edge(n,i):
    if images:images[0].save(out/'local-drop.gif',save_all=True,append_images=images[1:],duration=33,loop=0,optimize=False)
    (out/'local-drop.json').write_text(json.dumps(dict(takeoff_y=physical_takeoff,fixture_start_y=takeoff_y,frames=[st for st,im in samples]),indent=2));local_drop_proved=True
   if e.flags&1:
-   samples=active_capture;active_capture=None;span=target//5-cell//5;cells=list(dict.fromkeys(st['cell'] for st,im in samples))
-   check('long drop renders every intervening actual room',cells==list(range(cell,target+1,5)),dict(span=span,cells=cells))
+   samples=active_capture;active_capture=None;span=target//G.WIDTH-cell//G.WIDTH;cells=list(dict.fromkeys(st['cell'] for st,im in samples))
+   check('long drop renders every intervening actual room',cells==list(range(cell,target+1,G.WIDTH)),dict(span=span,cells=cells))
    check('long drop physically lands on its requested terrace',P.r8(c,P.sym('gCreamNode'))==e.target and P.actor(c,0)['z']==0 and status(c)['area']==3,dict(target=e.target,landed=core_status()))
    shot(c,'long-drop-landed')
    images=[im for st,im in samples]
@@ -357,12 +388,17 @@ def go(goal):
  for n,i in shortest(goal,available_tokens()):edge(n,i)
 def mission(which):
  go(w.reward_node[which]);r=P.sym('gCreamRoom')+68+(w.reward_node[which]&1)*24+22;mx,my=P.r8(c,r),P.r8(c,r+1)
- tp(c,mx*16+8,my*16+22);P.run(c,26);P.press(c,'A',2,6)
+ tp(c,mx*16+8,my*16+22);P.run(c,3);P.press(c,'A',2,6)
+ clue=out/('trial%d-clue.png'%(which+1))
  for _ in range(800):
-  if status(c)['area']==4 and status(c)['state']==1 and not status(c)['text']:break
-  if status(c)['text']:P.press(c,'A',2,6)
+  current=status(c)
+  if current['area']==4 and current['state']==1 and not current['text']:break
+  if current['text']:
+   if current['area']==4 and not clue.exists():P.run(c,150);P.snap(c,str(clue))
+   P.press(c,'A',2,6)
   else:P.run(c,3)
  check('real task%d opens'%(which+1),status(c)['area']==4,core_status());shot(c,'trial%d-enter'%(which+1))
+ if status(c)['area']!=4:raise AssertionError(('trial entrance stalled',which,core_status()))
 def enemies():return [(i,P.actor(c,i)) for i in range(1,96) if P.r8(c,P.sym('gActors')+i*64)==2]
 def task_done(site):return bool(P.r8(c,P.sym('gHandoffState')+completed_offset+(site>>3))&(1<<(site&7)))
 
@@ -372,8 +408,7 @@ def combat(kind,limit=600):
   if task_done(161 if kind=='trial2-wave' else 162):break
   es=enemies()
   if not es:
-   P.run(c,10)
-   if not enemies():break
+   P.run(c,24)
    continue
   i,e=es[0];hp=e['hp'];x,y=e['x'],e['y'];f=e['facing']
   if e['type']==16 and e['state']!=7:
@@ -429,16 +464,38 @@ for _ in range(800):
 check('Drain ascent re-enters the same generated Cream',status(c)['area']==3 and P.r8(c,P.sym('gCreamNode'))==w.entry_node,status(c))
 if args.panoramas:panorama('healthy-room')
 mission(0)
-# Solve whichever of the three generated four-switch rules was selected.
-for plate in (0,1,2,3,0,2):
- tp(c,(9+plate*4)*16+8,10*16+14);P.run(c,4)
-# No completion memory is assigned: the actual switch inputs set the result.
+tp(c,16*16+8,15*16+14);P.run(c,4);P.hold(c,'UP',48);P.press(c,'A',2,8)
+check('sealed trial shutter stops walking and refuses premature reward',
+      status(c)['actor']['y']>=14*16 and not task_done(160) and not (reward()&1),core_status())
+probe_trial_cape()
+check('south trial stairs stay usable while the shutter is locked',
+      return_from_trial() and not task_done(160) and not (reward()&1),core_status())
+mission(0)
+first_rune=DEFS['MT_MYST_CREAM_RUNE_SUN']
+order=[trial_overlay(x,19)-first_rune for x in range(14,18)]
+check('the four authored floor marks show the complete order',sorted(order)==[0,1,2,3],order)
+def press_trial_plate(plate):
+ tp(c,(10+plate*4)*16+8,17*16+12);P.run(c,3)
+ P.hold(c,'UP',10);P.run(c,3)
+press_trial_plate(order[0])
+check('correct pressure plate latches visibly',
+      trial_overlay(10+order[0]*4,16)==DEFS['MT_MYST_SWITCH_DOWN'])
+press_trial_plate(order[2])
+check('wrong pressure plate clears the circuit without completing',
+      not task_done(160) and all(trial_overlay(10+i*4,16)==DEFS['MT_MYST_SWITCH'] for i in range(4)))
+for plate in order:press_trial_plate(plate)
+check('reading and walking the shown sequence opens the shutter',task_done(160) and not (reward()&1),core_status())
 shot(c,'trial1-switches-finished');return_from_trial()
+check('leaving the cleared room without opening its chest grants nothing',not (reward()&1),core_status())
+mission(0);claim_trial(0);return_from_trial()
 check('first real trial earns Blightseeds',bool(reward()&1) and owned(7) and bool(P.r8(c,gp()+8)&2),core_status());shot(c,'earned-bombs');equip(7,'A')
 
-mission(1);combat('trial2-wave');return_from_trial();check('second real trial earns Lamp',bool(reward()&2) and bool(P.r8(c,gp()+8)&4),core_status());shot(c,'earned-lamp')
+mission(1);combat('trial2-wave')
+check('all three wicks latch only after the waves are finished',
+      not enemies() and all(trial_overlay(12+i*4,14)==DEFS['MT_MYST_CREAM_SIGNAL_LIT'] for i in range(3)))
+claim_trial(1);return_from_trial();check('second real trial earns Lamp',bool(reward()&2) and bool(P.r8(c,gp()+8)&4),core_status());shot(c,'earned-lamp')
 if args.panoramas:panorama('sick-room')
-mission(2);combat('trial3-darknut');return_from_trial();check('third real trial earns Cape and Pacci',reward()==7 and owned(0x12) and bool(P.r8(c,gp()+8)&8),core_status());shot(c,'earned-cape-pacci')
+mission(2);combat('trial3-darknut');claim_trial(2);return_from_trial();check('third real trial earns Cape and Pacci',reward()==7 and owned(0x12) and bool(P.r8(c,gp()+8)&8),core_status());shot(c,'earned-cape-pacci')
 go(w.goal_node);check('real route reaches peak with three earned gifts',status(c)['area']==3 and P.r8(c,P.sym('gCreamNode'))==w.goal_node,core_status());shot(c,'peak-real-arrival')
 if 'TT_CREAM_WALL' in DEFS:
  check('real summit route uses a rock face',wall_steps>0,dict(wall_steps=wall_steps))

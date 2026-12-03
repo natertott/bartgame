@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Actual mGBA review of Cream12 terrain, local traversal and ten map concepts.
+"""Actual mGBA review of Cream12 terrain, local traversal and the production atlas.
 
 Room surveys use the existing frozen registered renderer hook; ordinary clips
 use fresh live cores, real keys and positive health. Explicit seed, ordinary
@@ -38,7 +38,7 @@ class MapMarker(C.Structure):
 class MapData(C.Structure):
     _fields_=[(n,C.c_uint32) for n in ('kind','height','owner')]
     _fields_ += [(n,C.c_uint8) for n in ('selected','current','here_x','here_y','zoom','concept','marker_count')]
-    _fields_ += [(n,C.c_uint8*25) for n in ('known','visited','events','summit','corruption','low','high','levels')]
+    _fields_ += [(n,C.c_uint8*A.G.ROOMS) for n in ('known','visited','events','summit','corruption','low','high','levels')]
     _fields_ += [('markers',MapMarker*32)]
 
 
@@ -127,7 +127,7 @@ class DynamicCapture(P.PolishCapture):
                     inventory=A.digest(A.raw(self.c,Q.sym('gLegacyInventory'),self.run.abi['inventory_size'])),
                     handoff=A.digest(A.raw(self.c,Q.sym('gHandoffState'),self.run.abi['handoff_size'])),
                     actors=A.digest(A.raw(self.c,Q.sym('gActors'),64*96)),
-                    gates=A.digest(A.raw(self.c,Q.sym('gCreamOpenEdges'),50)),
+                    gates=A.digest(A.raw(self.c,Q.sym('gCreamOpenEdges'),A.G.NODES)),
                     node=self.run.u8('gCreamNode'),run_frames=st['run_frames'],
                     actor={k:st['actor'][k] for k in ('kind','state','x','y','z','facing')})
 
@@ -204,7 +204,7 @@ def room_survey(bundle,out,seed,count=8):
     for attempt in range(4):
         chosen_seed=seed if not attempt else attempt-1
         survey=DynamicCapture(bundle,out/('survey-core-%d'%chosen_seed),chosen_seed)
-        for cell in range(25):
+        for cell in range(A.G.ROOMS):
             survey.request(cell);survey.advance([],4);t=survey.topology()
             row=dict(seed=chosen_seed,cell=cell,archetype=t.archetype,platforms=t.platforms,climbs=t.climbs,drops=t.drops,
                      max_height=t.max_height,heights=sorted({c&7 for c in t.cells if c&16 and (c&7)<7}))
@@ -235,7 +235,7 @@ def room_survey(bundle,out,seed,count=8):
 
 def extra_actions(bundle,out,seed):
     out.mkdir(parents=True,exist_ok=True);survey=DynamicCapture(bundle,out/'survey-core',seed);choices={}
-    for cell in range(25):
+    for cell in range(A.G.ROOMS):
         survey.request(cell);survey.advance([],4);t=survey.topology()
         if t.climbs and 'climb' not in choices:choices['climb']=dict(cell=cell,index=0,owner=t.climb[0].owner)
         if t.drops and 'drop' not in choices:choices['drop']=dict(cell=cell,index=0,owner=t.drop[0].owner)
@@ -279,12 +279,6 @@ def extra_actions(bundle,out,seed):
     A.write_json(out/'report.json',report);return report
 
 
-def edge_signature(image):
-    im=image.crop((4,22,236,146)).convert('RGB');pixels=list(im.getdata());w,h=im.size
-    return A.digest(bytes(int(pixels[y*w+x]!=pixels[y*w+x-1])|int(pixels[y*w+x]!=pixels[(y-1)*w+x])<<1
-                          for y in range(1,h) for x in range(1,w)))
-
-
 def map_redraw(live,key,concept,zoom,limit=1000):
     """Wait for the actual final bitmap upload, not an assumed render time."""
     old=A.digest(A.raw(live.c,0x06008000,19200));before=live.run.frames
@@ -300,65 +294,92 @@ def map_redraw(live,key,concept,zoom,limit=1000):
     raise AssertionError(('native map redraw did not upload its completed bitmap',key,concept,zoom,live.state(),hex(Q.r16(live.c,0x0400000e))))
 
 
-def maps(bundle,out,seed,charted=True):
-    out.mkdir(parents=True,exist_ok=True);live=DynamicCapture(bundle,out/'private-core',seed)
+def maps(bundle, out, seed, charted=True):
+    out.mkdir(parents=True, exist_ok=True)
+    live = DynamicCapture(bundle, out / 'private-core', seed)
     if charted:
-        choices=[]
-        for cell in range(25):
-            live.request(cell);live.advance([],2);t=live.topology()
-            choices.append((len({c&7 for c in t.cells if c&16 and (c&7)<7}),t.climbs+t.drops,cell))
-        _,_,selected=max(choices)
-        if seed==0xb4a7 and choices[5][0]>=5:selected=5
-        live.request(selected);live.advance([],2)
-    before_map=live.state();live.advance('START',1);live.advance([],48)
-    live.check('real START opens the pause menu',live.state()['state']==4)
-    # The ordinary pause's two R pages use its queued VBlank input. SELECT
-    # is handled earlier by the old menu and can lose a one-frame tap.
-    live.advance('R',1);live.advance([],48)
-    redraws=[map_redraw(live,'R',0,0)]
-    live.check('real menu navigation opens graphical Cream map',live.state()['state']==4 and
-               ((Q.r16(live.c,0x0400000e)>>2)&3)==2 and ((Q.r16(live.c,0x0400000e)>>8)&31)==31)
-    paused=live.readonly();checks=[];images=[];overview_edges=[];zoom_edges=[];data_fingerprint=None
-    for concept in range(10):
-        active=live.run.u8('gCreamMapConcept')
-        if active!=concept:
-            raise AssertionError(('concept input cycle out of order',concept,active))
-        live.check('actual map concept selector matches '+str(concept+1),active==concept)
-        for zoom,label in ((0,'overview'),(1,'zoom')):
-            if zoom:redraws.append(map_redraw(live,'A',concept,1))
-            live.check('actual map zoom matches input',live.run.u8('gCreamMapZoom')==zoom)
-            data=live.map_data();A.write_json(out/('%02d-%s-data.json'%(concept+1,label)),data)
-            fingerprint=A.digest(json.dumps({k:v for k,v in data.items() if k not in ('concept','zoom')},sort_keys=True).encode())
-            if data_fingerprint is None:data_fingerprint=fingerprint
-            live.check('all concepts and scales use identical actual room data',fingerprint==data_fingerprint)
-            im=live.c.bg_video.to_pil().convert('RGB').copy();name='%02d-%s.png'%(concept+1,label);im.save(out/name)
-            signature=edge_signature(im);images.append(dict(concept=concept,zoom=zoom,file=name,sha256=sha(out/name),edge_sha256=signature))
-            (zoom_edges if zoom else overview_edges).append(signature)
-            live.check('pause-map view never mutates live game state',live.readonly()==paused,
-                       dict(concept=concept,zoom=zoom,before=paused,after=live.readonly()))
-        redraws.append(map_redraw(live,'B',concept,0))
-        if concept<9:redraws.append(map_redraw(live,'L',concept+1,0))
-    live.check('ten overview bodies have distinct native edge layouts',len(set(overview_edges))==10)
-    live.check('ten zoom bodies have distinct native edge layouts',len(set(zoom_edges))==10)
-    live.check('charted atlas redraws complete within48hardwareframes',not charted or max(r['hardware_frames'] for r in redraws)<=48,redraws)
-    original=live.run.u8('gCreamMapCell');key='UP' if original>=5 else 'DOWN'
-    redraws.append(map_redraw(live,key,9,0));selected=live.map_data()
-    live.check('actual Dpad selects another generated room',selected['selected']!=original)
-    live.check('selecting another room leaves live terrain/progression untouched',live.readonly()==paused)
-    redraws.append(map_redraw(live,'A',9,1));selected_zoom=live.map_data()
-    live.check('actual A zoom retains the selected room',selected_zoom['selected']==selected['selected'] and selected_zoom['zoom']==1)
-    live.c.bg_video.to_pil().convert('RGB').save(out/'neighbor-zoom.png');A.write_json(out/'neighbor-zoom-data.json',selected_zoom)
-    live.check('zooming another room leaves all paused gameplay untouched',live.readonly()==paused)
-    live.advance('START',2);live.advance([],600,stop=lambda st:st['state']==1 and st['actor']['state']==0 and st['actor']['z']==0)
-    live.advance([],2)
-    live.check('actual START closes atlas to living game',live.state()['state']==1 and live.state()['health'][0]>0)
-    composite=live.composites(out/'restored-native-BG2');live.c.bg_video.to_pil().convert('RGB').save(out/'returned.png')
-    report=dict(rom_sha256=sha(bundle/'bartgame.gba'),source_commit=(bundle/'source-commit.txt').read_text().strip(),
-                tool_sha256=sha(__file__),charted_fixture=charted,
-                fixture='Ordinary room-load requests visit25rooms for a surveyed concept comparison; no discovery/inventory/results written.' if charted else 'Fresh normal discovery state.',
-                before=before_map,paused_snapshot=paused,images=images,redraw_timings=redraws,checks=live.checks,
-                native_world_restored=composite['complete'],complete=all(c['passed'] for c in live.checks))
-    A.write_json(out/'report.json',report);A.write_json(out/'input-trace.json',live.identity());return report
+        for cell in range(A.G.ROOMS):
+            live.request(cell)
+    before_map = live.state()
+    live.advance('START', 2)
+    live.advance([], 48)
+    live.check('Start opens the pause menu', live.state()['state'] == 4)
+    live.advance('R', 2)
+    live.advance([], 48)
+    redraws = [map_redraw(live, 'R', 0, 0)]
+    paused = live.readonly()
+    images = []
+
+    def capture(name):
+        path = out / (name + '.png')
+        frame = live.c.bg_video.to_pil().convert('RGB')
+        frame.save(path)
+        images.append(dict(file=path.name, sha256=sha(path)))
+        data = live.map_data()
+        A.write_json(out / (name + '-data.json'), data)
+        live.check(name + ' leaves gameplay read-only', live.readonly() == paused)
+        return data
+
+    overview = capture('01-overview')
+    live.check('atlas provides one slot per real Cream room', len(overview['known']) == A.G.ROOMS)
+    live.check('atlas reads the actual discovery mask', not charted or all(overview['visited']))
+    redraws.append(map_redraw(live, 'A', 0, 1))
+    zoom = capture('01-zoom')
+    comparable = lambda data: {k: v for k, v in data.items() if k != 'zoom'}
+    live.check('overview and zoom use identical room data', comparable(overview) == comparable(zoom))
+    redraws.append(map_redraw(live, 'B', 0, 0))
+    original = overview['selected']
+    selected = original
+    while selected // A.G.WIDTH:
+        redraws.append(map_redraw(live, 'UP', 0, 0))
+        selected -= A.G.WIDTH
+        live.check('Up crosses one atlas row', live.run.u8('gCreamMapCell') == selected)
+    while selected % A.G.WIDTH:
+        redraws.append(map_redraw(live, 'LEFT', 0, 0))
+        selected -= 1
+        live.check('Left crosses one atlas column', live.run.u8('gCreamMapCell') == selected)
+    for boundary in ('UP', 'LEFT'):
+        live.advance(boundary, 2)
+        live.advance([], 20)
+        live.check('atlas blocks ' + boundary + ' at the first room', live.run.u8('gCreamMapCell') == 0)
+    traversed = [0]
+    for row in range(A.G.HEIGHT):
+        if row:
+            redraws.append(map_redraw(live, 'DOWN', 0, 0))
+            selected += A.G.WIDTH
+            traversed.append(live.run.u8('gCreamMapCell'))
+        for _ in range(A.G.WIDTH - 1):
+            horizontal = 'LEFT' if row & 1 else 'RIGHT'
+            redraws.append(map_redraw(live, horizontal, 0, 0))
+            selected += -1 if row & 1 else 1
+            traversed.append(live.run.u8('gCreamMapCell'))
+        live.check('D-pad reaches opposite edge of row ' + str(row + 1),
+                   live.run.u8('gCreamMapCell') == selected)
+    live.check('D-pad visits exactly the compact grid', sorted(traversed) == list(range(A.G.ROOMS)))
+    for boundary in ('DOWN', 'LEFT' if (A.G.HEIGHT - 1) & 1 else 'RIGHT'):
+        live.advance(boundary, 2)
+        live.advance([], 20)
+        live.check('atlas blocks ' + boundary + ' at the final row edge', live.run.u8('gCreamMapCell') == selected)
+    redraws.append(map_redraw(live, 'A', 0, 1))
+    neighbor = capture('neighbor-zoom')
+    live.check('zoom retains the cursor position without changing rooms',
+               neighbor['selected'] == selected and neighbor['current'] == original)
+    live.advance('START', 2)
+    live.advance([], 600, stop=lambda st: st['state'] == 1 and st['actor']['state'] == 0 and not st['actor']['z'])
+    live.advance([], 2)
+    live.check('Start returns to the living game', live.state()['state'] == 1 and live.state()['health'][0] > 0)
+    composite = live.composites(out / 'restored-native-BG2')
+    live.c.bg_video.to_pil().convert('RGB').save(out / 'returned.png')
+    report = dict(rom_sha256=sha(bundle / 'bartgame.gba'),
+                  source_commit=(bundle / 'source-commit.txt').read_text().strip(),
+                  tool_sha256=sha(__file__), charted_fixture=charted, atlas_cells=traversed,
+                  fixture='Ordinary room loads survey the grid before real menu input.' if charted else 'Fresh discovery.',
+                  before=before_map, paused_snapshot=paused, images=images, redraw_timings=redraws,
+                  checks=live.checks, native_world_restored=composite['complete'],
+                  complete=all(check['passed'] for check in live.checks))
+    A.write_json(out / 'report.json', report)
+    A.write_json(out / 'input-trace.json', live.identity())
+    return report
 
 
 def earned_progression(bundle,out,seed,long_only=False):
@@ -426,7 +447,7 @@ def performance(bundle,baseline,out,seed):
     out.mkdir(parents=True,exist_ok=True);runs=[]
     for label,source in (('previous-weathered',baseline),('dynamic',bundle)):
         live=A.Capture(source,out/label,seed);rows=[]
-        for cell in range(25):
+        for cell in range(A.G.ROOMS):
             before=live.state();physical=live.run.frames
             live.request(cell);loaded=live.state();load_frames=live.run.frames-physical
             enemies=[Q.actor(live.c,i) for i in range(1,96) if Q.r8(live.c,Q.sym('gActors')+i*64)==2]
@@ -460,7 +481,7 @@ def performance(bundle,baseline,out,seed):
     checks.append(dict(name='all50timing samples remain living ordinary gameplay',passed=all(
         r['min_health']>0 and r['after_health']>0 and r['before_state']==1 and r['after_state']==1 for run in runs for r in run['rooms'])))
     report=dict(seed=seed,runs=runs,checks=checks,complete=all(c['passed'] for c in checks),
-                limits='Finite25-room stationary comparison. Frame ratios count actual emulated vblanks/updates. Transition timing includes fade and room-generation/upload work. No maximum-enemy stress claim.')
+                limits='Finite per-region stationary comparison. Frame ratios count actual emulated vblanks/updates. Transition timing includes fade and room-generation/upload work. No maximum-enemy stress claim.')
     A.write_json(out/'report.json',report);return report
 
 

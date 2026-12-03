@@ -16,7 +16,8 @@
 
 #define SRAM ((volatile u8*)0x0E000000)
 #define SAVE_MAGIC 0x54524142u /* "BART" */
-#define SAVE_VERSION 2
+#define SAVE_VERSION 3
+#define SAVE_FIELD_GUIDE_VERSION 2
 #define SAVE_LEGACY_VERSION 1
 
 /* the string emulators and flash carts look for to give the ROM SRAM */
@@ -63,7 +64,8 @@ static void sram_read(void* dst, int n) {
 }
 
 static bool8 file_valid(void) {
-    return sFile.magic == SAVE_MAGIC && (sFile.version == SAVE_VERSION || sFile.version == SAVE_LEGACY_VERSION) && sFile.size == sizeof(SaveFile) &&
+    return sFile.magic == SAVE_MAGIC && sFile.version >= SAVE_LEGACY_VERSION &&
+           sFile.version <= SAVE_VERSION && sFile.size == sizeof(SaveFile) &&
            sFile.sum == checksum((const u8*)&sFile, sizeof(SaveFile) - 4);
 }
 
@@ -71,7 +73,8 @@ static bool8 file_valid(void) {
    world has no remaining ending to play; only unfinished runs can continue.
    Check the goal index before looking into a serialized world. */
 static bool8 file_continuable(void) {
-    return file_valid() && sFile.world.goal < CELLS &&
+    int cells = sFile.version == SAVE_VERSION ? CELLS : WORLD_SAVE_CELLS;
+    return file_valid() && sFile.world.entry < cells && sFile.world.goal < cells &&
            !(sFile.world.cells[sFile.world.goal].flags & CF_CLEARED) && !run_extension_finished(sFile.sum);
 }
 
@@ -109,29 +112,28 @@ bool8 save_exists(void) {
     return TRUE;
 }
 
-/* Old runs stored a free overworld item chest and an unrelated optional
-   mystery in each key room. Keep their graph and inventory intact, but turn
-   each unclaimed reward into the new solvable trial. In particular an old
-   optional mystery's MF_DONE must not consume the required item reward. */
-static void migrate_legacy_trials(void) {
-    static const u8 kinds[3] = { MK_SWITCHES, MK_WAVES, MK_MINIBOSS };
+/* Earlier 5x5 cell indices describe different rooms. Rebuild from the same
+   seed, carrying earned milestone rewards rather than their old addresses. */
+static void migrate_forest(void) {
     static const u8 items[3] = { ITEM_BOMBS, ITEM_LAMP, ITEM_CLOAK };
+    const World* old = &sFile.world;
     int i;
-    for (i = 0; i < CELLS; i++) {
-        Cell* c = &gWorld.cells[i];
-        int key;
-        if (c->role != ROLE_KEYITEM || c->role_arg < 1 || c->role_arg > 3)
+    world_generate_tuned(old->seed, &world_profiles[WORLD_FOCUSED]);
+    for (i = 0; i < 3; i++) {
+        int previous = old->key_cell[i];
+        if (previous >= WORLD_SAVE_CELLS || old->cells[previous].role != ROLE_KEYITEM ||
+            old->cells[previous].role_arg != i + 1 || !(gPl.items & items[i]))
             continue;
-        key = c->role_arg - 1;
-        gWorld.myst[i] = MYST_PACK(kinds[key], MS_MEDIUM, (gWorld.seed + i) % 3);
-        if (gPl.items & items[key]) {
-            c->flags |= CF_ITEM_TAKEN | CF_CHEST_OPEN;
-            gWorld.myst_flags[i] |= MF_DONE | MF_WON;
-        } else {
-            c->flags &= ~(CF_ITEM_TAKEN | CF_CHEST_OPEN);
-            gWorld.myst_flags[i] = 0;
-        }
+        /* v1 awarded the tool in a separate overworld chest. */
+        if (!(old->cells[previous].flags & CF_ITEM_TAKEN) ||
+            (sFile.version >= SAVE_FIELD_GUIDE_VERSION && !(old->myst_flags[previous] & MF_WON)))
+            continue;
+        int cell = gWorld.key_cell[i];
+        gWorld.cells[cell].flags |= CF_ITEM_TAKEN | CF_CHEST_OPEN;
+        gWorld.myst_flags[cell] = MF_DONE | MF_WON;
     }
+    /* The Nun's parcel belongs to the placement just rerolled. */
+    gPl.items &= ~ITEM_RELIC;
 }
 
 bool8 save_load(void) {
@@ -141,8 +143,12 @@ bool8 save_load(void) {
     sram_read(&sFile, sizeof(SaveFile));
     if (!file_continuable())
         return FALSE;
-    gWorld = sFile.world;
     gPl = sFile.pl;
+    bool8 migrate = sFile.version != SAVE_VERSION;
+    if (migrate)
+        migrate_forest();
+    else
+        gWorld = sFile.world;
     gGame.deaths = sFile.deaths;
     gGame.kills = sFile.kills;
     gGame.run_frames = sFile.run_frames;
@@ -153,10 +159,8 @@ bool8 save_load(void) {
        their original save interpretation. */
     {int slot;for(slot=0;slot<SLOT_COUNT;slot++)if(gPl.equip[slot]>=EQ_COUNT && !legacy_equip_owned(gPl.equip[slot]))gPl.equip[slot]=EQ_NONE;}
     journal_note_owned();
-    if (sFile.version == SAVE_LEGACY_VERSION) {
-        migrate_legacy_trials();
-        save_write(); /* persist the upgraded record with a fresh checksum */
-    }
+    if (migrate)
+        save_write();
     return TRUE;
 }
 

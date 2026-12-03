@@ -399,7 +399,7 @@ def select(world):
         return bool((world.content[cell * 2] | world.content[cell * 2 + 1]) & 2)
     chosen = []
     for label, corruption in [('healthy', 0), ('sour', 1), ('deep', 2)]:
-        candidates = [cell for cell in range(25) if world.corruption[cell] == corruption and local(cell)
+        candidates = [cell for cell in range(G.ROOMS) if world.corruption[cell] == corruption and local(cell)
                       and cell != world.goal_node // 2]
         if label == 'healthy' and world.entry_node // 2 in candidates:
             cell = world.entry_node // 2

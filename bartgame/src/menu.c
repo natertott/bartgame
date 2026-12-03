@@ -46,10 +46,11 @@
 #define PIC_TH 14
 /* the overview: a cell 32x22 at a pixel a tile, its top and bottom rows
    left out, under a pixel of margin */
-#define OV_X (PIC_X * 8)
-#define OV_Y (PIC_Y * 8 + 1)
 #define OV_CW 32
 #define OV_CH 22
+#define OV_TX ((PIC_TW - MAZE_W * (OV_CW / 8)) / 2)
+#define OV_X ((PIC_X + OV_TX) * 8)
+#define OV_Y (PIC_Y * 8 + (PIC_TH * 8 - MAZE_H * OV_CH) / 2)
 /* the zoomed cell: the interior 30x21 at five pixels a tile */
 #define ZM_X (PIC_X * 8 + 5)
 #define ZM_Y (PIC_Y * 8 + 3)
@@ -303,13 +304,16 @@ static void overview_render(void) {
         for (y = 0; y < 8; y++) {
             int py = j * 8 + y, my = row_of[py], cy = cell_y[py];
             for (i = 0; i < PIC_TW; i++) {
-                int cell = cy * MAZE_W + (i >> 2);
-                const u8* row = (my >= 0 && kn[cell]) ? &sMasks[cell][my * 32 + (i & 3) * 8] : NULL;
+                int column = i - OV_TX;
+                bool8 inside = my >= 0 && column >= 0 && column < MAZE_W * (OV_CW / 8);
+                int cell = cy * MAZE_W + column / (OV_CW / 8);
+                const u8* row = inside && kn[cell] ?
+                    &sMasks[cell][my * 32 + (column % (OV_CW / 8)) * 8] : NULL;
                 u16* t = &sTiles[(j * PIC_TW + i) * 16 + y * 2];
                 u8 p[8];
                 for (k = 0; k < 8; k++) {
                     u8 v = row ? (row[k] >> 3) & 15 : 0;
-                    p[k] = v ? v : (k == 0 || y == 0) ? MAP_INK_GRID : MAP_INK_GROUND;
+                    p[k] = v ? v : inside && (k == 0 || y == 0) ? MAP_INK_GRID : MAP_INK_GROUND;
                 }
                 t[0] = quad(p[0], p[1], p[2], p[3]);
                 t[1] = quad(p[4], p[5], p[6], p[7]);
@@ -929,17 +933,17 @@ static const char* ms_use(const MenuItem* item){
     if(item==&sKeys[5])return "Show chests, gates.";
     switch(item->eq) {
         case EQ_SWORD: return "Cut brush. Turn seeds.";
-        case EQ_SHIELD: return "Block frontal attacks.";
+        case EQ_SHIELD: return "Hold to guard the front.";
         case EQ_BOMBS: return "Blast cracked stone.";
-        case EQ_LAMP: return "Burn webs and brush.";
-        case EQ_CLOAK: return "Leap pits and chasms.";
-        case EQ_BOW: return "Arrows stop at walls.";
+        case EQ_LAMP: return "Burn webs. Light censers.";
+        case EQ_CLOAK: return "Face a gap. Press to leap.";
+        case EQ_BOW: return "Aim at foes or arrow switches.";
         case EQ_HUBCAP: return "Return to the Drain.";
         case EQ_REMOTE_BOMBS: return "Throw. Press again to blast.";
         case EQ_LIGHT_ARROW: return "Pierce foes. Uses arrows.";
         case EQ_BOOMERANG: return "Stun, hit switches, fetch.";
         case EQ_MAGIC_BOOMERANG: return "Steer in flight. Fetch loot.";
-        case EQ_MIRROR_SHIELD: return "Reflect shots and beams.";
+        case EQ_MIRROR_SHIELD: return "Hold to reflect shots and beams.";
         case EQ_GUST_JAR: return "Hold to pull. Release to blow.";
         case EQ_PACCI_CANE: return "Flip foes. Wake spring holes.";
         case EQ_MOLE_MITTS: return "Hold near soft soil to dig.";
@@ -949,11 +953,11 @@ static const char* ms_use(const MenuItem* item){
         case EQ_BOTTLE1:
         case EQ_BOTTLE2:
         case EQ_BOTTLE3:
-        case EQ_BOTTLE4: return "Catch water or fairies. Drink.";
+        case EQ_BOTTLE4: return "Catch water. Pour at sprouts.";
         case EQ_GREEN_SWORD: return "Sword Beam at any HP if learned.";
         case EQ_RED_SWORD: return "Stronger charged spin.";
         case EQ_BLUE_SWORD: return "Fiercer charged spin.";
-        case EQ_FOUR_SWORD: return "Charge on pads to split.";
+        case EQ_FOUR_SWORD: return "Charge on split pads. Release.";
         default: return item->desc;
     }
 }
@@ -1111,7 +1115,7 @@ static const struct { const char* name; u8 rows[7]; } sMapSymbol[MM_COUNT] = {
     {"More",  {0,8,8,62,8,8,0}},
 };
 /* Read-only review state. The game never consumes these reports. */
-u16 gMenuMapEvents[25] EWRAM_BSS;
+u16 gMenuMapEvents[CELLS] EWRAM_BSS;
 MenuMapMarker gMenuMapMarkers[16] EWRAM_BSS;
 u8 gMenuMapMarkerCount;
 
@@ -1215,7 +1219,7 @@ static void ms_room_contents(MSRect r,u16 mask){
     }
 }
 static void ms_map(MSRect box,int zoom,int mode){
-    int x,y,cell,cw,ch,base_x,base_y;u8 tx_at[48],ty_at[48];bool8 astro=(gPl.items2&ITEM2_ASTROLABE)!=0;
+    int x,y,cell,cw,ch,base_x,base_y;u8 tx_at[240/MAZE_W],ty_at[160/MAZE_H];bool8 astro=(gPl.items2&ITEM2_ASTROLABE)!=0;
     if(!ms_valid(box))return;
     if(!zoom&&sStudyMapReady&&sStudyMapMode==mode&&box.x==sStudyMapRect.x&&box.y==sStudyMapRect.y&&box.w==sStudyMapRect.w&&box.h==sStudyMapRect.h){
         ms_map_copy(box,FALSE);ms_map_bank(box);goto cursor;
@@ -1279,13 +1283,13 @@ static void ms_map(MSRect box,int zoom,int mode){
     /* Terrain keeps one scale; a diagram gives each room a separate card.
        Connections are painted first, then every known event gets its own
        slot INSIDE the card. A later center mark never erases another event. */
-    if(mode==MS_MAP_TERRAIN){cw=MIN(box.w/5,(box.h/5)*32/22);cw=MAX(5,cw);ch=MAX(5,cw*22/32);}
-    else{cw=box.w/5;ch=box.h/5;}
-    base_x=box.x+(box.w-cw*5)/2;base_y=box.y+(box.h-ch*5)/2;
+    if(mode==MS_MAP_TERRAIN){cw=MIN(box.w/MAZE_W,(box.h/MAZE_H)*32/22);cw=MAX(5,cw);ch=MAX(5,cw*22/32);}
+    else{cw=box.w/MAZE_W;ch=box.h/MAZE_H;}
+    base_x=box.x+(box.w-cw*MAZE_W)/2;base_y=box.y+(box.h-ch*MAZE_H)/2;
     for(x=0;x<cw;x++)tx_at[x]=x*32/cw;
     for(y=0;y<ch;y++)ty_at[y]=1+y*22/ch;
     for(cell=0;cell<CELLS;cell++){
-        Cell* c=&gWorld.cells[cell];int cx=base_x+(cell%5)*cw,cy=base_y+(cell/5)*ch;int side;
+        Cell* c=&gWorld.cells[cell];int cx=base_x+cell_x(cell)*cw,cy=base_y+cell_y(cell)*ch;int side;
         if(!known(cell))continue;
         for(side=SIDE_E;side<=SIDE_S;side++){
             int nb=cell_neighbor(cell,side);if(nb>=0&&known(nb)&&c->gate[side]!=GATE_WALL){
@@ -1295,7 +1299,7 @@ static void ms_map(MSRect box,int zoom,int mode){
         }
     }
     for(cell=0;cell<CELLS;cell++){
-        bool8 kn=known(cell);Cell* c=&gWorld.cells[cell];int cx=base_x+(cell%5)*cw,cy=base_y+(cell/5)*ch;
+        bool8 kn=known(cell);Cell* c=&gWorld.cells[cell];int cx=base_x+cell_x(cell)*cw,cy=base_y+cell_y(cell)*ch;
         MSRect room={cx+2,cy+1,cw-4,ch-2};u16 events=ms_events(cell);
         if(kn&&(mode==MS_MAP_TERRAIN||mode==MS_MAP_PARCHMENT))fetch_mask(cell);
         if(mode==MS_MAP_TERRAIN||mode==MS_MAP_PARCHMENT){
@@ -1318,9 +1322,9 @@ static void ms_map(MSRect box,int zoom,int mode){
     ms_box(box.x,box.y,box.w,box.h,MAP_INK_GRID);
     ms_map_copy(box,TRUE);sStudyMapRect=box;sStudyMapMode=mode;sStudyMapReady=1;
 cursor:
-    if(mode==MS_MAP_TERRAIN){cw=MIN(box.w/5,(box.h/5)*32/22);cw=MAX(5,cw);ch=MAX(5,cw*22/32);}else{cw=box.w/5;ch=box.h/5;}
-    base_x=box.x+(box.w-cw*5)/2;base_y=box.y+(box.h-ch*5)/2;
-    ms_box(base_x+(sMapCur%5)*cw,base_y+(sMapCur/5)*ch,cw,ch,MAP_INK_GOLD);
+    if(mode==MS_MAP_TERRAIN){cw=MIN(box.w/MAZE_W,(box.h/MAZE_H)*32/22);cw=MAX(5,cw);ch=MAX(5,cw*22/32);}else{cw=box.w/MAZE_W;ch=box.h/MAZE_H;}
+    base_x=box.x+(box.w-cw*MAZE_W)/2;base_y=box.y+(box.h-ch*MAZE_H)/2;
+    ms_box(base_x+cell_x(sMapCur)*cw,base_y+cell_y(sMapCur)*ch,cw,ch,MAP_INK_GOLD);
 }
 static void ms_map_info(MSRect r){
     Cell* c=&gWorld.cells[sMapCur];int y,i;u16 events=ms_events(sMapCur);
@@ -1517,12 +1521,12 @@ static void ms_update(void){
         if(sPage<PG_MAP){n=ms_gather(sPage,idx);ms_focus_cursor(sPage,idx,n);}
         dirty=1;
     }else if(sPage==PG_MAP){
-        int x=sMapCur%5,y=sMapCur/5;
-        if(gKeysDown&KEY_RIGHT)x=MIN(4,x+1);
+        int x=cell_x(sMapCur),y=cell_y(sMapCur);
+        if(gKeysDown&KEY_RIGHT)x=MIN(MAZE_W-1,x+1);
         if(gKeysDown&KEY_LEFT)x=MAX(0,x-1);
-        if(gKeysDown&KEY_DOWN)y=MIN(4,y+1);
+        if(gKeysDown&KEY_DOWN)y=MIN(MAZE_H-1,y+1);
         if(gKeysDown&KEY_UP)y=MAX(0,y-1);
-        if(sMapCur!=y*5+x){sMapCur=y*5+x;dirty=1;}
+        if(sMapCur!=y*MAZE_W+x){sMapCur=y*MAZE_W+x;dirty=1;}
         if((gKeysDown&KEY_A)&&!sZoom){sZoom=1;dirty=1;}if((gKeysDown&KEY_B)&&sZoom){sZoom=0;dirty=1;}
     }else{
         if(sCursor>=n)sCursor=n?n-1:0;

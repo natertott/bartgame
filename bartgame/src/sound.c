@@ -111,9 +111,10 @@ static void ch4(u16 env, u16 poly) {
 }
 
 void sfx_play(int id) {
-    if (sSfxTimer && id < sSfxCur)
+    int priority = id == SFX_PLATE ? SFX_MENU : id;
+    if (sSfxTimer && priority < sSfxCur)
         return;
-    sSfxCur = id;
+    sSfxCur = priority;
     sSfxTimer = 8;
     switch (id) {
         case SFX_SWORD: ch1(0x0039, 0xC180, 0x0600); break;
@@ -137,6 +138,7 @@ void sfx_play(int id) {
         case SFX_LAMP: ch4(0x9300, 0x0024); ch1(0x0020, 0x7280, 0x0400); break;
         case SFX_SECRET: ch1(0x0000, 0xF1C0, 0x0740); sSfxTimer = 24; break;
         case SFX_CHEST: ch1(0x0000, 0xC180, 0x0640); sSfxTimer = 16; break;
+        case SFX_PLATE: ch4(0x5100, 0x0024); ch1(0x0038, 0x5180, 0x05A0); sSfxTimer = 5; break;
         case SFX_BOSS_HIT: ch4(0xE200, 0x0056); ch1(0x0037, 0xB1C0, 0x0380); break;
         case SFX_WIN: ch1(0x0000, 0xF0C0, 0x0700); sSfxTimer = 40; break;
         default: break;

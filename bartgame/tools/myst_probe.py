@@ -5,20 +5,20 @@ and left by its way out.
     python3 tools/myst_probe.py [--seed N]
 """
 import os
+import re
 import sys
+from functools import lru_cache
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', 'art'))
 import probe as P  # noqa: E402
 import critical_path as CP  # noqa: E402
 import lift_probe as LP  # noqa: E402
-import tiles  # noqa: E402
 
 S = os.environ.get('SNAPDIR', '/tmp')
 res = []
-MYST_OFF = 4 + 25 * 13 + 2 + 3 + 3 + 3 + 25 + 1 + 1
-FLAGS_OFF = MYST_OFF + 25
+MYST_OFF = 4 + CP.WORLD_SAVE_CELLS * 13 + 11 + CP.WORLD_SAVE_CELLS + 2
+FLAGS_OFF = MYST_OFF + CP.WORLD_SAVE_CELLS
 KINDS = ['none', 'pots', 'chest', 'npc', 'fairy', 'waves', 'survive', 'miniboss', 'switches', 'torches', 'boulders']
 AREA_MYST = 2
 GILT, KEYS, BOMBS, ITEMS, PIECES = 4, 6, 7, 8, 30
@@ -48,9 +48,21 @@ def grid(c, layer=0):
     return w, h, g
 
 
+@lru_cache(maxsize=1)
+def tile_names():
+    with open(os.path.join(P.ROOT, 'build', 'gen', 'assets.h')) as header:
+        data = header.read()
+    return tuple({int(index): name for name, index in
+                  re.findall(rf'^#define {prefix}_(\w+) (\d+)$', data, re.M)}
+                 for prefix in ('MT', 'TT'))
+
+
 def tiles_of(c, pred, layer=0):
-    w, h, g = grid(c, layer)
-    return [k for k, v in g.items() if v != 0xFFFF and pred(tiles.METATILES[v])]
+    _, _, ground = grid(c, layer)
+    names, types = tile_names()
+    semantics = P.sym('metatile_type')
+    return [point for point, mt in ground.items() if mt in names and
+            pred({'name': names[mt].lower(), 'type': types[P.r8(c, semantics + mt)]})]
 
 
 def enter(c, cell, kind, size, style):
@@ -69,7 +81,11 @@ def enter(c, cell, kind, size, style):
         P.hold(c, 'UP', 2)
         if area(c) == AREA_MYST:
             break
-    return CP.wait_play(c, AREA_MYST)
+    if not CP.wait_play(c, AREA_MYST):
+        return False
+    P.run(c, 3)
+    CP.dismiss(c)
+    return True
 
 
 def leave(c):
@@ -109,35 +125,40 @@ def main():
     pl = P.sym('gPl')
     P.enter_forest(c)
     W = P.sym('gWorld')
-    mysts = [(i, P.r8(c, W + MYST_OFF + i)) for i in range(25) if P.r8(c, W + MYST_OFF + i)]
-    check('WORLD: the wood has mystery rooms', 5 <= len(mysts) <= 15, '%d: %s' % (len(mysts), [(i, KINDS[m & 15], (m >> 4) & 3, (m >> 6) & 3) for i, m in mysts]))
-    cell = [i for i in range(25) if i not in (w['entry'], w['goal']) and w['cells'][i]['role'] not in (3, 7)][0]
+    mysts = [(i, P.r8(c, W + MYST_OFF + i)) for i in range(CP.FOREST_CELLS) if P.r8(c, W + MYST_OFF + i)]
+    check('WORLD: the wood has mystery rooms', 3 <= len(mysts) <= CP.FOREST_CELLS - 2, '%d: %s' % (len(mysts), [(i, KINDS[m & 15], (m >> 4) & 3, (m >> 6) & 3) for i, m in mysts]))
+    cell = [i for i in range(CP.FOREST_CELLS) if i not in (w['entry'], w['goal']) and w['cells'][i]['role'] not in (3, 7)][0]
     # CHEST, small cave
     ok = enter(c, cell, 'chest', 0, 0)
     check('CHEST: a mouth in the wall leads into a cave', ok, 'area %d' % area(c))
     P.snap(c, os.path.join(S, 'myst_chest.png'))
     g0 = P.r16(c, pl + GILT)
+    check('CHEST: approaching the locked chest cannot claim it',
+          not open_chest(c) and P.r16(c, pl + GILT) == g0)
+    latch, = tiles_of(c, lambda m: m['name'] == 'myst_switch', 1)
+    CP.teleport(c, latch[0] * 16 + 8, latch[1] * 16 + 27)
+    P.hold(c, 'UP', 10)
+    check('CHEST: a grounded step visibly depresses the brass latch',
+          bool(tiles_of(c, lambda m: m['name'] == 'myst_switch_down', 1)))
     check('CHEST: the chest opens and pays ten gilt', open_chest(c) and P.r16(c, pl + GILT) == g0 + 10, 'gilt %d -> %d' % (g0, P.r16(c, pl + GILT)))
     check('CHEST: the way out leads back to the wood', leave(c) == 1 and CP.cell(c) == cell, 'area %d cell %d' % (area(c), CP.cell(c)))
     # POTS, medium hollow
     ok = enter(c, cell, 'pots', 1, 1)
     check('POTS: a medium hollow', ok, 'area %d' % area(c))
     P.snap(c, os.path.join(S, 'myst_pots.png'))
-    g0 = P.r16(c, pl + GILT)
     pots = tiles_of(c, lambda m: m['name'] == 'myst_pot', 1)
-    for (tx, ty) in pots:
-        # lift each pot, drop it, and gather whatever lies on the floor
-        CP.heal(c)
+    marked, = tiles_of(c, lambda m: m['name'] == 'myst_sealed_pot', 1)
+    check('POTS: one readable seal among six jars', len(pots) == 5)
+    for tx, ty in (pots[0], marked):
         CP.teleport(c, tx * 16 + 8, (ty + 1) * 16 + 14)
         P.hold(c, 'UP', 3)
         P.press(c, 'R', 2, 16)
         P.press(c, 'R', 2, 40)
-        for i in range(1, 96):
-            a = P.actor(c, i)
-            if a['kind'] == 4:
-                CP.teleport(c, a['x'], a['y'] + 2)
-                P.run(c, 8)
-    check('POTS: one pot held the prize', P.r16(c, pl + GILT) >= g0 + 10, 'gilt %d -> %d (%d pots)' % (g0, P.r16(c, pl + GILT), len(pots)))
+        if (tx, ty) != marked:
+            check('POTS: the plain jar cannot reveal the chest',
+                  not tiles_of(c, lambda m: m['type'] == 'CHEST'))
+    check('POTS: lifting the sealed jar reveals a reachable reward',
+          open_chest(c) and not tiles_of(c, lambda m: m['name'] == 'myst_sealed_pot', 1))
     leave(c)
     # SWITCHES, medium thicket
     ok = enter(c, cell, 'switches', 1, 2)

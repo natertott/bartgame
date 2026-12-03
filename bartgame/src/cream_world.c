@@ -6,6 +6,8 @@
 #define BART_CREAM_VARIANT 12
 #endif
 
+#define CC_GENERATION_ATTEMPTS 36
+
 CreamWorld gCreamWorld EWRAM_BSS;
 
 static u32 random_next(u32* state) {
@@ -155,7 +157,7 @@ static bool8 add_long_drop(u32* state) {
         int at=(start+k)%(length-1),src=-1,dst=-1,count=0,r,c,span;
         if(at<2 || at>length-4)continue;
         path_between(gCreamWorld.entry_node,-1,side,path[at],path[at+1]);
-        for(c=0;c<CC_WIDTH;c++)for(r=0;r<CC_HEIGHT-2;r++)for(span=2;span<=4-r;span++) {
+        for(c=0;c<CC_WIDTH;c++)for(r=0;r<CC_HEIGHT-2;r++)for(span=2;span<CC_HEIGHT-r;span++) {
             int a=cream_node(r*CC_WIDTH+c,CC_UPPER);
             int b=cream_node((r+span)*CC_WIDTH+c,CC_LOWER);
             if(side[a] && !side[b] && pick(state,++count)==0) {src=a;dst=b;}
@@ -286,7 +288,7 @@ static bool8 missions(u32* state) {
     for(i=0;i<3;i++)gCreamWorld.content[gCreamWorld.reward_node[i]]|=CC_CONTENT_MISSION;
     gCreamWorld.content[gCreamWorld.entry_node]=CC_CONTENT_ENTRY|CC_CONTENT_HEAL;
     gCreamWorld.content[gCreamWorld.goal_node]=CC_CONTENT_BOSS;
-    for(i=0;i<CC_ROOMS;i++)gCreamWorld.corruption[i]=MIN(2,(MAX(gCreamWorld.stage[i*2],gCreamWorld.stage[i*2+1])*2+4-i/5)/4);
+    for(i=0;i<CC_ROOMS;i++)gCreamWorld.corruption[i]=MIN(2,(MAX(gCreamWorld.stage[i*2],gCreamWorld.stage[i*2+1])*2+CC_HEIGHT-1-i/CC_WIDTH)/4);
     gCreamWorld.corruption[cream_cell(gCreamWorld.entry_node)]=0;
     gCreamWorld.corruption[cream_cell(gCreamWorld.goal_node)]=2;
     return TRUE;
@@ -296,10 +298,10 @@ static int state_id(int node,int tokens) {return tokens*CC_NODES+node;}
 static bool8 bit_get(const u8* bits,int id) {return (bits[id>>3]>>(id&7))&1;}
 static void bit_set(u8* bits,int id) {bits[id>>3]|=1<<(id&7);}
 
-/* The graph has only400 node/capability states. Incoming source IDs avoid a
+/* Each node supports eight capability states. Incoming source IDs avoid a
    large reverse-edge copy while keeping the reverse win flood bounded. */
 static bool8 verify_states(void) {
-    u8 reachable[50]={0},winning[50]={0};
+    u8 reachable[CC_NODES]={0},winning[CC_NODES]={0};
     u8 incoming[CC_NODES][CC_EDGE_MAX],incount[CC_NODES]={0};
     u16 queue[CC_NODES*8];int head=0,tail=0,n,i,t;
     for(n=0;n<CC_NODES;n++)for(i=0;i<gCreamWorld.degree[n];i++) {
@@ -389,7 +391,7 @@ static void mark_wall_faces(void) {
 bool8 cream_world_validate(void) {
     int n,i,long_count=0,cave_count=0;
     if(gCreamWorld.entry_node>=CC_NODES || gCreamWorld.goal_node>=CC_NODES ||
-       row_of(gCreamWorld.entry_node)!=4 || cream_terrace(gCreamWorld.entry_node)!=CC_LOWER ||
+       row_of(gCreamWorld.entry_node)!=CC_HEIGHT-1 || cream_terrace(gCreamWorld.entry_node)!=CC_LOWER ||
        row_of(gCreamWorld.goal_node)!=0 || cream_terrace(gCreamWorld.goal_node)!=CC_UPPER)return FALSE;
     if(gCreamWorld.corruption[cream_cell(gCreamWorld.entry_node)]!=0 ||
        gCreamWorld.corruption[cream_cell(gCreamWorld.goal_node)]!=2)return FALSE;
@@ -413,7 +415,7 @@ bool8 cream_world_validate(void) {
                     (dy==-1 && cream_terrace(n)==CC_UPPER && cream_terrace(to)==CC_LOWER)))return FALSE;
             } else if(e->kind==CC_DROP) {
                 if(e->flags&CC_LONG_DROP) {
-                    if(dx || dy<2 || dy>4 || cream_terrace(n)!=CC_UPPER || cream_terrace(to)!=CC_LOWER)return FALSE;
+                    if(dx || dy<2 || dy>=CC_HEIGHT || cream_terrace(n)!=CC_UPPER || cream_terrace(to)!=CC_LOWER)return FALSE;
                     long_count++;
                 } else if(dx || !((to==n-1 && cream_terrace(n)==CC_UPPER) ||
                     (dy==1 && cream_terrace(n)==CC_LOWER && cream_terrace(to)==CC_UPPER)))return FALSE;
@@ -465,7 +467,7 @@ static bool8 candidate(u32 seed,u32 shape_seed) {
     u32 state=shape_seed?shape_seed:1;u8 path[CC_NODES*4];
     int length,i;u32 rooms=0;
     clear_world(seed);
-    gCreamWorld.entry_node=cream_node(20+pick(&state,5),CC_LOWER);
+    gCreamWorld.entry_node=cream_node((CC_HEIGHT-1)*CC_WIDTH+pick(&state,CC_WIDTH),CC_LOWER);
     tree(&state);
     gCreamWorld.goal_node=cream_node(pick(&state,CC_WIDTH),CC_UPPER);
     if(!add_long_drop(&state) || !add_required_cave(&state) || !missions(&state))return FALSE;
@@ -478,7 +480,7 @@ static bool8 candidate(u32 seed,u32 shape_seed) {
     for(i=0;i<length;i++)rooms|=1u<<cream_cell(path[i]);
     gCreamWorld.required_rooms=0;
     for(i=0;i<CC_ROOMS;i++)gCreamWorld.required_rooms+=(rooms>>i)&1;
-    if(gCreamWorld.required_rooms>22)return FALSE;
+    if(gCreamWorld.required_rooms>CC_ROOMS-2)return FALSE;
     gCreamWorld.required_steps=length-1;
     return TRUE;
 }
@@ -487,7 +489,7 @@ static bool8 candidate(u32 seed,u32 shape_seed) {
 
 bool8 cream_generate(u32 seed) {
     int attempt;
-    for(attempt=0;attempt<24;attempt++)if(candidate(seed,mix(seed^0x43555244u^(u32)(attempt*0x9e3779b9u)))) {
+    for(attempt=0;attempt<CC_GENERATION_ATTEMPTS;attempt++)if(candidate(seed,mix(seed^0x43555244u^(u32)(attempt*0x9e3779b9u)))) {
         gCreamWorld.attempts=attempt+1;return TRUE;
     }
     /* This is a solved ROM certificate, not an unbounded retry loop and not

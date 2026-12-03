@@ -28,7 +28,7 @@ static u16* sPixels EWRAM_BSS;
 static u16 sSavedMap[16] EWRAM_BSS;
 static u16 sBackdrop;
 static bool8 sActive,sLightText;
-static u8 sHeightSummary[25][3] EWRAM_BSS;
+static u8 sHeightSummary[CC_ROOMS][3] EWRAM_BSS;
 static u32 sHeightSeed,sHeightKnown;
 static void height_seed(void) {
     if(sHeightSeed!=gCreamWorld.seed){sHeightSeed=gCreamWorld.seed;sHeightKnown=0;}
@@ -153,9 +153,9 @@ static void expand(int cell){
 static void prepare_data(int cell,bool8 zoom,int concept){
     int c,t,i,x,y;CreamMapData* d=&sWork->data;memset(d,0,sizeof(*d));height_seed();
     d->kind=sWork->kind;d->height=sWork->height;d->owner=sWork->owner;
-    d->selected=CLAMP(cell,0,24);d->current=gGame.area==AREA_CREAM?gGame.cell:cream_cell(gCreamNode);d->zoom=zoom;d->concept=concept;
+    d->selected=CLAMP(cell,0,CC_ROOMS-1);d->current=gGame.area==AREA_CREAM?gGame.cell:cream_cell(gCreamNode);d->zoom=zoom;d->concept=concept;
     if(gPlayer){d->here_x=CLAMP(PX(gPlayer->x)/16,0,31);d->here_y=CLAMP((PX(gPlayer->y)-4)/16,0,23);}
-    for(c=0;c<25;c++){
+    for(c=0;c<CC_ROOMS;c++){
         d->known[c]=known(c);d->visited[c]=(gCreamProgress.visited>>c)&1;
         if(!d->known[c])continue;
         d->corruption[c]=gCreamWorld.corruption[c];d->summit[c]=cream_cell(gCreamWorld.goal_node)==c;
@@ -217,8 +217,8 @@ void cm_room_plan(const CreamMapData* d,int x,int y,int w,int h,int mode){
     for(xx=0;xx<d->marker_count;xx++){const CMMarker* m=&d->markers[xx];int ink=m->kind==CMI_HEAL?CM_RED:m->kind==CMI_BOSS?CM_BLIGHT:m->kind==CMI_FOLK?CM_GREEN:CM_GOLD;cm_icon(x+(m->x*2+1)*w/64,y+(m->y*2+1)*h/48,m->kind,ink);}
 }
 void cm_region_grid(const CreamMapData* d,int x,int y,int w,int h,int mode){
-    int c;for(c=0;c<25;c++){
-        int px=x+(c%5)*w/5,py=y+(c/5)*h/5,cw=w/5-2,ch=h/5-2;
+    int c;for(c=0;c<CC_ROOMS;c++){
+        int px=x+(c%CC_WIDTH)*w/CC_WIDTH,py=y+(c/CC_WIDTH)*h/CC_HEIGHT,cw=w/CC_WIDTH-2,ch=h/CC_HEIGHT-2;
         int ink=d->known[c]?(d->corruption[c]?CM_LEVEL2:CM_LEVEL1):CM_INK;
         if(mode!=2)cm_fill(px,py,cw,ch,ink);
         cm_box(px,py,cw,ch,c==d->selected?CM_GOLD:CM_EDGE);
@@ -240,7 +240,7 @@ void cream_map_render(int cell,bool8 zoom,int concept){
     int i,x,y;bool8 entering=!sActive;
     sPixels=menu_cream_pixel_scratch();sWork=(CMWork*)menu_cream_plan_scratch();
     if(!sActive){for(i=0;i<16;i++)sSavedMap[i]=gPalBg[PAL_SLOT_MAP*16+i];sBackdrop=gPalBg[0];sActive=TRUE;}
-    gCreamMapConcept=concept%10;gCreamMapCell=CLAMP(cell,0,24);gCreamMapZoom=zoom;
+    gCreamMapConcept=concept%10;gCreamMapCell=CLAMP(cell,0,CC_ROOMS-1);gCreamMapZoom=zoom;
     /* Gameplay is paused: style/zoom changes reuse exactly the same terrain
        and markers. A different selected room only needs its own pure plan. */
     if(entering || sWork->data.selected!=gCreamMapCell)prepare_data(cell,zoom,gCreamMapConcept);

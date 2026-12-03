@@ -2,7 +2,7 @@
 """Qualify actual Cream room C geometry against its directed state graph.
 
 This uses the real cream_room.c and cream_world.c, native new metatile metadata,
-and the engine's unchanged8px collision rules in a host adapter. It is not an
+and the engine's 8px collision rules in a profile-0 host adapter. It is not an
 emulator capture, an AI movement test, or a substitute for the ROM smoke test.
 """
 FIXTURE = r"""#include "room.h"
@@ -36,6 +36,7 @@ sys.path.insert(0,str(GAME/'art'))
 import cream_terrain as terrain
 import cream_graph_review as G
 header=(GAME/'build/gen/assets.h').read_text()
+header=re.sub(r'#define BART_CREAM_VARIANT \d+', '#define BART_CREAM_VARIANT 0', header)
 base=int(re.search(r'#define METATILE_COUNT (\d+)',header).group(1))+1
 header=re.sub(r'^#define MT_CREAM_[^\n]*\n','',header,flags=re.M)
 header=re.sub(r'#define METATILE_COUNT \d+','#define METATILE_COUNT %d'%(base+len(terrain.METATILES)),header)
@@ -49,7 +50,7 @@ for key in ('type','coll','prop'):
  metadata.append('const u8 metatile_%s[]={%s};'%(key,','.join(map(str,values))))
 (out/'meta.inc').write_text('\n'.join(metadata))
 (out/'room_host.c').write_text(FIXTURE)
-command=['gcc','-shared','-fPIC','-O2','-w','-fno-builtin','-I',str(out),'-I',str(GAME/'src'),str(GAME/'src/cream_world.c'),str(GAME/'src/cream_room.c'),str(out/'room_host.c'),'-o',str(out/'room.so')]
+command=['gcc','-shared','-fPIC','-O2','-w','-fno-builtin','-DBART_CREAM_VARIANT=0','-I',str(out),'-I',str(GAME/'src'),str(GAME/'src/cream_world.c'),str(GAME/'src/cream_room.c'),str(out/'room_host.c'),'-o',str(out/'room.so')]
 result=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(result.stdout+result.stderr);result.check_returncode()
 lib=C.CDLL(str(out/'room.so'));w=G.World.in_dll(lib,'gCreamWorld')
 
@@ -58,7 +59,7 @@ class Terrace(C.Structure):_fields_=[('spawns',Spot*6),('spawn_count',C.c_uint8)
 class Info(C.Structure):_fields_=[('cell',C.c_uint8),('stage',C.c_uint8),('motif',C.c_uint8),('climb_x',C.c_uint8),('upper_bottom',C.c_uint8*32),('lower_top',C.c_uint8*32),('terrace',Terrace*2),('return_door',Spot)]
 class Room(C.Structure):_fields_=[('w',C.c_uint8),('h',C.c_uint8),('ground',C.c_uint16*1024),('overlay',C.c_uint16*1024),('solid',C.c_uint8*4096),('underlay',C.c_uint16*1024)]
 class Route(C.Structure):_fields_=[('edge',C.c_uint8),('mode',C.c_uint8),('target',C.c_uint8),('rows',C.c_uint8),('x',C.c_int16),('y',C.c_int16)]
-info=Info.in_dll(lib,'gCreamRoom');room=Room.in_dll(lib,'gRoom');opened=(C.c_uint8*50).in_dll(lib,'gCreamOpenEdges')
+info=Info.in_dll(lib,'gCreamRoom');room=Room.in_dll(lib,'gRoom');opened=(C.c_uint8*G.NODES).in_dll(lib,'gCreamOpenEdges')
 lib.cream_generate.argtypes=[C.c_uint32];lib.cream_generate.restype=C.c_uint8
 lib.room_box_solid.restype=C.c_uint8;lib.room_type.restype=C.c_uint8;lib.cream_room_route.restype=C.c_uint8
 lib.cream_room_arrival.argtypes=[C.c_int,C.POINTER(G.Edge),C.POINTER(C.c_int),C.POINTER(C.c_int),C.POINTER(C.c_int)]
@@ -82,8 +83,8 @@ def flood(t):
  return seen
 for seed in range(a.seeds):
  assert lib.cream_generate(seed)
- for n in range(50):opened[n]=63
- for cell in range(25):
+ for n in range(G.NODES):opened[n]=63
+ for cell in range(G.ROOMS):
   lib.cream_room_build(cell);count['rooms']+=1
   if seed<2:samples.append(dict(seed=seed,cell=cell,stage=info.stage,ground=list(room.ground)[:24*32],overlay=list(room.overlay)[:24*32],underlay=list(room.underlay)[:24*32]))
   prior=(bytes(room),bytes(info));preview=Info();mask=(C.c_uint8*768)();lib.cream_room_preview(cell,C.byref(preview),mask)
@@ -101,7 +102,7 @@ for seed in range(a.seeds):
      pos=getattr(p,name);near=any(abs(x-pos.x)<=1 and abs(y-(pos.y+1))<=1 for x,y in seen[t]);check(near,'content_'+name,d|dict(xy=[pos.x,pos.y]))
    for i in range(w.degree[node]):
     e=w.edges[node][i];target=e.target//2;x=16*16;y=(6 if t else 19)*16+14;face=0;intent=0
-    if e.kind==1:x=10 if target%5<cell%5 else 502;intent=32 if x==10 else 16
+    if e.kind==1:x=10 if target%G.WIDTH<cell%G.WIDTH else 502;intent=32 if x==10 else 16
     elif e.kind==2:
      x=info.climb_x*16+16
      y=min(info.upper_bottom[info.climb_x],info.upper_bottom[info.climb_x+1])*16+12 if target==cell else 16;intent=64
@@ -126,8 +127,8 @@ for seed in range(a.seeds):
  # Closed barriers must have a complete, reachable physical footprint, then
  # restore their route's correct native floor/climb/cave after actual use.
  if seed<32:
-  for n in range(50):opened[n]=0
-  for cell in range(25):
+  for n in range(G.NODES):opened[n]=0
+  for cell in range(G.ROOMS):
    lib.cream_room_build(cell)
    for t in (0,1):
     node=cell*2+t
@@ -136,7 +137,7 @@ for seed in range(a.seeds):
      if not e.require or e.require==4:continue
      target=e.target//2;cx=info.climb_x;wy=6 if t else 19
      x0=cx;x1=cx+1;y0=y1=info.lower_top[cx]
-     if e.kind==1:x0=x1=1 if target%5<cell%5 else 30;y0=wy-1;y1=wy+1
+     if e.kind==1:x0=x1=1 if target%G.WIDTH<cell%G.WIDTH else 30;y0=wy-1;y1=wy+1
      elif e.kind==4:x0=6;x1=7;y0=y1=wy
      elif e.kind==2 and target!=cell:y0=y1=2
      elif e.kind==3:
@@ -150,7 +151,7 @@ for seed in range(a.seeds):
      check(all(lib.room_type(x,y) in (0,24,26) for y in range(y0,y1+1) for x in range(x0,x1+1)),'gate_native_restore',d)
      # Rebuild closed for each test: opening one reciprocal edge must not
      # invalidate the next footprint assertion in this room.
-     for n in range(50):opened[n]=0
+     for n in range(G.NODES):opened[n]=0
      lib.cream_room_build(cell)
 print(json.dumps(dict(counts=count,failures=fails),indent=2));(out/'report.json').write_text(json.dumps(dict(counts=count,failures=fails),indent=2))
 (out/'rooms.json').write_text(json.dumps(dict(base=base,rooms=samples)))

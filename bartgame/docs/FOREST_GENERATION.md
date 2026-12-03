@@ -1,6 +1,6 @@
 # The wood: routes, trials and terrain
 
-The maze is still a seeded 5×5 grid. A room's geography is derived from its
+The maze is a seeded 4×4 grid. A room's geography is derived from its
 seed/cell, while its progression stage says which barriers lie before it.
 All three item barriers remain unavoidable on the route to the Heart.
 
@@ -13,9 +13,9 @@ in `src/world.h` defines the profiles available to `world_generate_tuned()`.
 
 | Profile | Required room crossings | Minimum off-spine reward detours | Minimum optional rooms |
 | --- | --- | --- | --- |
-| Focused | 18–24 | 1 | 6 |
-| Balanced | 24–32 | 2 | 4 |
-| Wandering | 25–34 | 3 | 3 |
+| Focused | 12–19 | 1 | 4 |
+| Balanced | 15–23 | 2 | 3 |
+| Wandering | 16–25 | 3 | 2 |
 
 These count a shortest lock-free route from entry through the three rewards
 in order and on to the Heart, including returns from branches. They do not
@@ -42,10 +42,12 @@ its barrier. There is no free key-item chest in the forest:
 2. A wave fight rewards the candle/lamp, which burns silk and brush.
 3. A guardian fight rewards the Petal Cape, which crosses chasms.
 
-The starting sword is sufficient for all three trials. Required trials allow
-retreat; an earned but unclaimed chest survives leaving and returning. Each
-item grants once. Optional combat mysteries retain their sealed-until-won
-exit. No mandatory reward is placed in an optional item-gated pocket.
+The starting sword is sufficient for all three trials. Walk down through a
+required chamber's exit to retreat. Knockback cannot end the attempt.
+An earned but unclaimed chest survives leaving and returning. Each item
+grants once. Optional combat mysteries keep a visible exit grate until the
+encounter is won. The compact map reserves reachable quest and gear rooms,
+including the Nun's relic, the Root Gauntlet, the Bow, Map and Astrolabe.
 
 ## Rooms and wayfinding
 
@@ -80,10 +82,11 @@ surfaces while preserving collision silhouettes.
 
 ## Saves and validation
 
-Version-1 saves migrate to version 2 without discarding inventory, the
-existing maze, opened gates, loot, or counters. Unclaimed key rewards become
-trials; owned rewards remain owned. Already won but unclaimed new trials
-survive save/load as well. A corrupt checksum is rejected.
+Version-1 and version-2 checkpoints migrate to version 3 with the same seed,
+gear, earned mandatory rewards and counters. Both maps regenerate and the run
+resumes in the Drain. Old room indices are retired along with their opened
+gates and pending local quests. On a version-3 save, an unclaimed trial chest
+survives save/load as well. A corrupt checksum is rejected.
 
 ```sh
 source /workspace/setup/activate.sh

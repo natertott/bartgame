@@ -372,6 +372,7 @@ Actor* fx_spawn(int type, int px, int py) {
         case FX_PUFF: a->frame = F_FX_PUFF1; break;
         case FX_CLANG: a->frame = F_FX_CLANG; break;
         case FX_BLAST: a->frame = F_FX_BLAST1; a->hitbox = HB_BLAST; break;
+        case FX_FIXTURE_FIRE: a->frame = F_FX_FLAME1; break;
         case FX_FLAME:
             a->frame = F_FX_FLAME1;
             a->hitbox = HB_MED;
@@ -422,6 +423,7 @@ static void fx_update(Actor* a) {
             if (t >= 18)
                 actor_free(a);
             break;
+        case FX_FIXTURE_FIRE:
         case FX_FLAME:
             a->frame = (t & 4) ? F_FX_FLAME1 : F_FX_FLAME2;
             if (t >= 20)

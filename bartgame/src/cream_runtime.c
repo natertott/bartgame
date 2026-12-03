@@ -118,18 +118,39 @@ void cream_runtime_enter(void) {
     }
     cream_runtime_return();
 }
-void cream_runtime_return(void) {
-    int i;
-    for(i=0;i<3;i++) {
-        int site=160+i;
-        if((gHandoffState.completed[site>>3]&(1<<(site&7))) && !(gCreamProgress.rewards&(1<<i))) {
-            gCreamProgress.rewards|=1<<i;
-            if(i==0) {legacy_item_grant(LI_BOMBS,1);gPl.bombs=MAX(gPl.bombs,12);}
-            if(i==1) {gPl.items|=ITEM_LAMP;player_auto_equip(EQ_LAMP);}
-            if(i==2) {gPl.items|=ITEM_CLOAK;player_auto_equip(EQ_CLOAK);legacy_item_grant(LI_PACCI_CANE,1);}
-            textbox_open(i==0?"Blightseeds crack stone.\nTap to drop. Hold and release to throw.":i==1?"The Grail Lamp burns silk.\nAssign it in Start and use it on a web.":"Use the Petal Cloak to jump gaps.\nUse the Pacci Cane on the beast's head.\nClimb its back and strike the core.");
-        }
+const char* cream_trial_name(int trial) {
+    static const char* const names[CREAM_TRIAL_COUNT]={"Four Seals", "Three Wicks", "The Turned Guard"};
+    return (unsigned)trial<CREAM_TRIAL_COUNT?names[trial]:"Cream Trial";
+}
+
+void cream_runtime_claim_trial(int site) {
+    int trial=site-CREAM_TRIAL_FIRST;
+    if((unsigned)trial>=CREAM_TRIAL_COUNT)return;
+    int bit=1<<(site&7);
+    if(!(gHandoffState.completed[site>>3]&bit) || (gHandoffState.won[site>>3]&bit) ||
+       (gCreamProgress.rewards&(1<<trial)))return;
+    gCreamProgress.rewards|=1<<trial;
+    if(trial==0) {
+        legacy_item_grant(LI_BOMBS,1);
+        legacy_add_bombs(MAX(0,12-gPl.bombs));
+        player_auto_equip(EQ_BOMBS);
+        textbox_open("Blightseeds crack stone.|Tap to drop. Hold and release to throw.");
+    } else if(trial==1) {
+        legacy_item_grant(LI_LANTERN_OFF,1);
+        player_auto_equip(EQ_LAMP);
+        textbox_open("The Grail Lamp burns silk.|Assign it in Start and use it on a web.");
+    } else {
+        legacy_item_grant(LI_ROCS_CAPE,1);
+        player_auto_equip(EQ_CLOAK);
+        legacy_item_grant(LI_PACCI_CANE,1);
+        textbox_open("The Petal Cloak crosses gaps.|Use the Pacci Cane on the peak beast's head. Climb its back and strike the core.");
     }
+}
+
+void cream_runtime_return(void) {
+    /* Older saves may have opened a trial chest before its tool was granted
+       on the return transition. An unclaimed chest still has its won bit. */
+    for(int i=0;i<CREAM_TRIAL_COUNT;i++)cream_runtime_claim_trial(CREAM_TRIAL_FIRST+i);
     for(int t=0;t<2;t++) {int node=gGame.cell*2+t;
         for(int j=0;j<cream_edge_count(node);j++)if(cream_edge(node,j)->require==CC_TOKEN_ALL && cream_runtime_tokens()==CC_TOKEN_ALL)cream_room_unlock_edge(node,j);
     }
@@ -315,7 +336,7 @@ bool8 cream_runtime_pre_player(void) {
 }
 static void begin_drop(int rows,int height) {
     if(!gPlayer || gPlayer->state==PS_DEAD)return;
-    sDropRows=CLAMP(rows,1,4);sDropClock=0;sDropHeight=CLAMP(height,0,512);
+    sDropRows=CLAMP(rows,1,CC_HEIGHT-1);sDropClock=0;sDropHeight=CLAMP(height,0,512);
     gPlayer->state=PS_JUMP;gPlayer->sub=2;gPlayer->timer=4;
     gPlayer->z=Q16(sDropHeight);gPlayer->zvel=0;
     gPl.sword_active=gPl.shield_up=0;
@@ -344,9 +365,9 @@ bool8 cream_runtime_interact(void) {
     CreamTerraceSpots* p=spots(node);
     if((p->content&CC_CONTENT_ENTRY)&&near_spot(gCreamRoom.return_door,24)) {game_leave_cream();return TRUE;}
     if((p->content&CC_CONTENT_MISSION)&&near_spot(p->mission,24)) {
-        for(i=0;i<3;i++)if(gCreamWorld.reward_node[i]==node) {
-            if(gCreamProgress.rewards&(1<<i))textbox_open("The climbing trial is complete. Its route remains open.");
-            else game_open_handoff(160+i,i==0?HS_SWITCHES:i==1?HS_WAVES:HS_MINIBOSS);
+        for(i=0;i<CREAM_TRIAL_COUNT;i++)if(gCreamWorld.reward_node[i]==node) {
+            if(gCreamProgress.rewards&(1<<i))textbox_open("The trial's chest is empty. Your ascent tool is in the Pack.");
+            else game_open_handoff(CREAM_TRIAL_FIRST+i,i==0?HS_SWITCHES:i==1?HS_WAVES:HS_MINIBOSS);
             return TRUE;
         }
     }

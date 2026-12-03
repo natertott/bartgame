@@ -1,4 +1,4 @@
-/* Versioned records outside the untouched v1/v2 Forest checkpoint. Two
+/* Versioned records outside the Forest checkpoint. Two
    checksummed slots keep interruption during an SRAM write recoverable. */
 #include "run_extension.h"
 #include "legacy_items.h"
@@ -7,6 +7,7 @@
 #include "cream_room.h"
 #include "regional_content.h"
 #include "game.h"
+#include "world.h"
 #include "util.h"
 #include "journal.h"
 #include "trading_cards.h"
@@ -16,8 +17,10 @@
 #define SRAM_BYTES ((volatile u8*)0x0e000000)
 #define EX_MAGIC 0x58455243u
 #define EX_VERSION RUN_EXTENSION_VERSION
+#define EX_CARD_VERSION RUN_EXTENSION_CARD_VERSION
 #define EX_DISCOVERY_VERSION RUN_EXTENSION_DISCOVERY_VERSION
 #define EX_LEGACY_VERSION RUN_EXTENSION_LEGACY_VERSION
+#define EX_LEGACY_CREAM_NODES (RC_FIELD_STRIDE * CC_TERRACES)
 #define PROFILE_MAGIC 0x50485242u
 #define EX_SLOT_BYTES RUN_EXTENSION_SLOT_BYTES
 #define EX_BASE RUN_EXTENSION_SRAM_BASE
@@ -30,7 +33,7 @@ typedef struct {
     u16 version,size;
     LegacyInventory inventory;
     CreamProgress cream;
-    u8 gates[CC_NODES];
+    u8 gates[EX_LEGACY_CREAM_NODES]; /* retain the published record offsets */
     HandoffState handoff;
     RegionalContentDiscovery discovery[RC_ROOMS];
     u8 quest_area,reserved[3];
@@ -83,7 +86,10 @@ static bool8 inventory_valid(const LegacyInventory* p) {
 static bool8 discovery_spot_valid(Spot p) {
     return (p.x==255&&p.y==255) || (p.x<32&&p.y<24);
 }
-static bool8 handoff_valid(const HandoffState* p,bool8 legacy) {
+static int saved_room_count(int area,bool8 old_maps) {
+    return old_maps?RC_FIELD_STRIDE:area==AREA_CREAM?CC_ROOMS:CELLS;
+}
+static bool8 handoff_valid(const HandoffState* p,bool8 legacy,bool8 old_maps) {
     int i;
     if (!meta_valid((const u8*)p) || (p->food_mask>>HF_COUNT) ||
         (p->charm_mask&~7u) || p->draft_round>3 || p->draft_state>HDRAFT_DONE ||
@@ -95,25 +101,29 @@ static bool8 handoff_valid(const HandoffState* p,bool8 legacy) {
         if(p->contract_target>=HS_COUNT)return FALSE;
     } else if(p->contract_state==1) {
         if(!p->contract_kind || p->contract_target<RC_FIELD_BASE ||
-           p->contract_target>=RC_INTERIOR_BASE+46)return FALSE;
+           p->contract_target>=RC_INTERIOR_END)return FALSE;
         if((p->contract_kind==HC_WAVE || p->contract_kind==HC_QUEST) &&
            p->contract_target>=RC_INTERIOR_BASE)return FALSE;
     } else if(p->contract_target && (p->contract_target<RC_FIELD_BASE ||
-               p->contract_target>=RC_INTERIOR_BASE+46))return FALSE;
+               p->contract_target>=RC_INTERIOR_END))return FALSE;
     if(p->quest.state==2) {
         const HandoffQuest* q=&p->quest;
         if(q->kind==HQ_NONE)return FALSE;
-        if((q->origin_area==AREA_FOREST || q->origin_area==AREA_CREAM) && q->origin_cell>=25)return FALSE;
+        if((q->origin_area==AREA_FOREST || q->origin_area==AREA_CREAM) &&
+           q->origin_cell>=saved_room_count(q->origin_area,old_maps))return FALSE;
         if(q->origin_area!=AREA_FOREST && q->origin_area!=AREA_CREAM && q->origin_area!=AREA_HANDOFF)return FALSE;
-        if(q->kind==HQ_COURIER && ((q->target_area!=AREA_FOREST && q->target_area!=AREA_CREAM) || q->target_cell>=25))return FALSE;
+        if(q->kind==HQ_COURIER && ((q->target_area!=AREA_FOREST && q->target_area!=AREA_CREAM) ||
+           q->target_cell>=saved_room_count(q->target_area,old_maps)))return FALSE;
     }
     for (i=0;i<6;i++) if (p->memory_code[i]>3) return FALSE;
-    for (i=0;i<3;i++) if (p->fuser_cell[i]>=25 || p->fuser_shape[i]>=3) return FALSE;
+    for (i=0;i<3;i++) if (p->fuser_cell[i]>=saved_room_count(i==2?AREA_CREAM:AREA_FOREST,old_maps) ||
+                         p->fuser_shape[i]>=3) return FALSE;
     return TRUE;
 }
 static bool8 extra_valid(void) {
-    int i;
+    int i,nodes;
     bool8 legacy=sExtra.version==EX_LEGACY_VERSION;
+    bool8 old_maps=sExtra.version<EX_VERSION;
     const CreamProgress* c=&sExtra.cream;
     if(sExtra.magic!=EX_MAGIC)return FALSE;
     if(legacy) {
@@ -126,13 +136,15 @@ static bool8 extra_valid(void) {
         u32 old_sum;
         memcpy(&old_sum,&sExtra.cards,sizeof(old_sum));
         if(sExtra.size!=EX_DISCOVERY_BYTES || old_sum!=sum_bytes(&sExtra,offsetof(ExtraRun,cards)))return FALSE;
-    } else if(sExtra.version!=EX_VERSION || sExtra.size!=sizeof(sExtra) ||
+    } else if((sExtra.version!=EX_VERSION && sExtra.version!=EX_CARD_VERSION) || sExtra.size!=sizeof(sExtra) ||
               sExtra.sum!=sum_bytes(&sExtra,offsetof(ExtraRun,sum)))return FALSE;
-    if (!inventory_valid(&sExtra.inventory) || !handoff_valid(&sExtra.handoff,legacy) ||
-        c->node>=CC_NODES || (c->rewards&~7u) || c->boss_dead>1 || c->reserved ||
-        (c->visited>>CC_ROOMS) || (c->chests[1]>>18) || (c->cleared[1]>>18) ||
-        (c->healed[1]>>18)) return FALSE;
-    for (i=0;i<CC_NODES;i++) if (sExtra.gates[i]&~((1u<<CC_EDGE_MAX)-1u)) return FALSE;
+    nodes=old_maps?EX_LEGACY_CREAM_NODES:CC_NODES;
+    if (!inventory_valid(&sExtra.inventory) || !handoff_valid(&sExtra.handoff,legacy,old_maps) ||
+        c->node>=nodes || (c->rewards&~CC_TOKEN_ALL) || c->boss_dead>1 || c->reserved ||
+        (c->visited>>(nodes/CC_TERRACES)) ||
+        ((c->chests[1]|c->cleared[1]|c->healed[1])>>(nodes-32))) return FALSE;
+    for (i=0;i<EX_LEGACY_CREAM_NODES;i++)
+        if (sExtra.gates[i]&~(i<nodes?(1u<<CC_EDGE_MAX)-1u:0u)) return FALSE;
     if(!legacy && ((sExtra.quest_area!=AREA_FOREST && sExtra.quest_area!=AREA_CREAM) ||
        sExtra.reserved[0] || sExtra.reserved[1] || sExtra.reserved[2]))return FALSE;
     if(!legacy)for(i=0;i<RC_ROOMS;i++) {
@@ -141,7 +153,7 @@ static bool8 extra_valid(void) {
         if(!discovery_spot_valid(d->door) || !discovery_spot_valid(d->npc) ||
            !discovery_spot_valid(d->mechanism) || !discovery_spot_valid(d->cache))return FALSE;
     }
-    if(sExtra.version==EX_VERSION) {
+    if(sExtra.version>=EX_CARD_VERSION) {
         const TradingCardProgress* cards=&sExtra.cards;
         if((cards->completed >> CARD_TRADE_SLOTS) || (cards->golden_defeated & ~cards->completed) ||
            cards->reserved[0] || cards->reserved[1])return FALSE;
@@ -201,7 +213,7 @@ void run_extension_write(u32 base_sum) {
     memset(&sExtra,0,sizeof(sExtra));sExtra.magic=EX_MAGIC;
     sExtra.generation=sGeneration+1;sExtra.base_sum=base_sum;
     sExtra.version=EX_VERSION;sExtra.size=sizeof(sExtra);sExtra.inventory=gLegacyInventory;
-    sExtra.cream=gCreamProgress;memcpy(sExtra.gates,gCreamOpenEdges,sizeof(sExtra.gates));
+    sExtra.cream=gCreamProgress;memcpy(sExtra.gates,gCreamOpenEdges,sizeof(gCreamOpenEdges));
     sExtra.handoff=gHandoffState;memcpy(sExtra.discovery,gRegionalDiscovery,sizeof(sExtra.discovery));
     sExtra.quest_area=gRegionalQuestArea;
     sExtra.cards=gTradingCardProgress;
@@ -225,7 +237,7 @@ static void recover_checkpoint_profile(const TradingCardProgress* cards) {
 }
 void run_extension_recover_trophies(u32 base_sum,u32 seed) {
     /* Salvage proven discoveries before the player can choose New Game. */
-    if (find_extra(base_sum) && sExtra.version==EX_VERSION &&
+    if (find_extra(base_sum) && sExtra.version>=EX_CARD_VERSION &&
         sExtra.cream.seed==hash32(seed,0x43524541u))
         recover_checkpoint_profile(&sExtra.cards);
 }
@@ -233,6 +245,39 @@ static void seed_extension(u32 seed) {
     legacy_items_new_run();legacy_items_seed_owned();handoff_new_run(seed);cream_runtime_new_run(seed);
     regional_content_new_run();
     handoff_resume_regional(FALSE);
+}
+static void migrate_map_progress(void) {
+    int site;
+    /* Graph indices cannot name the same places on the compact maps.
+       Retain abilities, earned reward levels and trade unlocks. */
+    gCreamProgress=(CreamProgress){.seed=sExtra.cream.seed,.rewards=sExtra.cream.rewards,
+                                   .node=gCreamWorld.entry_node};
+    gCreamNode=gCreamProgress.node;
+    cream_room_reset_progress();
+    for(site=RC_FIELD_BASE;site<HANDOFF_CONTRACT_BASE+4;site++) {
+        u8 mask=~(1u<<(site&7));
+        gHandoffState.completed[site>>3]&=mask;
+        gHandoffState.won[site>>3]&=mask;
+        gHandoffState.visited[site>>3]&=mask;
+        gHandoffState.wave[site]=gHandoffState.remaining[site]=0;
+    }
+    memset(&gHandoffState.quest,0,sizeof(gHandoffState.quest));
+    gHandoffState.memory_known=gHandoffState.memory_pair=0;
+    if(!gHandoffState.memory_length) {
+        gHandoffState.memory_length=4;
+        for(site=0;site<4;site++)
+            gHandoffState.memory_code[site]=hash32(gGame.seed,0x4d454d4fu+site)&3;
+    }
+    if(gHandoffState.contract_state!=2) {
+        gHandoffState.contract_step=sExtra.version==EX_LEGACY_VERSION?0:MIN(gHandoffState.contract_step,3);
+        gHandoffState.contract_state=gHandoffState.contract_kind=gHandoffState.contract_target=0;
+        gHandoffState.contract_item=0;
+    }
+    regional_content_new_run();
+    for(int color=0;color<3;color++) {
+        RegionalContentPlan plan;
+        gHandoffState.fuser_cell[color]=regional_content_fusion(color,&plan)?plan.cell:0;
+    }
 }
 bool8 run_extension_load(u32 base_sum,u32 seed) {
     u8 meta[META_BYTES];
@@ -245,15 +290,18 @@ bool8 run_extension_load(u32 base_sum,u32 seed) {
     if (!cream_generate(sExtra.cream.seed)) {seed_extension(seed);return FALSE;}
     gLegacyInventory=sExtra.inventory;gCreamProgress=sExtra.cream;gHandoffState=sExtra.handoff;
     if (sProfileLoaded) memcpy(&gHandoffState,meta,META_BYTES);
-    memcpy(gCreamOpenEdges,sExtra.gates,sizeof(sExtra.gates));
-    gCreamNode=gCreamProgress.node;
-    if(sExtra.version==EX_LEGACY_VERSION)regional_content_new_run();
-    else {memcpy(gRegionalDiscovery,sExtra.discovery,sizeof(sExtra.discovery));gRegionalQuestArea=sExtra.quest_area;}
     trading_cards_new_run();
-    if(sExtra.version==EX_VERSION)gTradingCardProgress=sExtra.cards;
+    if(sExtra.version>=EX_CARD_VERSION)gTradingCardProgress=sExtra.cards;
     else trading_cards_import_halves(gHandoffState.kinstone_shapes);
+    if(sExtra.version<EX_VERSION)migrate_map_progress();
+    else {
+        memcpy(gCreamOpenEdges,sExtra.gates,sizeof(gCreamOpenEdges));
+        gCreamNode=gCreamProgress.node;
+        memcpy(gRegionalDiscovery,sExtra.discovery,sizeof(sExtra.discovery));
+        gRegionalQuestArea=sExtra.quest_area;
+    }
     recover_checkpoint_profile(&gTradingCardProgress);
-    handoff_resume_regional(sExtra.version==EX_LEGACY_VERSION);
+    handoff_resume_regional(FALSE);
     return TRUE;
 }
 void run_extension_erase(void) {

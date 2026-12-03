@@ -176,8 +176,10 @@ class Journey:
         return d
 
     def plans(self):
+        abi=self.run.abi;stride=abi['regional_plan_stride']
+        indexes=[region*stride+cell for region,count in enumerate((abi['forest_cells'],abi['cream_cells'])) for cell in range(count)]
         return [{f:P.r8(self.c,self.plan_addr+i*self.extra['plan_size']+self.extra['plan_'+f])
-                 for f in PLAN_FIELDS} for i in range(50)]
+                 for f in PLAN_FIELDS} for i in indexes]
 
     def plan(self,site):
         return next((p for p in self.plans() if site in (p['field_site'],p['interior_site'])),None)
@@ -257,6 +259,7 @@ class Journey:
 
     def forest_route(self,target):
         a=self.run.abi;W=P.sym('gWorld');base=a['world_cells'];size=a['cell_size']
+        width,height=a['forest_width'],a['forest_height']
         start=self.cell();q=deque([start]);prev={start:None}
         while q:
             cell=q.popleft()
@@ -264,10 +267,10 @@ class Journey:
             opened=P.r8(self.c,W+base+cell*size+a['cell_opened'])
             for side,(dx,dy) in enumerate(((0,-1),(1,0),(0,1),(-1,0))):
                 gate=P.r8(self.c,W+base+cell*size+a['cell_gate']+side)
-                x,y=cell%5+dx,cell//5+dy
-                if not(0<=x<5 and 0<=y<5) or gate==0:continue
+                x,y=cell%width+dx,cell//width+dy
+                if not(0<=x<width and 0<=y<height) or gate==0:continue
                 if not self.forest_gate_available(cell,side,gate,opened):continue
-                nxt=y*5+x
+                nxt=y*width+x
                 if nxt not in prev:prev[nxt]=(cell,side);q.append(nxt)
         if target not in prev:raise RuntimeError(('target is not currently admitted',start,target))
         route=[];cell=target
@@ -287,8 +290,9 @@ class Journey:
         return result
 
     def forest_gate_available(self,cell,side,gate,opened):
+        width=self.run.abi['forest_width']
         for fact in self.trial_facts():
-            frm,d=fact['gate_cell'],fact['gate_side'];to=frm+(-5,1,5,-1)[d]
+            frm,d=fact['gate_cell'],fact['gate_side'];to=frm+(-width,1,width,-1)[d]
             if (cell,side) in ((frm,d),(to,(d+2)&3)) and not(fact['won'] and fact['claimed']):return False
         if gate in (1,2) or opened&(1<<side):return True
         items=self.run.u8('gPl',self.run.abi['player_items'])
@@ -311,6 +315,7 @@ class Journey:
 
     def go_forest(self,target):
         self.enter_region(1)
+        width=self.run.abi['forest_width']
         for frm,side in self.forest_route(target):
             self.wait_normal();x,y,key=C.door_inside(side)
             base=P.sym('gWorld')+self.run.abi['world_cells']+frm*self.run.abi['cell_size']
@@ -337,15 +342,15 @@ class Journey:
                 if self.cell()!=frm:break
                 if self.run.snapshot()['text']:self.run.dismiss()
                 self.run.tap('B',20)
-            if self.cell()!=frm+(-5,1,5,-1)[side]:raise RuntimeError(('admitted border did not cross',frm,side,gate,self.run.snapshot()))
+            if self.cell()!=frm+(-width,1,width,-1)[side]:raise RuntimeError(('admitted border did not cross',frm,side,gate,self.run.snapshot()))
             self.stage_log.append(dict(kind='real Forest border',origin=frm,side=side,gate=gate,arrival=self.run.snapshot()))
 
     def cream_edges(self):
         a=self.run.abi;w=P.sym('gCreamWorld');result=[]
-        for n in range(50):
+        for n in range(a['cream_nodes']):
             degree=P.r8(self.c,w+a['cream_degree']+n);row=[]
             for i in range(degree):
-                p=w+a['cream_edges']+(n*6+i)*a['cream_edge_size']
+                p=w+a['cream_edges']+(n*a['cream_edge_slots']+i)*a['cream_edge_size']
                 row.append(dict(zip(('target','kind','require','flags'),self.read(p,4))))
             result.append(row)
         return result
@@ -359,6 +364,10 @@ class Journey:
         seed = P.r32(self.c, P.sym('gCreamWorld') + self.run.abi['cream_seed'])
         return cream_walk_lane(seed, source, target, self.defs.get('BART_CREAM_VARIANT'))
 
+    def cream_edge_is_west(self, source, target):
+        width=self.run.abi['cream_width']
+        return (target//2)%width < (source//2)%width
+
     def use_cream_gate(self,node,index,edge):
         required=edge['require'];opened=bool(self.run.u8('gCreamOpenEdges',node)&(1<<index))
         if not required or opened or required==7:return
@@ -366,7 +375,7 @@ class Journey:
         room=P.sym('gCreamRoom');cx=P.r8(self.c,room+self.extra['cream_climb_x']);terrace=node&1;wy=6 if terrace else 19;other=edge['target']//2
         if edge['kind']==1:
             wy=self.cream_lane(node,edge['target'])
-            left=other%5<(node//2)%5;px,py,face=(40 if left else 472),wy*16+14,(3 if left else 1)
+            left=self.cream_edge_is_west(node,edge['target']);px,py,face=(40 if left else 472),wy*16+14,(3 if left else 1)
         elif edge['kind']==4:px,py,face=112,(wy+1)*16+14,0
         elif edge['kind']==2:
             gy=P.r8(self.c,room+self.extra['cream_lower_top']+cx) if other==node//2 else 2
@@ -400,7 +409,7 @@ class Journey:
             self.use_cream_gate(n,i,e)
             if e['require']==4:self.equip(20)
             if e['kind']==1:
-                left=e['target']//2%5<n//2%5
+                left=self.cream_edge_is_west(n,e['target'])
                 self.nav(20 if left else 492,self.cream_lane(n,e['target'])*16+14,3 if left else 1)
                 key='LEFT' if left else 'RIGHT'
             elif e['kind']==2:
@@ -547,7 +556,8 @@ class Journey:
         started=self.quest();self.check('carrying the pot starts a real unresolved first ambush',started['state']==2 and started['wave']==1 and started['count']>0,started)
         # Leave while holding the pot via the actual regional borders,
         # then return from the Drain by its ordinary wall ladder.
-        plan=self.plan(32+(25 if q['origin_area']==3 else 0)+q['origin_cell'])
+        abi=self.run.abi
+        plan=self.plan(abi['enum_regional_field_base'] + (abi['regional_plan_stride'] if q['origin_area']==3 else 0) + q['origin_cell'])
         before_leave=self.quest();self.return_hub();self.go_plan(plan);returned=self.quest()
         self.check('ordinary exit and re-entry preserve the unresolved cargo ambush',before_leave['cargo_held'] and before_leave['count']>0 and returned['state']==2 and returned['wave']==1 and returned['count']>0,dict(before=before_leave,after=returned,state=self.run.snapshot()))
         self.wait_normal();self.nav(returned['cargo_x'],returned['cargo_y'],0);self.run.tap('A',18)
@@ -706,6 +716,27 @@ class Journey:
         if not reached:raise RuntimeError('the ordinary ferry boarding and ride did not settle')
         self.drive('UP',lambda:self.completed(site),120)
 
+    def finish_traversal(self,pattern):
+        fields=object_abi(self.bundle,self.out/'object-abi')
+        mob=self.unique(self.symbols,'sMob')
+        value=lambda name:P.r8(self.c,mob+fields['mob_'+name])
+        state=lambda:P.r8(self.c,P.sym('gMobilityMode'))
+        self.wait_normal();self.run.keys([],20)
+        if pattern==0:
+            self.nav(P.r16(self.c,P.sym('gMobilityCartX')),P.r16(self.c,P.sym('gMobilityCartY'))+16,0)
+            self.run.tap('A',8);self.run.tap('A',4)
+            self.drive([],lambda:value('cart_done') and state()==0,720)
+            crossed=value('cart_done') and state()==0
+        elif pattern==1:
+            self.nav((value('bx0')+1)*16+8,value('by1')*16+14,0);self.run.keys([],3)
+            crossed=self.drive('UP',lambda:value('bridge_done'),420)
+        else:
+            self.nav((value('cx0')+1)*16+8,value('launch')*16+14,2);self.run.tap('R',4)
+            crossed=self.drive(['RIGHT','DOWN'],lambda:value('chute_done') and state()==0,420)
+        self.check('real traversal controls reach the other bank or shelf',crossed,self.run.snapshot())
+        if crossed:
+            self.wait_normal();self.nav(value('px')*16+8,value('py')*16+14,0);self.run.tap('A',8)
+
     def finish_event(self,plan):
         kind=plan['event_kind'];self.enter_interior(plan);site=plan['interior_site'];before=self.run.snapshot()
         self.run.image('event-%d-enter'%site)
@@ -715,7 +746,12 @@ class Journey:
             self.fight(lambda:self.completed(site),2400)
         elif kind in (10,11):self.solve_board();self.run.keys([],3)
         elif kind==9:
-            for i in range(4):self.wait_normal();self.nav((9+i*4)*16+8,12*16+14,0);self.run.keys([],4)
+            self.wait_normal();self.nav(9*16+8,10*16+14,0);self.run.keys([],4)
+            # One step flips two neighboring lamps in the linked variant.
+            # The opposite plate switches on the two lamps still in shadow.
+            remaining=(2,) if self.private('s_switch_mask')==3 else (1,2,3)
+            for i in remaining:
+                self.wait_normal();self.nav((9+i*4)*16+8,10*16+14,0);self.run.keys([],4)
         elif kind==5:
             for i in range(6):
                 if self.completed(site):break
@@ -723,6 +759,7 @@ class Journey:
         elif kind==12:
             self.equip(15)
             for i in range(3):self.wait_normal();self.nav((8+i*8)*16+8,10*16+36,0);self.run.tap('A',32)
+        elif kind==27:self.finish_traversal(plan['traversal_variant'])
         elif kind==28 and plan['mechanism_variant']==2:self.ride_ferry(site)
         else:raise RuntimeError(('unimplemented reviewer for real chain event family',kind,plan))
         self.run.dismiss();self.run.image('event-%d-result'%site)

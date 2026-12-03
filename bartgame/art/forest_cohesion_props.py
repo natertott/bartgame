@@ -236,6 +236,8 @@ def _web():
     d.line([(5,6),(8,5),(11,6),(11,9),(9,11),(6,10),(5,8),(5,6)], fill=6)
     d.line([(3,4),(7,3),(10,4)], fill=8)
     d.line([(5,6),(8,5)], fill=8)
+    d.line([(1,13),(3,11),(4,10)], fill=8)
+    d.line([(13,8),(15,9)], fill=8)
     return im, 'forest_obj_stone'
 
 
@@ -258,15 +260,14 @@ def _lock():
 
 def _plate(down=False):
     im, d = canvas()
-    d.polygon([(0,7),(3,4),(12,4),(15,7),(14,14),(2,15),(0,13)], fill=1)
-    d.polygon([(1,8),(4,5),(11,5),(14,8),(13,13),(3,14),(1,12)], fill=3)
+    d.polygon([(0,8),(3,5),(12,5),(15,8),(15,12),(13,15),(3,15),(0,12)], fill=1)
+    d.polygon([(1,8),(4,6),(11,6),(14,8),(14,12),(12,14),(3,14),(1,12)], fill=3)
     top = 6 if down else 2
-    d.polygon([(2,top+3),(5,top),(11,top),(14,top+3),(12,top+7),(5,top+8),(2,top+6)], fill=4 if down else 6)
-    d.line([(3,top+2),(5,top),(10,top)], fill=5 if down else 8)
-    d.line([(3,top+7),(7,top+8),(12,top+7)], fill=2 if down else 4)
-    if down:
-        d.line([(5,12),(10,12)], fill=13)
-        d.point((6,12), fill=14)
+    d.polygon([(2,top+3),(5,top),(11,top),(13,top+3),(12,top+7),(4,top+7),(2,top+5)], fill=1)
+    d.polygon([(3,top+3),(5,top+1),(11,top+1),(12,top+3),(11,top+5),(5,top+5),(3,top+4)], fill=12 if down else 6)
+    d.line([(4,top+2),(5,top+1),(10,top+1)], fill=14 if down else 8)
+    d.line([(6,top+3),(9,top+3)], fill=14 if down else 4)
+    d.line([(6,14),(9,14)], fill=15 if down else 2)
     return im, 'forest_obj_stone'
 
 
@@ -274,14 +275,17 @@ def _lantern(phase=0, censer=False, lit=True):
     im, d = canvas()
     if censer:
         _contact(d, 2, 13, 14)
-        d.polygon([(3,10),(12,10),(11,13),(9,14),(5,14)], fill=2)
-        d.line([(3,10),(12,10)], fill=11)
-        d.line([(4,11),(10,12)], fill=12)
-        d.line([(7,13),(7,15)], fill=4)
+        d.polygon([(2,9),(13,9),(12,12),(9,14),(10,15),(5,15),(6,14),(3,12)], fill=1)
+        d.line([(3,10),(12,10)], fill=13)
+        d.line([(4,11),(6,12),(9,12),(11,11)], fill=11)
+        d.line([(6,14),(9,14)], fill=11)
         if lit:
             d.polygon([(6,10),(4,7),(6,4),(7,1+phase%2),(9,5),(11,7),(10,10)], fill=12)
             d.polygon([(6,9),(6,6),(8,3+phase%2),(9,7),(9,9)], fill=14)
             d.line([(7,8),(7,6)], fill=15)
+        else:
+            d.line([(5,9),(10,9)], fill=3)
+            d.point((7,9), fill=11)
         return im, 'forest_obj_stone'
     d.line([(3,14),(3,2),(8,2),(9,4)], fill=2, width=3)
     d.line([(2,13),(2,2),(7,2)], fill=10)

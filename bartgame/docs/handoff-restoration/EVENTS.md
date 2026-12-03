@@ -34,9 +34,12 @@ The item objective is a guaranteed key cache on a discovered, reachable field
 anchor. It does not draw progression from chance and does not bypass a green,
 blue or red fusion gate. The final seal waits until all three actual Forest
 trials have been won and claimed, or all three Cream trial rewards earned.
-It then selects a genuine reachable guardian or a late elite; it cannot become
-an early fourth-wave shortcut. If all qualifying guardians were pre-cleared,
-one side guardian can offer a new challenge for that final seal.
+It then selects a reachable chamber guardian or late elite. If no such
+encounter is reachable, an earlier miniboss can guard that seal after the
+same trial requirement. The compact deal retains one of its two guardian
+encounters on the Forest spine and the other in Cream, with both doors outside
+the card locks. If qualifying guardians were pre-cleared, one can offer a
+new challenge for that final seal.
 
 The first three seals grant Fire, Water and Wind Elements. The fourth objective
 materializes a real Earth Element pickup at its reward point. Its collection
@@ -47,8 +50,8 @@ Satchel and maps; the user-selected minimal gameplay HUD is retained. One batche
 
 ## Generated event sites
 
-`regional_content.c` assigns up to 46 optional interior nodes across the two
-5×5 regions. Original entrances, boss rooms, required trials and exit corridors
+`regional_content.c` assigns up to 28 optional interior nodes across the two
+4×4 regions. Original entrances, boss rooms, required trials and exit corridors
 are retained. Actual dry geometry supplies the entry and its approach. A room
 with sufficient off-path space uses the existing cave, hollow or thicket
 threshold; constrained rooms use the native small hatch. Both draw and entry
@@ -115,6 +118,14 @@ or curse. The exact stake is announced and remains fixed for that attempt.
 Completion/reward flags are persistent, so returning cannot repeatedly claim
 a completed quest. A failed attempt can be retried at its real giver.
 
+Talk to the giver again to review the active objective. The hunt reports the
+remaining foes and time, the scavenger names the current search method, and
+the courier names the destination room using the same coordinates as its map.
+Carry instructions give the lift and throw controls, identify both ambushes,
+and explain that the receiver waits for the pot. The Forest Hermit, Nun and
+Gardener also report the remaining opponents, target relic room or cold
+censers when asked.
+
 ## Regional fusions and natural inventory sources
 
 Green opens a local one-time field cache. Blue opens its generated secret
@@ -144,8 +155,8 @@ retired without a failure penalty, and an old optional contract becomes a
 real regional chain rather than counting Annex progress as world objectives.
 
 - Sites 0–31 retain old internal scene IDs; normal menus do not select them.
-- Fields 32–81 identify the 50 ordinary regional rooms.
-- Interiors 82–127 identify up to 46 actual regional content nodes.
+- Fields 32–81 reserve 25 save slots per region, with 16 active cells each.
+- Interiors 82–127 reserve 23 slots per region, with up to 14 active chambers each.
 - Old contract sites 128–131 are retained compatibility vocabulary.
 - Sites 132/133 store the two regions' endless-wave state and first clear.
 - Sites 160–162 remain the three separate Cream trials.
@@ -166,14 +177,17 @@ mechanism cannot affect generation of the next room.
 
 ## Qualification
 
-The updated `tools/handoff_events_host.py` executes the actual C module:
-10,689 checks include 1,528 certified boards, 2,000 corrupt-board rejections,
+`tools/handoff_events_host.py` executes the actual C module. Its 10,693
+checks include 1,528 certified boards, 2,000 corrupt-board rejections,
 1,000 distinct draft layouts, 10,000 reward draws (including the newly reachable
 bottled sources), source-exact effects and stakes, and real-chain admission
 with explicit admitted-graph/engine spies. Negative controls cover undiscovered
 or fusion-locked item caches, unreachable targets, required regional trials,
-old-contract migration, one reachability batch per retarget, entitlement stranding controls and physical-Earth-before-win ordering. This is host
-logic evidence, not evidence of pixels, AI timing or real traversal.
+old-contract migration, one reachability batch per retarget, entitlement
+stranding controls and physical-Earth-before-win ordering. The suite checks the
+early guardian fallback after trial completion and confirms that a missing
+trial gift still blocks it. It also exercises the Hunt progress text and the
+courier's Cream map label. This is host logic evidence.
 
 The original published native suites remain recorded with their own source and
 ROM hashes under `evidence/`. Regional native input, complete-chain, quest,

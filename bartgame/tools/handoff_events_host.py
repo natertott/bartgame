@@ -20,14 +20,19 @@ Actor* gPlayer;
 Actor gActors[ACTOR_MAX];
 CreamProgress gCreamProgress;
 RegionalContentSpots gRegionalSpots;
-RegionalContentDiscovery gRegionalDiscovery[50];
-static RegionalContentPlan fixturePlan[50];
-static unsigned char fixtureReach[50];
+RegionalContentDiscovery gRegionalDiscovery[RC_ROOMS];
+static RegionalContentPlan fixturePlan[RC_ROOMS];
+static unsigned char fixtureReach[RC_ROOMS];
 static int spawnedGoal,winCalls,reachBatches;
-bool8 regional_content_get(int area,int cell,RegionalContentPlan*out){int at=area==AREA_FOREST?cell:area==AREA_CREAM?25+cell:-1;if(at<0||at>=50)return FALSE;if(out)*out=fixturePlan[at];return TRUE;}
-bool8 regional_content_reachable(int area,int cell){int at=area==AREA_FOREST?cell:area==AREA_CREAM?25+cell:-1;return at>=0&&at<50&&fixtureReach[at];}
-void regional_content_reach_masks(u32 out[2]){reachBatches++;out[0]=out[1]=0;for(int i=0;i<50;i++)if(fixtureReach[i])out[i/25]|=1u<<(i%25);}
-u8 regional_content_marks(int area,int cell,RegionalContentDiscovery*out){int at=area==AREA_FOREST?cell:area==AREA_CREAM?25+cell:-1;if(at<0||at>=50)return 0;*out=gRegionalDiscovery[at];return out->marks;}
+static int fixture_index(int area,int cell){
+ if(area==AREA_FOREST&&(unsigned)cell<CELLS)return cell;
+ if(area==AREA_CREAM&&(unsigned)cell<CC_ROOMS)return RC_FIELD_STRIDE+cell;
+ return -1;
+}
+bool8 regional_content_get(int area,int cell,RegionalContentPlan*out){int at=fixture_index(area,cell);if(at<0)return FALSE;if(out)*out=fixturePlan[at];return TRUE;}
+bool8 regional_content_reachable(int area,int cell){int at=fixture_index(area,cell);return at>=0&&fixtureReach[at];}
+void regional_content_reach_masks(u32 out[2]){reachBatches++;out[0]=out[1]=0;for(int i=0;i<RC_ROOMS;i++)if(fixtureReach[i])out[i/RC_FIELD_STRIDE]|=1u<<(i%RC_FIELD_STRIDE);}
+u8 regional_content_marks(int area,int cell,RegionalContentDiscovery*out){int at=fixture_index(area,cell);if(at<0)return 0;*out=gRegionalDiscovery[at];return out->marks;}
 bool8 regional_content_door_open(int area,int cell){RegionalContentPlan p;regional_content_get(area,cell,&p);return p.fusion_color!=1||(gHandoffState.fusion_flags&2);}
 bool8 handoff_objects_can_solve(int pattern){return pattern<7;}
 bool8 legacy_enemy_can_spawn(int type){(void)type;return TRUE;}
@@ -36,8 +41,14 @@ void room_change_overlay(int x,int y,u16 mt){(void)x;(void)y;(void)mt;}
 void game_win_chain(void){winCalls++;}
 char* vwf_num(char*b,int n,int w){(void)w;sprintf(b,"%d",n);return b;}
 static void plan_fixture(void){
- for(int i=0;i<50;i++){RegionalContentPlan*p=&fixturePlan[i];*p=(RegionalContentPlan){0};p->area=i<25?AREA_FOREST:AREA_CREAM;p->cell=i%25;p->field_site=32+i;p->interior_site=i<46?82+i:255;p->event_kind=HS_POTS;p->fusion_color=255;p->stage=i%4;p->mechanism_variant=0;fixtureReach[i]=i!=24;}
- fixturePlan[3].event_kind=HS_BOSS;fixturePlan[4].quest_kind=HQ_HUNT;fixturePlan[2].has_wave=fixturePlan[27].has_wave=1;fixturePlan[8].fusion_color=0;
+ for(int region=0;region<2;region++)for(int cell=0;cell<(region?CC_ROOMS:CELLS);cell++){
+  int i=region*RC_FIELD_STRIDE+cell;RegionalContentPlan* p=&fixturePlan[i];
+  *p=(RegionalContentPlan){0};p->area=region?AREA_CREAM:AREA_FOREST;p->cell=cell;
+  p->field_site=RC_FIELD_BASE+i;p->interior_site=RC_INTERIOR_BASE+region*RC_INTERIOR_STRIDE+cell;
+  p->event_kind=HS_POTS;p->fusion_color=RC_NONE;p->stage=cell%4;fixtureReach[i]=1;
+ }
+ fixturePlan[3].event_kind=HS_BOSS;fixturePlan[4].quest_kind=HQ_HUNT;
+ fixturePlan[2].has_wave=fixturePlan[RC_FIELD_STRIDE+2].has_wave=1;fixturePlan[8].fusion_color=0;
 }
 static unsigned char owned[LI_COUNT];
 const LegacyItemDef* legacy_item_def(int id){return id>=0&&id<LI_COUNT?&gLegacyItemDefs[id]:0;}
@@ -50,7 +61,12 @@ void rng_seed(Rng*r,u32 n){r->s=n?n:1;}
 void sfx_play(int id){(void)id;}
 void journal_note_legacy_item(int id){(void)id;}
 void journal_note_gold_half(int id){(void)id;}
-void textbox_open(const char*p){(void)p;}
+static char fixtureText[320];
+extern char* strstr(const char* haystack,const char* needle);
+void textbox_open(const char*p){snprintf(fixtureText,sizeof(fixtureText),"%s",p);}
+void trading_card_reward(int source,int area,int cell){(void)source;(void)area;(void)cell;}
+int cell_x(int cell){return cell%MAZE_W;}
+int cell_y(int cell){return cell/MAZE_W;}
 void legacy_item_grant(int id,int amount){if(id>0&&id<LI_COUNT&&amount)owned[id]=1;}
 int main(void){
  int i,j,tests=0,seen[LI_COUNT+4]={0};
@@ -98,6 +114,18 @@ int main(void){
  handoff_notify(HN_BOSS,AREA_HANDOFF,85,0);assert(gHandoffState.contract_step==4&&gHandoffState.contract_state==1&&spawnedGoal==1&&winCalls==0);tests++;
  handoff_notify(HN_ITEM,AREA_HANDOFF,85,LI_EARTH_ELEMENT);assert(gHandoffState.contract_state==2&&winCalls==1&&owned[LI_FOURSWORD]);tests++;
  gHandoffState.quest.origin_area=AREA_HANDOFF;gHandoffState.quest.state=2;handoff_resume_regional(TRUE);assert(gHandoffState.contract_step==0&&gHandoffState.contract_target>=82&&gHandoffState.quest.state==0&&owned[LI_FOURSWORD]);tests++;
+ fixtureReach[3]=0;fixturePlan[5].event_kind=HS_MINIBOSS;fixturePlan[5].stage=1;
+ gHandoffState.contract_step=3;gWorld.cells[1].flags=0;
+ contract_next();assert(!gHandoffState.contract_state);tests++;
+ gWorld.cells[1].flags=CF_ITEM_TAKEN;
+ contract_next();assert(gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_BOSS&&gHandoffState.contract_target==fixturePlan[5].interior_site);tests++;
+ fixtureReach[3]=1;fixturePlan[5].event_kind=HS_POTS;
+ {
+  HandoffQuest q={0};q.kind=HQ_COURIER;q.target_area=AREA_CREAM;q.target_cell=CC_WIDTH+2;
+  quest_guidance(&q,FALSE);assert(strstr(fixtureText,"right ladder")&&strstr(fixtureText,"Cream entrance in C2")&&strstr(fixtureText,"Failure costs nothing"));tests++;
+  q.kind=HQ_HUNT;q.count=3;q.quota=8;q.timer=239;
+  quest_guidance(&q,TRUE);assert(strstr(fixtureText,"5 more foes in 4 seconds")&&!strstr(fixtureText,"Failure costs"));tests++;
+ }
  {int bosses[3]={0};for(i=0;i<300;i++){s.seed=i;int type=chamber_boss_type();if(type==LE_GIANT_CHUCHU_GREEN)bosses[0]++;else if(type==LE_GIANT_CHUCHU_ELECTRIC)bosses[1]++;else if(type==LE_BIG_OCTOROK)bosses[2]++;else assert(0);}assert(bosses[0]&&bosses[1]&&bosses[2]);tests++;}
  for(i=0;i<4;i++){
   handoff_init();gPl.hp=64;gPl.gilt=999;gHandoffState.food_mask=1u<<HF_WALK_SPEED;
@@ -129,8 +157,11 @@ def main():
  with tempfile.TemporaryDirectory(prefix='handoff-host-') as t:
   c=Path(t)/'test.c';binary=Path(t)/'test';c.write_text(HARNESS)
   cmd=['gcc','-std=gnu99','-Os','-ffunction-sections','-fdata-sections','-Wno-attributes','-I'+str(GAME/'src'),'-I'+str(GAME/'build/gen'),str(c),'-Wl,--gc-sections','-o',str(binary)]
-  subprocess.run(cmd,check=True,capture_output=True,text=True)
-  raw=subprocess.run([str(binary)],check=True,capture_output=True,text=True).stdout
+  compiled=subprocess.run(cmd,capture_output=True,text=True)
+  if compiled.returncode:raise RuntimeError(compiled.stdout+compiled.stderr)
+  run=subprocess.run([str(binary)],capture_output=True,text=True)
+  if run.returncode:raise RuntimeError(run.stdout+run.stderr)
+  raw=run.stdout
   result=json.loads(raw)
   result['method']=__doc__
   result['scope']='Actual C event/economy/puzzle and adaptive-chain functions with explicit admitted-graph, actor-spawn and UI spies. Native movement, collision, pixels and timing require the separate mGBA tests.'

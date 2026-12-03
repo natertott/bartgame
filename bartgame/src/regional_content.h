@@ -3,13 +3,15 @@
 #include "gba.h"
 #include "roomgen.h"
 
-/* Stable extension-site namespace: existing sites and Forest save layouts
-   are not reused. Interior IDs enumerate the23 non-entry/non-boss rooms in
-   each region; field IDs enumerate all25 rooms in each region. */
+/* Keep the published site ranges and discovery slots stable in SRAM.
+   Smaller maps leave the unused IDs at the end of each regional range. */
 #define RC_NONE 255
-#define RC_ROOMS 50
+#define RC_FIELD_STRIDE 25
+#define RC_INTERIOR_STRIDE 23
+#define RC_ROOMS (2 * RC_FIELD_STRIDE)
 #define RC_FIELD_BASE 32
-#define RC_INTERIOR_BASE 82
+#define RC_INTERIOR_BASE (RC_FIELD_BASE + RC_ROOMS)
+#define RC_INTERIOR_END (RC_INTERIOR_BASE + 2 * RC_INTERIOR_STRIDE)
 #define RC_MECHANISM_PATTERNS 12
 #define RC_TRAVERSAL_PATTERNS 3
 enum { RC_MARK_DOOR=1, RC_MARK_QUEST=2, RC_MARK_WAVE=4,

@@ -5,9 +5,11 @@
 
 /* The Blighted Wood: a MAZE_W x MAZE_H grid of cells. Each cell is a
    room; each side is a gate. The world is a pure function of the seed. */
-#define MAZE_W 5
-#define MAZE_H 5
+#define MAZE_W 4
+#define MAZE_H 4
 #define CELLS (MAZE_W * MAZE_H)
+/* Keep the v1/v2 checkpoint footprint. Only CELLS entries are active. */
+#define WORLD_SAVE_CELLS 25
 #define SIDE_N 0
 #define SIDE_E 1
 #define SIDE_S 2
@@ -50,16 +52,16 @@ typedef struct {
 
 typedef struct {
     u32 seed;
-    Cell cells[CELLS];
+    Cell cells[WORLD_SAVE_CELLS];
     u8 entry, goal;
     u8 gate_cell[3], gate_side[3]; /* the three key gates along the main path */
     u8 key_cell[3];                /* where bombs, lamp, cloak are */
-    u8 path[CELLS];                /* entry..goal */
+    u8 path[WORLD_SAVE_CELLS];     /* entry..goal */
     u8 path_len;
     u8 stages;
-    u8 myst[CELLS];       /* MYST_PACK(kind, size, style), 0 for none (myst.h) */
-    u8 myst_flags[CELLS]; /* MF_* */
-    u8 mark[CELLS][MP_COUNT * 2]; /* the map's marks per visited cell: x+1, y+1 pairs, 0 for none */
+    u8 myst[WORLD_SAVE_CELLS];       /* MYST_PACK(kind, size, style), 0 for none (myst.h) */
+    u8 myst_flags[WORLD_SAVE_CELLS]; /* MF_* */
+    u8 mark[WORLD_SAVE_CELLS][MP_COUNT * 2]; /* x+1, y+1 pairs, 0 for none */
 } World;
 
 extern World gWorld;

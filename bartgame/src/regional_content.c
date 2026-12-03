@@ -41,10 +41,13 @@ static u8 sProbing;
 static bool8 board_fits(int cell);
 
 int regional_content_index(int area,int cell) {
-    if(cell<0||cell>=25)return -1;
-    return area==AREA_FOREST?cell:area==AREA_CREAM?25+cell:-1;
+    if(cell<0)return -1;
+    if(area==AREA_FOREST && cell<CELLS)return cell;
+    if(area==AREA_CREAM && cell<CC_ROOMS)return RC_FIELD_STRIDE+cell;
+    return -1;
 }
 static int region_area(int region){return region?AREA_CREAM:AREA_FOREST;}
+static int region_cells(int region){return region?CC_ROOMS:CELLS;}
 static int entry_cell(int region){return region?cream_cell(gCreamWorld.entry_node):gWorld.entry;}
 static int goal_cell(int region){return region?cream_cell(gCreamWorld.goal_node):gWorld.goal;}
 static bool8 ordinary_cell(int region,int cell){return cell!=entry_cell(region)&&cell!=goal_cell(region);}
@@ -53,7 +56,7 @@ static int cell_stage(int region,int cell) {
 }
 static int choose_cell(int region,int excluded0,int excluded1,u32 salt,bool8 early) {
     u32 best=0;int chosen=-1,cell,pass;
-    for(pass=0;pass<2&&chosen<0;pass++)for(cell=0;cell<25;cell++) {
+    for(pass=0;pass<2&&chosen<0;pass++)for(cell=0;cell<region_cells(region);cell++) {
         u32 score;
         if(!ordinary_cell(region,cell)||cell==excluded0||cell==excluded1)continue;
         if(!pass&&early&&cell_stage(region,cell)!=0)continue;
@@ -63,17 +66,17 @@ static int choose_cell(int region,int excluded0,int excluded1,u32 salt,bool8 ear
     return chosen;
 }
 static int early_cream_quest_cell(void) {
-    u8 seen[50],queue[50];int head=0,tail=0,n,i,chosen=-1;u32 best=0;
-    if(gCreamWorld.entry_node>=50||gCreamWorld.goal_node>=50||gCreamWorld.entry_node==gCreamWorld.goal_node)return -1;
+    u8 seen[CC_NODES],queue[CC_NODES];int head=0,tail=0,n,i,chosen=-1;u32 best=0;
+    if(gCreamWorld.entry_node>=CC_NODES||gCreamWorld.goal_node>=CC_NODES||gCreamWorld.entry_node==gCreamWorld.goal_node)return -1;
     memset(seen,0,sizeof(seen));seen[gCreamWorld.entry_node]=1;queue[tail++]=gCreamWorld.entry_node;
     while(head<tail) {
         n=queue[head++];
         for(i=0;i<cream_edge_count(n);i++) {
             const CreamEdge* e=cream_edge(n,i);
-            if(!e->require&&e->target<50&&!seen[e->target]){seen[e->target]=1;queue[tail++]=e->target;}
+            if(!e->require&&e->target<CC_NODES&&!seen[e->target]){seen[e->target]=1;queue[tail++]=e->target;}
         }
     }
-    for(n=0;n<25;n++)if(ordinary_cell(1,n)&&seen[n*2]) {
+    for(n=0;n<CC_ROOMS;n++)if(ordinary_cell(1,n)&&seen[n*2]) {
         int bits=gCreamWorld.content[n*2]&(CC_CONTENT_CHEST|CC_CONTENT_NPC|CC_CONTENT_HEAL|CC_CONTENT_CACHE|CC_CONTENT_MISSION),count=0;
         u32 score;
         for(i=0;i<8;i++)count+=(bits>>i)&1;
@@ -83,7 +86,7 @@ static int early_cream_quest_cell(void) {
     return chosen;
 }
 static u32 initial_forest_rooms(void) {
-    u32 seen=1u<<gWorld.entry;u8 queue[25];int head=0,tail=0,side;
+    u32 seen=1u<<gWorld.entry;u8 queue[CELLS];int head=0,tail=0,side;
     queue[tail++]=gWorld.entry;
     while(head<tail) {
         int from=queue[head++];
@@ -104,9 +107,9 @@ static int quest_cell(int kind,int region) {
     /* A stage-zero label can still sit behind a small-key gate. Use the
        immutable initial graph, then certify the actual board, giver and
        entrance together on the generated seed geometry before dealing it. */
-    for(pass=0;pass<25;pass++) {
+    for(pass=0;pass<CELLS;pass++) {
         chosen=-1;best=0;
-        for(cell=0;cell<25;cell++)if(ordinary_cell(0,cell)&&(eligible&(1u<<cell))) {
+        for(cell=0;cell<CELLS;cell++)if(ordinary_cell(0,cell)&&(eligible&(1u<<cell))) {
             u32 score=hash32(gGame.seed,0x51554553u+cell*131)&0x0fffffffu;
             if(kind==HQ_BLOCKS) {
                 int broad=gWorld.cells[cell].arch==ARCH_GLADE||gWorld.cells[cell].arch==ARCH_ARENA;
@@ -121,7 +124,7 @@ static int quest_cell(int kind,int region) {
 }
 static int red_fusion_cell(int excluded) {
     int cell,chosen=-1;u32 best=0;
-    for(cell=0;cell<25;cell++)if(ordinary_cell(1,cell)&&cell!=excluded) {
+    for(cell=0;cell<CC_ROOMS;cell++)if(ordinary_cell(1,cell)&&cell!=excluded) {
         int bits=gCreamWorld.content[cell*2]&(CC_CONTENT_CHEST|CC_CONTENT_NPC|CC_CONTENT_HEAL|CC_CONTENT_CACHE|CC_CONTENT_MISSION);
         int count=0,i;u32 score;
         for(i=0;i<8;i++)count+=(bits>>i)&1;
@@ -134,19 +137,50 @@ static int red_fusion_cell(int excluded) {
     }
     return chosen;
 }
+static void swap_encounters(RegionalContentPlan* a,RegionalContentPlan* b) {
+    u8 kind=a->event_kind,mechanism=a->mechanism_variant,traversal=a->traversal_variant;
+    a->event_kind=b->event_kind;a->mechanism_variant=b->mechanism_variant;a->traversal_variant=b->traversal_variant;
+    b->event_kind=kind;b->mechanism_variant=mechanism;b->traversal_variant=traversal;
+}
+static void retain_trial_guardians(void) {
+    RegionalContentPlan *host=NULL,*guardian=NULL,*cream_host=NULL;
+    /* The Forest spine uses the earned trial tools with no small-key gates.
+       Cream's complete trial loadout reaches every shelf. Keep one ordinary
+       guardian door on each route so either set of trials supports the seal. */
+    for(int i=gWorld.path_len-2;i>0;i--) {
+        RegionalContentPlan* p=&sPlan[gWorld.path[i]];
+        if(p->fusion_color==1)continue;
+        if(p->event_kind==HS_MINIBOSS||p->event_kind==HS_BOSS){guardian=p;break;}
+        if(!host)host=p;
+    }
+    if(!guardian&&host)for(int i=0;i<RC_ROOMS;i++)if(sPlan[i].event_kind==HS_MINIBOSS){
+        swap_encounters(&sPlan[i],host);guardian=host;break;
+    }
+    if(!guardian)return;
+    int other=guardian->event_kind==HS_BOSS?HS_MINIBOSS:HS_BOSS;
+    for(int i=0;i<CC_ROOMS;i++){
+        RegionalContentPlan* p=&sPlan[RC_FIELD_STRIDE+i];
+        if(p->event_kind==other)return;
+        if(p->interior_site==RC_NONE||p->quest_kind||p->fusion_color!=RC_NONE)continue;
+        if(!cream_host||p->stage>cream_host->stage)cream_host=p;
+    }
+    if(cream_host)for(int i=0;i<CELLS;i++)if(sPlan[i].event_kind==other){swap_encounters(&sPlan[i],cream_host);return;}
+}
 static void build_plan(void) {
     static const u8 base[]={HS_ITEM,HS_MINIBOSS,HS_NPC,HS_WAVES,HS_POTS,HS_FAIRY,
         HS_MEMORY_SHOW,HS_MEMORY_INPUT,HS_SWITCHES,HS_BLOCK_TEMPLATE,HS_BLOCK_MAZE,
         HS_TORCHES,HS_CLEANUP,HS_SURVIVE,HS_PORTAL,HS_POCKET,HS_BOSS,HS_GOLD_GATE};
     int region,cell,i,j,quest,quest_region,green,blue,red,wave[2];
-    u32 offset=hash32(gGame.seed,0x52454749u)%46;
+    int field_rooms=CELLS+CC_ROOMS-4;
+    int deal=hash32(gGame.seed,0x52454749u)%field_rooms;
+    int mechanism_offset=hash32(gGame.seed,0x4f424a43u)%RC_MECHANISM_PATTERNS;
     memset(sPlan,RC_NONE,sizeof(sPlan));
     for(region=0;region<2;region++) {
-        u8 order[25];int count=0;
-        for(cell=0;cell<25;cell++)if(ordinary_cell(region,cell))order[count++]=cell;
-        /* A stable permutation spreads content classes across every new
-           seed, while retaining exactly one Learn/Recall pair and all12
-           mechanism/three traversal pattern opportunities over both areas. */
+        u8 order[RC_FIELD_STRIDE];int count=0;
+        for(cell=0;cell<region_cells(region);cell++)if(ordinary_cell(region,cell))order[count++]=cell;
+        /* Keep both memory rooms and the three traversal patterns while
+           object courses rotate. One duplicate item room can host a paired
+           pocket on seeds with an active portal. */
         for(i=1;i<count;i++) {
             u8 next=order[i];u32 key=hash32(gGame.seed,region*0x10000+next*7919+71);
             j=i;
@@ -157,9 +191,9 @@ static void build_plan(void) {
             }
             order[j]=next;
         }
-        for(cell=0;cell<25;cell++) {
-            RegionalContentPlan* p=&sPlan[region*25+cell];
-            p->area=region_area(region);p->cell=cell;p->field_site=RC_FIELD_BASE+region*25+cell;
+        for(cell=0;cell<region_cells(region);cell++) {
+            RegionalContentPlan* p=&sPlan[region*RC_FIELD_STRIDE+cell];
+            p->area=region_area(region);p->cell=cell;p->field_site=RC_FIELD_BASE+region*RC_FIELD_STRIDE+cell;
             p->quest_kind=HQ_NONE;p->has_wave=0;p->stage=cell_stage(region,cell);
             p->terrace=0;
             if(region) {
@@ -170,26 +204,32 @@ static void build_plan(void) {
             }
         }
         for(i=0;i<count;i++) {
-            int slot=((i*2+region)*17+offset)%46;
-            RegionalContentPlan* p=&sPlan[region*25+order[i]];
-            p->interior_site=RC_INTERIOR_BASE+region*23+i;
-            if(slot<18)p->event_kind=base[slot];
-            else if(slot<30){p->event_kind=HS_OBJECT_COURSE;p->mechanism_variant=slot-18;}
-            else if(slot<33){p->event_kind=HS_TRAVERSAL;p->traversal_variant=slot-30;}
-            else p->event_kind=base[(slot-33)%14];
+            int base_count=sizeof(base)/sizeof(base[0]);
+            int slot=deal;
+            RegionalContentPlan* p=&sPlan[region*RC_FIELD_STRIDE+order[i]];
+            deal=(deal+17)%field_rooms;
+            p->interior_site=RC_INTERIOR_BASE+region*RC_INTERIOR_STRIDE+i;
+            if(slot<base_count)p->event_kind=base[slot];
+            else if(slot<base_count+RC_TRAVERSAL_PATTERNS) {
+                p->event_kind=HS_TRAVERSAL;p->traversal_variant=slot-base_count;
+            } else if(slot==field_rooms-1)p->event_kind=HS_ITEM;
+            else {
+                p->event_kind=HS_OBJECT_COURSE;
+                p->mechanism_variant=(slot-base_count-RC_TRAVERSAL_PATTERNS+mechanism_offset)%RC_MECHANISM_PATTERNS;
+            }
         }
     }
     /* A single side quest is selected at run start. Ordinary givers prefer
        the pre-tool Forest; a block giver prefers a broad verified field. */
     i=HQ_POT+hash32(gGame.seed,0x51554537u)%7;quest_region=gRegionalQuestArea==AREA_CREAM;
     quest=quest_cell(i,quest_region);
-    if(quest>=0)sPlan[quest_region*25+quest].quest_kind=i;
+    if(quest>=0)sPlan[quest_region*RC_FIELD_STRIDE+quest].quest_kind=i;
     green=choose_cell(0,quest_region?-1:quest,-1,0x46555330u,TRUE);
     blue=choose_cell(0,quest_region?-1:quest,green,0x46555331u,FALSE);
     red=red_fusion_cell(quest_region?quest:-1);
     if(green>=0)sPlan[green].fusion_color=0;
     if(blue>=0)sPlan[blue].fusion_color=1;
-    if(red>=0)sPlan[25+red].fusion_color=2;
+    if(red>=0)sPlan[RC_FIELD_STRIDE+red].fusion_color=2;
     if(blue>=0)for(i=0;i<RC_ROOMS;i++)if(sPlan[i].event_kind==HS_POCKET) {
         /* The blue fusion opens a real regional pocket entrance. Exchange
            its decoration with the already dealt pocket, retaining every
@@ -206,10 +246,11 @@ static void build_plan(void) {
            feature cannot silently bypass the other's physical lock. */
         for(i=RC_ROOMS-1;i>=0;i--)if(sPlan[i].event_kind==HS_ITEM&&sPlan[i].fusion_color!=1){sPlan[i].event_kind=HS_POCKET;break;}
     }
+    retain_trial_guardians();
     for(region=0;region<2;region++) {
         u32 best=0;wave[region]=-1;
-        for(cell=0;cell<25;cell++) {
-            RegionalContentPlan* p=&sPlan[region*25+cell];u32 score;
+        for(cell=0;cell<region_cells(region);cell++) {
+            RegionalContentPlan* p=&sPlan[region*RC_FIELD_STRIDE+cell];u32 score;
             if(!ordinary_cell(region,cell)||p->quest_kind||p->fusion_color!=RC_NONE)continue;
             if(!region&&(gWorld.cells[cell].role==ROLE_KEYITEM||
                gWorld.cells[cell].role==ROLE_NPC_HUNT||gWorld.cells[cell].role==ROLE_NPC_FETCH||
@@ -217,11 +258,11 @@ static void build_plan(void) {
             score=(3-MIN(3,p->stage))*0x10000000u+(hash32(gGame.seed,cell+region*53+0x57415645u)&0x0fffffffu);
             if(wave[region]<0||score>best){best=score;wave[region]=cell;}
         }
-        if(wave[region]>=0)sPlan[region*25+wave[region]].has_wave=1;
+        if(wave[region]>=0)sPlan[region*RC_FIELD_STRIDE+wave[region]].has_wave=1;
     }
     for(i=0;i<RC_ROOMS;i++) {
         RegionalContentPlan* p=&sPlan[i];
-        if(region_area(i/25)==AREA_CREAM&&(p->has_wave||p->fusion_color!=RC_NONE||p->quest_kind)) {
+        if(p->area==AREA_CREAM&&(p->has_wave||p->fusion_color!=RC_NONE||p->quest_kind)) {
             p->terrace=CC_LOWER;p->stage=gCreamWorld.stage[p->cell*2];
         }
         if(p->interior_site!=RC_NONE&&!p->quest_kind&&p->fusion_color==RC_NONE&&!p->has_wave&&p->traversal_variant==RC_NONE&&
@@ -231,8 +272,8 @@ static void build_plan(void) {
     sPlanSeed[0]=gGame.seed;sPlanSeed[1]=gWorld.seed;sPlanSeed[2]=gCreamWorld.seed;sPlanQuestArea=gRegionalQuestArea;sPlanReady=1;
 }
 static bool8 ensure_plan(void) {
-    if(gWorld.entry>=25||gWorld.goal>=25||gWorld.entry==gWorld.goal||
-       gCreamWorld.entry_node>=50||gCreamWorld.goal_node>=50||
+    if(gWorld.entry>=CELLS||gWorld.goal>=CELLS||gWorld.entry==gWorld.goal||
+       gCreamWorld.entry_node>=CC_NODES||gCreamWorld.goal_node>=CC_NODES||
        cream_cell(gCreamWorld.entry_node)==cream_cell(gCreamWorld.goal_node))return FALSE;
     if(!sPlanReady||sPlanSeed[0]!=gGame.seed||sPlanSeed[1]!=gWorld.seed||sPlanSeed[2]!=gCreamWorld.seed||sPlanQuestArea!=gRegionalQuestArea)build_plan();
     return TRUE;
@@ -268,17 +309,17 @@ static bool8 forest_passable(int cell,int side) {
     return TRUE;
 }
 void regional_content_reach_masks(u32 out[2]) {
-    u8 seen[50],queue[50],price[25];int head=0,tail=0,i,n,step;u8 tokens;
+    u8 seen[CC_NODES],queue[CC_NODES],price[CELLS];int head=0,tail=0,i,n,step;u8 tokens;
     if(!out)return;
     out[0]=out[1]=0;
     if(!ensure_plan())return;
     memset(seen,0,sizeof(seen));memset(price,255,sizeof(price));price[gWorld.entry]=0;
-    /* Twenty-five-node Dijkstra counts unopened key doors once per search.
+    /* Room-level Dijkstra counts unopened key doors once per search.
        Other barriers use the same live item and earned-trial predicates as
        actual walking; no reward or switch is assumed collected en route. */
-    for(step=0;step<25;step++) {
+    for(step=0;step<CELLS;step++) {
         int chosen=-1,best=255;
-        for(n=0;n<25;n++)if(!seen[n]&&price[n]<best){chosen=n;best=price[n];}
+        for(n=0;n<CELLS;n++)if(!seen[n]&&price[n]<best){chosen=n;best=price[n];}
         if(chosen<0||best>gPl.keys)break;
         seen[chosen]=1;out[0]|=1u<<chosen;
         for(i=0;i<4;i++) {
@@ -295,22 +336,22 @@ void regional_content_reach_masks(u32 out[2]) {
         n=queue[head++];
         for(i=0;i<cream_edge_count(n);i++) {
             const CreamEdge* e=cream_edge(n,i);
-            if(e->target<50&&!seen[e->target]&&(tokens&e->require)==e->require){seen[e->target]=1;queue[tail++]=e->target;}
+            if(e->target<CC_NODES&&!seen[e->target]&&(tokens&e->require)==e->require){seen[e->target]=1;queue[tail++]=e->target;}
         }
     }
-    for(n=0;n<25;n++)if(seen[cream_node(n,sPlan[25+n].terrace)])out[1]|=1u<<n;
+    for(n=0;n<CC_ROOMS;n++)if(seen[cream_node(n,sPlan[RC_FIELD_STRIDE+n].terrace)])out[1]|=1u<<n;
 }
 bool8 regional_content_reachable(int area,int cell) {
     u32 masks[2];int at=regional_content_index(area,cell);
     if(at<0)return FALSE;
-    regional_content_reach_masks(masks);return (masks[at/25]&(1u<<cell))!=0;
+    regional_content_reach_masks(masks);return (masks[at/RC_FIELD_STRIDE]&(1u<<cell))!=0;
 }
 bool8 regional_content_find(int kind,int after,bool8 reachable,RegionalContentPlan* out) {
     int i;u32 masks[2]={0,0};
     if(!out||!ensure_plan())return FALSE;
     if(reachable)regional_content_reach_masks(masks);
     for(i=MAX(-1,after)+1;i<RC_ROOMS;i++)if(sPlan[i].event_kind==kind&&
-        (!reachable||(masks[i/25]&(1u<<sPlan[i].cell)))){*out=sPlan[i];return TRUE;}
+        (!reachable||(masks[i/RC_FIELD_STRIDE]&(1u<<sPlan[i].cell)))){*out=sPlan[i];return TRUE;}
     return FALSE;
 }
 bool8 regional_content_fusion(int color,RegionalContentPlan* out) {

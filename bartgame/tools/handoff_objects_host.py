@@ -59,6 +59,10 @@ void legacy_surface_set(int x,int y,int kind){(void)x;(void)y;(void)kind;}
 Actor* legacy_item_spawn(int i,int x,int y){(void)i;(void)x;(void)y;return &dummy;}
 Actor* enemy_spawn(int t,int x,int y){(void)t;(void)x;(void)y;return &dummy;}
 Actor* fx_spawn(int t,int x,int y){(void)t;(void)x;(void)y;return &dummy;}
+void room_plate_press_feedback(int x,int y){(void)x;(void)y;}
+void room_fire_feedback(int x,int y){(void)x;(void)y;}
+void room_web_gust_feedback(int x,int y){(void)x;(void)y;}
+void room_gate_open_feedback(int x,int y){(void)x;(void)y;}
 Actor* thrown_spawn(int t,int x,int y,int d){(void)t;(void)x;(void)y;(void)d;return &dummy;}
 u16 sprite_alloc(int n){int t=next_tile;next_tile+=n;return t;}
 u16 sprite_load_sheet(int n){(void)n;return sprite_alloc(4);}

@@ -19,9 +19,15 @@ planner found a rectangle.
 
 Horizontal mirroring and seeded ferry type vary the layouts. Each room keeps
 its permanent southern return and places a golden reward mark beyond its own
-mechanism. Several rooms also contain persistent optional side caches. The
-whole set covers the42 existing mechanism families across seeds; the generator
-does not paste the old four workshops into every cave.
+mechanism. The cave walls and channel banks now meet the perimeter using the
+existing room tiles, closing walkways around sealed doors and channel ends.
+The seven reward marks tied to explicit mechanism state also check that state.
+Several rooms contain persistent optional side caches. The whole set covers
+the 42 existing mechanism families across seeds.
+
+Each chamber shows its clue on arrival. Press A by the south entrance to read
+it again. The clue names the local mechanism, its tool or control, and the
+optional route when one affects how the room reads.
 
 | Pattern | Physical puzzle and useful objects |
 | --- | --- |
@@ -93,11 +99,15 @@ the existing regional climbing/drop graph remains authoritative.
 
 `tools/regional_mechanisms_host.py` compiles the actual production C with
 explicit room/input/inventory fixtures and undefined-behavior/bounds checking.
-The current pass has 23,487 checks: 15,105 object checks and 8,382 mobility checks.
+The current pass has 27,781 checks (19,399 object and 8,382 mobility).
 It covers 64 seeds across 12 puzzles, all 42 object families, 384 field traversal
 builds in both area contexts, protected dry perimeters, real state counters,
 pressure retention, red-fusion floor changes, mounted water support, safe
-stops, both bridge planes, controlled descent and once-only rewards.
+stops, both bridge planes, controlled descent and once-only rewards. Each
+chamber's dry floor search checks that the south return remains reachable and
+its reward stays isolated before solving. The fixture also checks entrance clue
+replay and opens the actual pressure and bridge approaches before taking their
+rewards.
 Every traversal template also checks the ordinary unassisted south arrival
 and return feet boxes. The cart's channel stops north of that bank; it cannot
 require Flippers simply to enter or leave its chamber.
@@ -106,11 +116,13 @@ The previous 1,511 traversal and 277 mechanism checks still pass. These host
 checks do not establish rendering, normal door access or unassisted gameplay.
 `tools/regional_mechanisms_native.py` separately surveys actual generated
 regional doors and exercises the controllers in the normal ROM. It compiles
-private-record offsets with the ARM compiler against the exact pinned source,
-rather than hand-maintaining offsets. Its report discloses navigation/loadout
-and player-protection fixtures; it never writes completion, fusion, terrain,
-enemy state or video data. Native qualification is recorded with the final
-integrated ROM identity after the run succeeds.
+private-record offsets and regional dimensions with the ARM compiler against
+the exact pinned source. It accumulates the complete chamber and crossing
+sets across the seeded 4×4 regions. Its report discloses navigation, loadout
+and player-protection fixtures. All completion, fusion, terrain, enemy state
+and displayed pixels come from the ROM. The card-era island check verifies
+that reaching it early pays no reward. The physical trade and post-trade bridge
+are exercised by `tools/trading_cards_native.py --red-bridge`.
 
 The final C4 native qualification has 167 passing checks across five groups
 (114 main, 20 field, 5 lily-ferry, 5 lava-ferry and 23 Cream-field checks).

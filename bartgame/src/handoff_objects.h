@@ -15,6 +15,7 @@ bool8 handoff_objects_field_can_solve(int variant);
 bool8 handoff_objects_build_field(u32 seed,int variant,int x,int y,int w,int h);
 bool8 handoff_objects_build_fusion(u32 seed,int x,int y,int w,int h);
 void handoff_objects_enter(void);
+bool8 handoff_objects_hint(void);
 bool8 handoff_objects_pre_player(void);
 void handoff_objects_update(void);
 void handoff_objects_draw(void);

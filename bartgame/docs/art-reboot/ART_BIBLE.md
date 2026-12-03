@@ -108,6 +108,13 @@ symbols. Reserve local dithering for a material transition where its pattern
 and scale help. Neither checkerboard noise nor a blanket anti-dither rule is
 the shared direction.
 
+Give puzzle objects an identifiable silhouette and a second state cue at
+native size. A depressed plate sits lower and changes its light. An open
+shutter reveals a usable threshold. Place reaction effects at the object
+and use motion specific to the action, such as a rising flame or a puff of
+pulled silk. Keep puzzle clues at a repeatable physical landmark. Use a
+material change or displaced part as well as color for completed states.
+
 For moving actors and ordinary drops, check the actual playing view before
 judging details in the atlas. Let one substantial light or saturated plane
 identify each material against the floor. Keep the expressive marks attached

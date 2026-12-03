@@ -22,6 +22,9 @@ import probe as P  # noqa: E402
 S = os.environ.get('SNAPDIR', '/tmp')
 GATE = {0: 'WALL', 1: 'open', 2: 'thorn', 3: 'CRACK', 4: 'WEB', 5: 'LOCK', 6: 'CHASM', 7: 'exit'}
 W_ROOM, H_ROOM = 32, 24
+FOREST_WIDTH, FOREST_HEIGHT = 4, 4
+FOREST_CELLS = FOREST_WIDTH * FOREST_HEIGHT
+WORLD_SAVE_CELLS = 25
 res = []
 
 
@@ -33,16 +36,16 @@ def check(name, ok, detail=''):
 def world(c):
     W = P.sym('gWorld')
     cells = []
-    for i in range(25):
+    for i in range(FOREST_CELLS):
         a = W + 4 + i * 13
         cells.append({'gate': [P.r8(c, a + s) for s in range(4)], 'role': P.r8(c, a + 5), 'arg': P.r8(c, a + 6),
                       'stage': P.r8(c, a + 7)})
-    base = W + 4 + 25 * 13
+    base = W + 4 + WORLD_SAVE_CELLS * 13
     entry, goal = P.r8(c, base), P.r8(c, base + 1)
     gate_cell = [P.r8(c, base + 2 + i) for i in range(3)]
     gate_side = [P.r8(c, base + 5 + i) for i in range(3)]
     key_cell = [P.r8(c, base + 8 + i) for i in range(3)]
-    path_len = P.r8(c, base + 11 + 25)
+    path_len = P.r8(c, base + 11 + WORLD_SAVE_CELLS)
     path = [P.r8(c, base + 11 + i) for i in range(path_len)]
     return {'cells': cells, 'entry': entry, 'goal': goal, 'gate_cell': gate_cell, 'gate_side': gate_side,
             'key_cell': key_cell, 'path': path}
@@ -168,7 +171,7 @@ def walk_until_new_room(c, key, frames):
 
 
 def side_between(a, b):
-    ax, ay, bx, by = a % 5, a // 5, b % 5, b // 5
+    ax, ay, bx, by = a % FOREST_WIDTH, a // FOREST_WIDTH, b % FOREST_WIDTH, b // FOREST_WIDTH
     if by == ay - 1: return 0
     if bx == ax + 1: return 1
     if by == ay + 1: return 2
@@ -288,6 +291,8 @@ def earn_trial(c, claim=True):
     import myst_probe as M
     if not enter_trial(c):
         return False
+    P.run(c, 3)
+    dismiss(c)
     W=P.sym('gWorld'); here=cell(c)
     packed=P.r8(c,W+M.MYST_OFF+here)
     kind=M.KINDS[packed&15]
@@ -381,11 +386,11 @@ def main():
                 g = cells[cur]['gate'][s]
                 if g in (0, 7):
                     continue
-                x, y = cur % 5, cur // 5
+                x, y = cur % FOREST_WIDTH, cur // FOREST_WIDTH
                 nx, ny = x + (1 if s == 1 else -1 if s == 3 else 0), y + (1 if s == 2 else -1 if s == 0 else 0)
-                if not (0 <= nx < 5 and 0 <= ny < 5):
+                if not (0 <= nx < FOREST_WIDTH and 0 <= ny < FOREST_HEIGHT):
                     continue
-                n = ny * 5 + nx
+                n = ny * FOREST_WIDTH + nx
                 if n not in prev:
                     prev[n] = (cur, s)
                     q.append(n)
@@ -419,9 +424,9 @@ def main():
         return cell(c) == target
 
     def ny_of(frm, s):
-        x, y = frm % 5, frm // 5
+        x, y = frm % FOREST_WIDTH, frm // FOREST_WIDTH
         nx, ny = x + (1 if s == 1 else -1 if s == 3 else 0), y + (1 if s == 2 else -1 if s == 0 else 0)
-        return ny * 5 + nx
+        return ny * FOREST_WIDTH + nx
 
     # 1. bombs
     ok = go_to(w['key_cell'][0])

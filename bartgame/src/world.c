@@ -1,6 +1,6 @@
 /* BARTGAME: the maze generator.
 
-   1. A spanning tree over the 5x5 grid (randomized depth-first, biased to
+   1. A spanning tree over the 4x4 grid (randomized depth-first, biased to
       long corridors), entry at the bottom middle.
    2. The goal is the tree's farthest cell. The entry-to-goal path gets the
       three key gates in order: crack (Blightseed Bombs), web (Grail Lamp),
@@ -34,6 +34,8 @@ int cell_y(int cell) {
 }
 
 int cell_neighbor(int cell, int side) {
+    if (cell < 0 || cell >= CELLS || side < 0 || side > 3)
+        return -1;
     int x = cell_x(cell) + sDx[side], y = cell_y(cell) + sDy[side];
     if (x < 0 || y < 0 || x >= MAZE_W || y >= MAZE_H)
         return -1;
@@ -177,23 +179,6 @@ static bool8 pass_stage(int cell, int side) {
     return TRUE;
 }
 
-/* Does the subtree beyond `cell`, entered from `from`, hold a room the run
-   depends on? A lock in front of one would strand the player. */
-static bool8 subtree_holds_key(int cell, int from) {
-    int s;
-    u8 role = gWorld.cells[cell].role;
-    if (role == ROLE_KEYITEM || role == ROLE_KEYCHEST || cell == gWorld.goal)
-        return TRUE;
-    for (s = 0; s < 4; s++) {
-        int n = cell_neighbor(cell, s);
-        if (n < 0 || n == from || !sTree[cell][s])
-            continue;
-        if (subtree_holds_key(n, cell))
-            return TRUE;
-    }
-    return FALSE;
-}
-
 static int degree(int cell) {
     int i, n = 0;
     for (i = 0; i < 4; i++)
@@ -218,6 +203,50 @@ static int pick_room(Rng* r, int exclude_goal) {
         }
     }
     return best;
+}
+
+/* Reserve the named quest and equipment rooms before optional content.
+   A compact map cannot rely on a random dead-end roll leaving room for them. */
+static void place_field_roles(World* w, Rng* r) {
+    static const u8 gear[] = { CHEST_BOW, CHEST_MAP, CHEST_GAUNTLET, CHEST_ASTROLABE };
+    static const u8 quests[] = { ROLE_NPC_HUNT, ROLE_NPC_TORCH };
+    int i, g, fetch, relic;
+    for (g = 0; g < (int)sizeof(gear); g++) {
+        int best = -1, best_score = 9999;
+        for (i = 0; i < CELLS; i++) {
+            const Cell* c = &w->cells[i];
+            if (c->role != ROLE_NONE)
+                continue;
+            int score = gear[g] == CHEST_ASTROLABE ? CELLS - c->dist : c->stage * CELLS + c->dist;
+            score = score * 4 + rng_range(r, 4);
+            if (score < best_score) {
+                best = i;
+                best_score = score;
+            }
+        }
+        w->cells[best].role = ROLE_CHEST;
+        w->cells[best].role_arg = gear[g];
+    }
+
+    sStageLimit = 3;
+    flood(w->entry, pass_stage);
+    fetch = pick_room(r, 1);
+    w->cells[fetch].role = ROLE_NPC_FETCH;
+    sStageLimit = w->cells[fetch].stage;
+    flood(w->entry, pass_stage);
+    relic = pick_room(r, 1);
+    if (relic < 0) {
+        sStageLimit = 3;
+        flood(w->entry, pass_stage);
+        relic = pick_room(r, 1);
+    }
+    w->cells[relic].role = ROLE_RELIC;
+    w->cells[fetch].role_arg = relic;
+
+    sStageLimit = 3;
+    flood(w->entry, pass_stage);
+    for (i = 0; i < (int)sizeof(quests); i++)
+        w->cells[pick_room(r, 1)].role = quests[i];
 }
 
 /* The mysteries: two cells in five, never the entry, the goal or the
@@ -397,29 +426,15 @@ static bool8 world_candidate(u32 seed, u32 layout_seed, const WorldTuning* tunin
             w->cells[i].stage = 3; /* unreachable without keys: behind a lock only */
     w->stages = 4;
 
-    /* locked doors on side branches: a tree edge from a parent reachable
-       without any lock to a roleless child off the main path, with
-       nothing the run needs beyond it. Its key waits in a room reachable
-       at the lock's stage with no locks. Two of them. */
-    int locks = 0;
-    for (i = 0; i < 80 && locks < 2; i++) {
+    /* One optional locked leaf. The key sits on the accessible side and
+       neither a required reward nor a named quest can end up behind it. */
+    for (i = 0; i < 40; i++) {
         int c = rng_range(&r, CELLS);
         s = rng_range(&r, 4);
         int n = cell_neighbor(c, s);
-        if (n < 0 || !sTree[c][s] || w->cells[c].gate[s] != GATE_OPEN)
+        if (n < 0 || !sTree[c][s] || w->cells[c].gate[s] != GATE_OPEN ||
+            degree(n) != 1 || w->cells[n].role != ROLE_NONE)
             continue;
-        if (w->cells[n].dist != w->cells[c].dist + 1 || w->cells[n].role != ROLE_NONE)
-            continue;
-        int onpath = 0, k;
-        for (k = 0; k < w->path_len; k++)
-            if (w->path[k] == n)
-                onpath = 1;
-        if (onpath || subtree_holds_key(n, c))
-            continue;
-        sStageLimit = 3;
-        flood(w->entry, pass_stage);
-        if (sDist[c] == 0xFF)
-            continue; /* already behind a lock */
         w->cells[c].gate[s] = GATE_LOCK;
         w->cells[n].gate[opposite(s)] = GATE_LOCK;
         sStageLimit = w->cells[c].stage;
@@ -428,149 +443,26 @@ static bool8 world_candidate(u32 seed, u32 layout_seed, const WorldTuning* tunin
         if (room >= 0) {
             w->cells[room].role = ROLE_KEYCHEST;
             w->cells[room].role_arg = CHEST_KEY;
-            /* the room behind the lock holds a reward */
             w->cells[n].role = ROLE_CHEST;
-            w->cells[n].role_arg = (locks == 0) ? CHEST_HEART_CONTAINER : CHEST_GAUNTLET;
-            locks++;
-        } else {
-            w->cells[c].gate[s] = GATE_OPEN;
-            w->cells[n].gate[opposite(s)] = GATE_OPEN;
+            w->cells[n].role_arg = CHEST_HEART_CONTAINER;
+            break;
         }
+        w->cells[c].gate[s] = GATE_OPEN;
+        w->cells[n].gate[opposite(s)] = GATE_OPEN;
     }
 
-    /* quests and chests in the remaining dead ends and rooms */
-    sStageLimit = 3;
-    flood(w->entry, NULL);
-    int fetch_relic = -1;
+    place_field_roles(w, &r);
+
+    /* The few rooms left unassigned support shelter and ordinary rewards. */
     for (i = 0; i < CELLS; i++) {
         Cell* c = &w->cells[i];
-        if (c->role != ROLE_NONE)
+        if (c->role != ROLE_NONE || degree(i) != 1)
             continue;
-        int roll = rng_range(&r, 10);
-        if (degree(i) == 1) {
-            if (roll < 4) {
-                c->role = ROLE_CHEST;
-                c->role_arg = (roll == 0) ? CHEST_HEART_PIECE : (roll == 1) ? CHEST_BOMBS : CHEST_GILT;
-            } else if (roll < 6) {
-                c->role = ROLE_NPC_HUNT;
-            } else if (roll < 8 && fetch_relic < 0) {
-                c->role = ROLE_NPC_FETCH;
-                fetch_relic = i;
-            } else if (roll == 8) {
-                c->role = ROLE_NPC_TORCH;
-            } else {
-                c->role = ROLE_SHRINE;
-            }
-        } else if (roll < 2) {
-            c->role = ROLE_NPC_HUNT;
-        } else if (roll == 2) {
+        if (rng_range(&r, 2))
+            c->role = ROLE_SHRINE;
+        else {
             c->role = ROLE_CHEST;
-            c->role_arg = CHEST_GILT;
-        }
-    }
-    /* every run gets at least one of each quest, in rooms still free */
-    {
-        int want[3] = { ROLE_NPC_HUNT, ROLE_NPC_FETCH, ROLE_NPC_TORCH };
-        int q;
-        for (q = 0; q < 3; q++) {
-            int have = 0, best = -1, bs = -1;
-            for (i = 0; i < CELLS; i++)
-                if (w->cells[i].role == want[q])
-                    have = 1;
-            if (have)
-                continue;
-            for (i = 0; i < CELLS; i++) {
-                Cell* c = &w->cells[i];
-                if (c->role != ROLE_NONE || i == w->entry || i == w->goal)
-                    continue;
-                int sc = c->dist * 2 + (int)rng_range(&r, 5);
-                if (sc > bs) {
-                    bs = sc;
-                    best = i;
-                }
-            }
-            if (best >= 0) {
-                w->cells[best].role = want[q];
-                if (want[q] == ROLE_NPC_FETCH)
-                    fetch_relic = best;
-            }
-        }
-    }
-    /* the Root Gauntlet, which lifts boulders, waits in some chest */
-    {
-        int have = 0, best = -1, bs = -1;
-        for (i = 0; i < CELLS; i++)
-            if (w->cells[i].role == ROLE_CHEST && w->cells[i].role_arg == CHEST_GAUNTLET)
-                have = 1;
-        for (i = 0; i < CELLS && !have; i++) {
-            Cell* c = &w->cells[i];
-            if (c->role != ROLE_NONE || i == w->entry || i == w->goal)
-                continue;
-            int sc = c->dist + (int)rng_range(&r, 4);
-            if (sc > bs) {
-                bs = sc;
-                best = i;
-            }
-        }
-        if (!have && best >= 0) {
-            w->cells[best].role = ROLE_CHEST;
-            w->cells[best].role_arg = CHEST_GAUNTLET;
-        }
-    }
-
-    /* the Thorn Bow waits in a chest near the start: a free room of the
-       first stage, the nearest to the entry that is not the entry */
-    {
-        int best = -1, bs = 999;
-        for (i = 0; i < CELLS; i++) {
-            Cell* c = &w->cells[i];
-            if (c->role != ROLE_NONE || i == w->entry || i == w->goal || c->stage != 0)
-                continue;
-            int sc = c->dist * 2 + (int)rng_range(&r, 3);
-            if (sc < bs) {
-                bs = sc;
-                best = i;
-            }
-        }
-        if (best < 0)
-            for (i = 0; i < CELLS; i++)
-                if (w->cells[i].role == ROLE_NONE && i != w->entry && i != w->goal) {
-                    best = i;
-                    break;
-                }
-        if (best >= 0) {
-            w->cells[best].role = ROLE_CHEST;
-            w->cells[best].role_arg = CHEST_BOW;
-        }
-    }
-
-    /* the fetch quest's relic: a room at the same or lower stage, not behind a lock */
-    if (fetch_relic >= 0) {
-        int st = w->cells[fetch_relic].stage;
-        int best = -1, bs = -1;
-      again:
-        sStageLimit = st;
-        flood(w->entry, pass_stage);
-        for (i = 0; i < CELLS; i++) {
-            Cell* c = &w->cells[i];
-            if (sDist[i] == 0xFF || i == fetch_relic || i == w->goal || i == w->entry)
-                continue;
-            if (c->role != ROLE_NONE && c->role != ROLE_SHRINE)
-                continue;
-            int sc = ABS(cell_x(i) - cell_x(fetch_relic)) + ABS(cell_y(i) - cell_y(fetch_relic)) * 2 + (int)rng_range(&r, 3);
-            if (sc > bs) {
-                bs = sc;
-                best = i;
-            }
-        }
-        if (best >= 0) {
-            w->cells[best].role = ROLE_RELIC;
-            w->cells[fetch_relic].role_arg = best;
-        } else if (st < 3) {
-            st = 3; /* nothing free this early: a chamber deeper in */
-            goto again;
-        } else {
-            w->cells[fetch_relic].role = ROLE_NPC_HUNT;
+            c->role_arg = CHEST_HEART_PIECE;
         }
     }
 
@@ -604,34 +496,6 @@ static bool8 world_candidate(u32 seed, u32 layout_seed, const WorldTuning* tunin
             w->myst[w->key_cell[i]] = MYST_PACK(trials[i], MS_MEDIUM,
                                               rng_range(&r, 3));
     }
-    /* the Map and the Astrolabe wait in two more chests, in free rooms:
-       the Map early (the first stage, nearest after the bow), the
-       Astrolabe anywhere free */
-    {
-        int want[2] = { CHEST_MAP, CHEST_ASTROLABE }, q;
-        for (q = 0; q < 2; q++) {
-            int best = -1, bs = 999;
-            for (i = 0; i < CELLS; i++) {
-                Cell* c = &w->cells[i];
-                if (c->role != ROLE_NONE || i == w->entry || i == w->goal)
-                    continue;
-                if (q == 0 && c->stage > 1)
-                    continue;
-                {
-                    int sc = (q == 0 ? c->dist * 2 : (int)(c->dist & 3)) + (int)rng_range(&r, 3);
-                    if (sc < bs) {
-                        bs = sc;
-                        best = i;
-                    }
-                }
-            }
-            if (best >= 0) {
-                w->cells[best].role = ROLE_CHEST;
-                w->cells[best].role_arg = want[q];
-            }
-        }
-    }
-
     /* archetypes, themes, density */
     for (i = 0; i < CELLS; i++) {
         Cell* c = &w->cells[i];
@@ -659,9 +523,9 @@ static bool8 world_candidate(u32 seed, u32 layout_seed, const WorldTuning* tunin
 /* -------------------------------------------------------- run pacing -- */
 const WorldTuning world_profiles[WORLD_PROFILE_COUNT] = {
     /* crossings, detours, optional cells, spine, candidate budget */
-    { 18, 24, 1, 6,  9, 14, 24 }, /* focused */
-    { 24, 32, 2, 4, 10, 17, 32 }, /* balanced: the default */
-    { 25, 34, 3, 3,  9, 19, 64 }, /* wandering */
+    { 12, 19, 1, 4,  7, 11, 24 }, /* focused */
+    { 15, 23, 2, 3,  7, 12, 32 }, /* balanced: the default */
+    { 16, 25, 3, 2,  6, 12, 64 }, /* wandering */
 };
 
 /* Actual graph distances: loops are counted, item barriers respected, locks
@@ -794,12 +658,12 @@ void world_generate_tuned(u32 seed, const WorldTuning* tuning) {
     memcpy(&gWorld, &best, sizeof(gWorld));
     {
         /* Four certified skeletons per named profile make the runtime bound
-           honest: exhausting the budget never silently requires all 25 rooms
+           honest: exhausting the budget never silently requires all 16 rooms
            or loses a mandatory detour. Art still uses the original run seed.
            Custom infeasible targets return the best candidate, with this same
            no-full-clear safety fallback. Budget changes keep certification. */
         static const u32 fallback[WORLD_PROFILE_COUNT][4] = {
-            { 6, 7, 11, 16 }, { 1, 7, 8, 10 }, { 8, 27, 28, 31 }
+            { 1, 10, 16, 32 }, { 1, 6, 8, 19 }, { 34, 172, 174, 189 }
         };
         WorldRouteMetrics m;
         int profile = -1, p;

@@ -165,16 +165,16 @@ static void dotted(int x0,int y0,int x1,int y1,int ink) {
 
 static void graph_links(const CreamMapData* d,int x,int y,int sx,int sy,bool8 diamonds) {
     int cell,i;
-    for(cell=0;cell<25;cell++)if(d->known[cell])for(i=0;i<cm_routes(cell);i++) {
+    for(cell=0;cell<CC_ROOMS;cell++)if(d->known[cell])for(i=0;i<cm_routes(cell);i++) {
         CMRoute r;int ax,ay,bx,by;
-        if(!cm_route(cell,i,&r) || r.target>=25 || !d->known[r.target] || r.target==cell)continue;
+        if(!cm_route(cell,i,&r) || r.target>=CC_ROOMS || !d->known[r.target] || r.target==cell)continue;
         if(r.kind!=CC_DROP && r.target<cell)continue;
         if(diamonds) {
-            ax=x+(cell%5-cell/5)*sx;ay=y+(cell%5+cell/5)*sy;
-            bx=x+(r.target%5-r.target/5)*sx;by=y+(r.target%5+r.target/5)*sy;
+            ax=x+(cell%CC_WIDTH-cell/CC_WIDTH)*sx;ay=y+(cell%CC_WIDTH+cell/CC_WIDTH)*sy;
+            bx=x+(r.target%CC_WIDTH-r.target/CC_WIDTH)*sx;by=y+(r.target%CC_WIDTH+r.target/CC_WIDTH)*sy;
         } else {
-            ax=x+(cell%5)*sx;ay=y+(cell/5)*sy;
-            bx=x+(r.target%5)*sx;by=y+(r.target/5)*sy;
+            ax=x+(cell%CC_WIDTH)*sx;ay=y+(cell/CC_WIDTH)*sy;
+            bx=x+(r.target%CC_WIDTH)*sx;by=y+(r.target/CC_WIDTH)*sy;
             /* Keep a directional head outside the card; drawing to its
                center and painting the card afterward would hide it. */
             int dx=bx-ax,dy=by-ay,len=MAX(ABS(dx),ABS(dy));
@@ -210,8 +210,8 @@ static void chamber_quilt(const CreamMapData* d) {
         cm_icon(210,135,CMI_CLIMB,CM_GOLD);
         return;
     }
-    for(cell=0;cell<25;cell++) {
-        int x=11+(cell%5)*38,y=27+(cell/5)*22,selected=cell==d->selected;
+    for(cell=0;cell<CC_ROOMS;cell++) {
+        int x=17+(cell%CC_WIDTH)*46,y=32+(cell/CC_WIDTH)*28,selected=cell==d->selected;
         cm_fill(x+2,y+2,34,19,CM_INK);
         if(d->known[cell]) {
             int n=CLAMP(d->levels[cell],1,5),j;
@@ -239,9 +239,9 @@ static void surveyor_blueprint(const CreamMapData* d) {
     cm_box(7,24,226,116,CM_GOLD_DIM);
     for(i=12;i<230;i+=8)cm_pixel(i,140,CM_EDGE);
     if(!d->zoom) {
-        graph_links(d,26,36,44,22,FALSE);
-        for(cell=0;cell<25;cell++) {
-            int x=26+(cell%5)*44,y=36+(cell/5)*22;
+        graph_links(d,35,38,55,27,FALSE);
+        for(cell=0;cell<CC_ROOMS;cell++) {
+            int x=35+(cell%CC_WIDTH)*55,y=38+(cell/CC_WIDTH)*27;
             cm_fill(x-14,y-8,29,17,CM_BG);
             cm_box(x-14,y-8,29,17,cell==d->selected?CM_GOLD:CM_EDGE);
             if(!d->known[cell]){cm_pixel(x,y,CM_GOLD_DIM);continue;}
@@ -338,9 +338,9 @@ static void stained_reliquary(const CreamMapData* d) {
     cm_line(8,24,120,21,CM_GOLD_DIM);cm_line(120,21,232,24,CM_GOLD_DIM);
     glint(15,31,CM_GOLD);glint(225,31,CM_GOLD);glint(15,135,CM_GOLD);glint(225,135,CM_GOLD);
     if(d->zoom){glass_room(d);return;}
-    graph_links(d,32,35,44,22,FALSE);
-    for(cell=0;cell<25;cell++) {
-        int x=32+(cell%5)*44,y=35+(cell/5)*22;
+    graph_links(d,36,38,56,27,FALSE);
+    for(cell=0;cell<CC_ROOMS;cell++) {
+        int x=36+(cell%CC_WIDTH)*56,y=38+(cell/CC_WIDTH)*27;
         window_pane(x,y,d->known[cell]?level_ink(d->high[cell]):CM_BG,
                     cell==d->selected?CM_GOLD:CM_GOLD_DIM);
         if(d->known[cell])events(d,cell,x-5,y,2);
@@ -350,7 +350,7 @@ static void stained_reliquary(const CreamMapData* d) {
 }
 
 /*9: focus+context atlas: the selected chamber is always large, never buried
-   behind a separate page of text. The context grid stays geographically5x5. */
+   behind a separate page of text. The context grid stays geographic. */
 static void cairn_locator(const CreamMapData* d) {
     ornaments(6,23,228,121,CM_GOLD_DIM);
     if(!d->zoom) {
@@ -405,8 +405,8 @@ static void plan_and_escarpment(const CreamMapData* d) {
     cm_region_grid(d,11,28,151,108,1);
     cm_line(169,29,169,138,CM_GOLD_DIM);
     cm_text(177,28,"COLUMN",CM_GOLD);
-    for(row=0;row<5;row++) {
-        int cell=row*5+d->selected%5,y=43+row*18;
+    for(row=0;row<CC_HEIGHT;row++) {
+        int cell=row*CC_WIDTH+d->selected%CC_WIDTH,y=46+row*22;
         cm_line(180,y+12,225,y+12,CM_EDGE);
         if(!d->known[cell]){cm_pixel(203,y+6,CM_GOLD_DIM);continue;}
         int low=MIN(d->low[cell],6),high=MIN(d->high[cell],6);

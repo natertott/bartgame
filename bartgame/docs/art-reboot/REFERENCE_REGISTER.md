@@ -498,3 +498,12 @@ E3 screenshot gallery, the Metroid Fusion instruction booklet pp. 13–17,
 and the Advance Wars unit and terrain screens. It links the material actually
 consulted and describes how the layout lessons inform BARTGAME's original
 sprites, traversal cues and collection interfaces.
+
+## Puzzle readability and interaction — 2026-12-02
+
+Direct source: the user's report about empty rooms, unclear tool
+requirements and text skipping. Native BARTGAME controller replays and
+room fixtures informed the clue position, reveal and page input, pressed
+and unpressed poses, and physical reward thresholds. The new graphics
+use original 16×16 and 32×32 BARTGAME pixels with existing RGB555 banks.
+See the [puzzle revision](../PUZZLE_REVISION.md).
