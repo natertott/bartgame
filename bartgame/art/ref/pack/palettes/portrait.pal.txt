@@ -1,0 +1,17 @@
+# RGB888 index 0 transparent
+00 FF00FF
+01 111522
+02 29253b
+03 492c66
+04 73449a
+05 a275bf
+06 845345
+07 d2704b
+08 ee493e
+09 efb084
+10 ffdebb
+11 fff4dc
+12 376149
+13 8ab76a
+14 c79847
+15 ffe28b

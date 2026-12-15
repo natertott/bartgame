@@ -1,3 +1,9 @@
+# BARTGAME
+
+[Bloom and the standalone GBA game](bartgame/README.md) · [Illustrated art review](art-review/board-refinement/README.md) · [Before and after](art-review/board-refinement/comparison.png)
+
+The standalone game lives in `bartgame/`. It includes the Drain, the Blighted Forest and Curdled Cream. The [build instructions](bartgame/README.md#build) use the ARM toolchain and the repository’s header utility. No commercial ROM is required for BARTGAME.
+
 # The Legend of Zelda: The Minish Cap
 
 

@@ -1,0 +1,1985 @@
+{
+  "sha256": "de20a8d8b341dcbd56663151e3abfe75d61d6396c177251f59e0c5c9f6395dc0",
+  "seed": "0xb4a7",
+  "shots": {
+    "arrival": {
+      "area": 0,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 200,
+        "y": 270,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c1061b9f009cb84a4c9febd83768c86b38ebc781d9ac02717102804e2ae0c0c6"
+    },
+    "bridge": {
+      "area": 0,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 248,
+        "y": 247,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "8ae485b303ce171e0d93618437509b1ea6e3ea62f3baeeb0da11cc2438ed4dc9"
+    },
+    "stall": {
+      "area": 0,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 96,
+        "y": 122,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "24a91a2fdf3d8eb308cccaf42395754932f498d59c970b539cacacdad5a68f3b"
+    },
+    "hall": {
+      "area": 0,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 248,
+        "y": 142,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "4d96a8082f4470150f3602e7a7ebfb1f160121a88c5f8951646a1968149e339b"
+    },
+    "wizard": {
+      "area": 0,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 326,
+        "y": 124,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "712f31c2bcab0365e49a817b4ac98c31bd5fee383b9460400fe58f014fa3d588"
+    },
+    "talk": {
+      "area": 0,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 344,
+        "y": 117,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "f1005123fc60b16ae85073a44f7b2613f0705ee7e69057fc69fcbf51620f6b40"
+    },
+    "forest-00": {
+      "area": 1,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "3b12c302cc739ff28c2cdfe28d1bfcf60425873c5c1c6f02e17405dcfc63ae1a"
+    },
+    "forest-00-w": {
+      "area": 1,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "ae6b72146baa274195ab3cb41a8d36b0a79eec8b0829bb1ddc4344596e2aae78"
+    },
+    "forest-00-e": {
+      "area": 1,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "29197b759428de08c5d8baeeb7a72c6b155579029000e12a406189ff522f41e1"
+    },
+    "forest-01": {
+      "area": 1,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "23e6ecbfba1c240393893a9820b29ed9476aec1a681697aa89dab103ed18b88f"
+    },
+    "forest-01-w": {
+      "area": 1,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "9444ce40d735e6998f2a713192ec51547aa2f5b5cb17fe5b2fbdc528c1af49d9"
+    },
+    "forest-01-e": {
+      "area": 1,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c1ddd4994b9f9ad30988f410b9b699133954bff331433773cdf4e093d12b3c27"
+    },
+    "forest-02": {
+      "area": 1,
+      "cell": 2,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "7e0c82b5e8e79bc9ec599c66d3f2e7ef1dead23b246dc725c06ea8fb07c44184"
+    },
+    "forest-02-w": {
+      "area": 1,
+      "cell": 2,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "a6e16ec13c118d16c5c3568ef77b94d1a56a6c9e0e2dbd4bc81bc69dd8e1109e"
+    },
+    "forest-02-e": {
+      "area": 1,
+      "cell": 2,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "1c400890cad7e23f2a76700717d68fbfa6705834f14e2bdb25a0a6a7e0185fe4"
+    },
+    "forest-03": {
+      "area": 1,
+      "cell": 3,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "4ecb602ece504e788f551b2edf79d42698a46ad96278d9c6c589e7f61d903aa3"
+    },
+    "forest-03-w": {
+      "area": 1,
+      "cell": 3,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "20abbf5391a70b259506d2f108f2d286d87585cd604ea73d960c270a8873c3bc"
+    },
+    "forest-03-e": {
+      "area": 1,
+      "cell": 3,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "8f1a224c4e4ca149c541df90da86b8bb6c6890227f1c98cbf983ff1f23ec1be7"
+    },
+    "forest-04": {
+      "area": 1,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "16affd990000645435e8803d4a6a5499104f734288c4a652d5e634afcf6cded5"
+    },
+    "forest-04-w": {
+      "area": 1,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "de7724b170a881161ca946a41ef99cba10b9f085d44311ee08bc2dedde728790"
+    },
+    "forest-04-e": {
+      "area": 1,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "728ac658a9bd8d63869335317d5b45ba0ae4bbaad9a27d22defdf1c78aa855a8"
+    },
+    "forest-05": {
+      "area": 1,
+      "cell": 5,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "b8c4ba94cd8129f8bed5e180cc33cce8a81489fac517081e7d5a275a1b5c14c4"
+    },
+    "forest-05-w": {
+      "area": 1,
+      "cell": 5,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c51aedbf1f0b73eb3a63dbb7f87d100569ed6509ad03a4fd0fac864ac9ca3a22"
+    },
+    "forest-05-e": {
+      "area": 1,
+      "cell": 5,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "90534b0814146032fc0f368fb06debad72a4dfb179bae5c161800b13418356ad"
+    },
+    "forest-06": {
+      "area": 1,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "ad56e55ded8417dbdc666cf3c8481889f747351e81668fcb44ac6e0ae4216cce"
+    },
+    "forest-06-w": {
+      "area": 1,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "7c6122805b02fbaf7d042f6ef73a3145e6cfbdf199673ce58c24d07df1b3b6cf"
+    },
+    "forest-06-e": {
+      "area": 1,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "214ab3db6ebc2072b591c67790f63aeb796813ded0c1148e94aa1266baed8813"
+    },
+    "forest-07": {
+      "area": 1,
+      "cell": 7,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "095413aedcc3552445b2b6bd0143f755957c5dfab1676936e61c23068e9dadd8"
+    },
+    "forest-07-w": {
+      "area": 1,
+      "cell": 7,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "9e011e5111cd424fa68820f610157c0c3d56532bc4cc3b879940629504c8d140"
+    },
+    "forest-07-e": {
+      "area": 1,
+      "cell": 7,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c5de449daa22b735c0f6e93a4567b34279f955aeb38d54266cde9891da1b1ace"
+    },
+    "forest-08": {
+      "area": 1,
+      "cell": 8,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "63b902cedbe659dd80f02c9ab7c4980372b4acae9017ce8502e8a185cabdc49b"
+    },
+    "forest-08-w": {
+      "area": 1,
+      "cell": 8,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "88a2dfd43b65545d8f7b3071917795112851d370ea27d6150143e54ba071e0ab"
+    },
+    "forest-08-e": {
+      "area": 1,
+      "cell": 8,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "9d53c348d897c2c0692de1c495c58a7929b12bf459c6f5802126694616520f8c"
+    },
+    "forest-09": {
+      "area": 1,
+      "cell": 9,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "e840ae6d4cae135959f1d833d9a2355dfb53919af9799e272ca292e93ab87548"
+    },
+    "forest-09-w": {
+      "area": 1,
+      "cell": 9,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "68bade97772990e024928d82820f236a5a95c6d7c45ad5f3f4a423ba35b9c70a"
+    },
+    "forest-09-e": {
+      "area": 1,
+      "cell": 9,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c560ec1afd566dfa2e6d7b3b92c3263343e02deb998388186b89156eef94162f"
+    },
+    "forest-10": {
+      "area": 1,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "3a404c063844abdab4da88d1e5c44bf80fd14d477bf6e194f081ee8f1f293e67"
+    },
+    "forest-10-w": {
+      "area": 1,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "d2685a4c78fd384ea1cd4f6bde83bd35561ad432926b2116a1761dd05990c288"
+    },
+    "forest-10-e": {
+      "area": 1,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "1b6996428f79d7055b9d3cdfdc4c9eb4b45179558c3da60863f8fdd7c25c06d9"
+    },
+    "forest-11": {
+      "area": 1,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "2a677ce96cb6e1545b8fb27a0d2e3647a83a367f78ccb92f80c033d0b9aec787"
+    },
+    "forest-11-w": {
+      "area": 1,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "0ad9deda33168bfd1248df843a321b56aab649ed0c7181d0b5e8a9b59bd1aedd"
+    },
+    "forest-11-e": {
+      "area": 1,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "28287a3dce6d1e155e66996fb01262087e8c68401ab023c42eb8e5bd5868ac5f"
+    },
+    "forest-12": {
+      "area": 1,
+      "cell": 12,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "7ebcaad3de2937041a629ee7e3a8311c6c1cc88a51b9fc8dc9aa4936edc166f7"
+    },
+    "forest-12-w": {
+      "area": 1,
+      "cell": 12,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "0e5c751caf716e014891c293a98f413ed0b1ff1f8be2e732ea77dc78d3f4a7dc"
+    },
+    "forest-12-e": {
+      "area": 1,
+      "cell": 12,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "0e8dc37e89bba203b69d4d45e8aaad766a0355b6ecc3fc65298096ea2b7e8883"
+    },
+    "forest-13": {
+      "area": 1,
+      "cell": 13,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "483ea2b13e7de7965dc5c402693d02fa57e74e5209f7b490b5d171f83bd265f2"
+    },
+    "forest-13-w": {
+      "area": 1,
+      "cell": 13,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "032b368801dabc72e6406e1fa36adb82810740932e656cbe264d13121c4c4f7d"
+    },
+    "forest-13-e": {
+      "area": 1,
+      "cell": 13,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "29045a7b89a764676a243f795ffd3e5766be06d45aa5a88d8634d52acb54070e"
+    },
+    "forest-14": {
+      "area": 1,
+      "cell": 14,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "3b8dc4a7c56432420b0b6bd635202494b03324b185c1dab1a137ea8f1fc63a53"
+    },
+    "forest-14-w": {
+      "area": 1,
+      "cell": 14,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "a4171b8db5e0425e8cb4f581a1eb922b4b7d48da7c7ef0ae6b21bb3aaa77ed58"
+    },
+    "forest-14-e": {
+      "area": 1,
+      "cell": 14,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "e8f5aa311bd8572a4ce56f23ee2079b25c71e9f8ac91746e25a2098bfb8a6312"
+    },
+    "forest-15": {
+      "area": 1,
+      "cell": 15,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "7bf6a5bdde41c1420cc3e52ddaf2b03095a6e3d3622e94466df30d7baaf8c680"
+    },
+    "forest-15-w": {
+      "area": 1,
+      "cell": 15,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "cec8eeb5fe1bdc593a7faad0a9dc67fbdbdd6847fa6a98ca0ebbc3a811ac15f6"
+    },
+    "forest-15-e": {
+      "area": 1,
+      "cell": 15,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 256,
+        "y": 364,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "93212e42544e8121e1ccc76f506453b22ee031ecfebf770e823cf610592b01cf"
+    },
+    "cream-00": {
+      "area": 3,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 120,
+        "y": 234,
+        "z": 0,
+        "speed": 0,
+        "hp": 22,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "4018e1af28d31cb36780860257cbfb0d60eab498f645ac498cd4cee53f19e016"
+    },
+    "cream-00-w": {
+      "area": 3,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 120,
+        "y": 234,
+        "z": 0,
+        "speed": 0,
+        "hp": 22,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "d0d05c63b92e29c169de38704db014eb771ddee087b9f592d43e4bef290695bc"
+    },
+    "cream-00-e": {
+      "area": 3,
+      "cell": 0,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 120,
+        "y": 234,
+        "z": 0,
+        "speed": 0,
+        "hp": 22,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "61d629d51d4d7c29ed0f3a434bd35950153367ac9ddfffb5a03229493fc15f5d"
+    },
+    "cream-01": {
+      "area": 3,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 440,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "dbadbfffd3b25a1ff1614ed04c4d22abb54465e58fe9cd0e930a2369bc4a66bc"
+    },
+    "cream-01-w": {
+      "area": 3,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 440,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "ad7191fa26743ddd47a27f6dc303d61e4ac4957c0763686a8e96e0c64470b8a0"
+    },
+    "cream-01-e": {
+      "area": 3,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 440,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "6150eb297cc2c8aa5bb3344c0ea4fecbf8a22bafe7d5f1d979131bc64448af5c"
+    },
+    "cream-02": {
+      "area": 3,
+      "cell": 2,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "871b112b0a321d0d6ca9fc349b2000d960a0a08b9b98b1c314607abc385114b2"
+    },
+    "cream-02-w": {
+      "area": 3,
+      "cell": 2,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "9b1f499d59527d676cef523d713ba161b9f0fa6fb3a4927eb00939f16f48165b"
+    },
+    "cream-02-e": {
+      "area": 3,
+      "cell": 2,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "985f05b94bdc60491978b507d26d68a07d40912d11df422d5eef554452941ef8"
+    },
+    "cream-03": {
+      "area": 3,
+      "cell": 3,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 392,
+        "y": 238,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "79c2c86d509d9fcc45cdcbba56c0618b16426207795593e98bf423dce6103a9f"
+    },
+    "cream-03-w": {
+      "area": 3,
+      "cell": 3,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 392,
+        "y": 238,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "94593de58c9cd18c3aba2ad2f12144b8d2e7becab1b843443237bc04746dc1c6"
+    },
+    "cream-03-e": {
+      "area": 3,
+      "cell": 3,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 392,
+        "y": 238,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "802f7c1f60886b3766f170ab396ff9f9186d2baed19bf3998cbb5215fc293e36"
+    },
+    "cream-04": {
+      "area": 3,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "8307969bd96f0596f45bc34bd1bf7836cd7b766b9b824bfe2bd70472438bf74a"
+    },
+    "cream-04-w": {
+      "area": 3,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "2cdd4f73d844ea0608b6b92f4274e4023895e396e162cd30a9172920d5fb93cc"
+    },
+    "cream-04-e": {
+      "area": 3,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 20,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "720b6d3d82fdf33b03f1cfcacea768687916b6c0e2a55a3336897a843d1a9202"
+    },
+    "cream-05": {
+      "area": 3,
+      "cell": 5,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 440,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 18,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c3197a681bcc01cb0c25c772f7adab94f2c08ae1ba1a12124be2099621553cad"
+    },
+    "cream-05-w": {
+      "area": 3,
+      "cell": 5,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 440,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 18,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "edcc16d568ca66ab963fc7d90ae206d71ef34b251c0658654bfd9845bf5afb71"
+    },
+    "cream-05-e": {
+      "area": 3,
+      "cell": 5,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 440,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 18,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "6fac9eadfdff87e6b35fd437ed3ad10c700cf8990be47288b99040da196f7e23"
+    },
+    "cream-06": {
+      "area": 3,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 184,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 16,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c63ed18b4a65840acfb36b3e183ca528c92386c0482c4faff9355f37b8dee758"
+    },
+    "cream-06-w": {
+      "area": 3,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 184,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 16,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "c3365bc202f6634431ab7a063d57c39e1342269e75e6aaaa61b6eea4fbc140b0"
+    },
+    "cream-06-e": {
+      "area": 3,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 184,
+        "y": 321,
+        "z": 0,
+        "speed": 0,
+        "hp": 16,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "58fe40a67cd06451287ec2caf8b5e1f249bd327f5f42bf99ab704dc97cabfa12"
+    },
+    "cream-07": {
+      "area": 3,
+      "cell": 7,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 16,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "0edc8e4525575b3df59c2a3d4851099e52861a74b974e9fa739f0a325920d251"
+    },
+    "cream-07-w": {
+      "area": 3,
+      "cell": 7,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 16,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "14d873ba463c6a0776de7f1c14f731d822f2b9b6d1315a27b2f0201ec2382844"
+    },
+    "cream-07-e": {
+      "area": 3,
+      "cell": 7,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 16,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "808785e960e5bbcc55c0561fa998d11bf81366db2fc7a61591955014b6e64993"
+    },
+    "cream-08": {
+      "area": 3,
+      "cell": 8,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 120,
+        "y": 209,
+        "z": 0,
+        "speed": 0,
+        "hp": 14,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "a52cc43416d268f71b88d19e9fe6a504ac8eb306c2e6063fc04e7418587e9800"
+    },
+    "cream-08-w": {
+      "area": 3,
+      "cell": 8,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 120,
+        "y": 209,
+        "z": 0,
+        "speed": 0,
+        "hp": 14,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "82bc32416b3d219b3d810afa9f4bdbea30a7ea839741ca483b4fbcaccc0ca762"
+    },
+    "cream-08-e": {
+      "area": 3,
+      "cell": 8,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 120,
+        "y": 209,
+        "z": 0,
+        "speed": 0,
+        "hp": 14,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "44f88c4b861a5bacd2f61a09c8da3affee729bd1d3913322985d2a38b713aa3e"
+    },
+    "cream-09": {
+      "area": 3,
+      "cell": 9,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 88,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 12,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "2e95f2f9a742fe21390bf6cf028ae3ac8e0e87b3628230397359578220d389a6"
+    },
+    "cream-09-w": {
+      "area": 3,
+      "cell": 9,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 88,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 12,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "f1dee487de9880c020b63e2e3390335d937ea8e9becc11b42321e445a2b679af"
+    },
+    "cream-09-e": {
+      "area": 3,
+      "cell": 9,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 88,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 12,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "e7d272a10f88700d3ea6d23845d6fa1b542c019d0bfc5a8a033481f204cc3300"
+    },
+    "cream-10": {
+      "area": 3,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 248,
+        "y": 224,
+        "z": 0,
+        "speed": 0,
+        "hp": 10,
+        "coll": 4,
+        "facing": 0
+      },
+      "sha256": "e30646da59ec2fd40e7ab5b3368547822d180efca7c3a40aad92bb3971a64ceb"
+    },
+    "cream-10-w": {
+      "area": 3,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 248,
+        "y": 224,
+        "z": 0,
+        "speed": 0,
+        "hp": 10,
+        "coll": 4,
+        "facing": 0
+      },
+      "sha256": "c3872db5791f19d0bdc86a9ec9d345abf90f4554aa2bb3628f34eb39c2b9b321"
+    },
+    "cream-10-e": {
+      "area": 3,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 248,
+        "y": 224,
+        "z": 0,
+        "speed": 0,
+        "hp": 10,
+        "coll": 4,
+        "facing": 0
+      },
+      "sha256": "a66e81c27abaabd9df54d6e83216609dc5969dec6485f41d492d73ea85bd856d"
+    },
+    "cream-11": {
+      "area": 3,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 376,
+        "y": 193,
+        "z": 0,
+        "speed": 0,
+        "hp": 8,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "bc8ff10a2a3b1d9db65e2ea749aa32d06acfed2b9149e6a843896331f86f8a8c"
+    },
+    "cream-11-w": {
+      "area": 3,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 376,
+        "y": 193,
+        "z": 0,
+        "speed": 0,
+        "hp": 8,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "a16a8f45fe46034d6e6711ace56d6c934ce3cbb70ad975f8cd47782076f005c8"
+    },
+    "cream-11-e": {
+      "area": 3,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 376,
+        "y": 193,
+        "z": 0,
+        "speed": 0,
+        "hp": 8,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "1f6311a86431453126a27343d733c1d4477deee5b78650df82a2089a97e6b848"
+    },
+    "cream-12": {
+      "area": 3,
+      "cell": 12,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 392,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "a09d74fe144538d05f890febd5cd10813f22a0d6724eaeb593dc6cdf9a96e029"
+    },
+    "cream-12-w": {
+      "area": 3,
+      "cell": 12,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 392,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "06fbc2addb9a19b926aaf1574b4bad99bb3c5cd57d93c2019eabe0dd5315d105"
+    },
+    "cream-12-e": {
+      "area": 3,
+      "cell": 12,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 392,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "969c930b141baf9af844d37eee8ae8ffb986b6a6b2de6b154230c8d8ff6164be"
+    },
+    "cream-13": {
+      "area": 3,
+      "cell": 13,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "8b2706b0358bb28d1eda63bb922f7940df64da5a56d728a5029a4b37f2bde0e7"
+    },
+    "cream-13-w": {
+      "area": 3,
+      "cell": 13,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "d1c7a7ba5f0a43760cc531f407bdafa9819a420d72fe4d2a8e6c919b70936e85"
+    },
+    "cream-13-e": {
+      "area": 3,
+      "cell": 13,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 440,
+        "y": 318,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "bd228e993d04c1ef1e8d75cbbf9e4d686461c99d4240385d4638eabe4ba07435"
+    },
+    "cream-14": {
+      "area": 3,
+      "cell": 14,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 400,
+        "y": 350,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "3a96508f5cb704dff318e2d17b60e6b4c07e6b9ef6fc26b52902fd9644a91868"
+    },
+    "cream-14-w": {
+      "area": 3,
+      "cell": 14,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 400,
+        "y": 350,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "de1c4063c2cce8f41daa7011857a50d3aa6a4af05281b3ec4a56764409bf6c29"
+    },
+    "cream-14-e": {
+      "area": 3,
+      "cell": 14,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 400,
+        "y": 350,
+        "z": 0,
+        "speed": 0,
+        "hp": 6,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "380047baef3f939bbbbb3c1340b15ec3e7b722ffaa212f56461df613c6aa02a7"
+    },
+    "cream-15": {
+      "area": 3,
+      "cell": 15,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 120,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 4,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "4c0bf50f4794ad7e5e1f32b9cd4797537391a3e58dc79ee725ac408795a8bedc"
+    },
+    "cream-15-w": {
+      "area": 3,
+      "cell": 15,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 120,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 4,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "27b149019f2484da8593c1d75fe1b304b7f08dd73b30173497fc7d8d54216542"
+    },
+    "cream-15-e": {
+      "area": 3,
+      "cell": 15,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 3,
+        "timer": 6,
+        "x": 120,
+        "y": 225,
+        "z": 0,
+        "speed": 0,
+        "hp": 4,
+        "coll": 0,
+        "facing": 0
+      },
+      "sha256": "4738829fcf9f1e144307ae8f05e19999d86d977f7ea75beaed43bb4641dca727"
+    },
+    "crossing": {
+      "area": 1,
+      "cell": 6,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 181,
+        "y": 204,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "79b85b1e07246d7a3878761537d9a5d37110b3164aff3a744526ea88127cdf2b"
+    },
+    "hollow": {
+      "area": 1,
+      "cell": 11,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 294,
+        "y": 236,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "d15dbd9c409ba6356de5fce27996502dd6dec5efc639d8c96fb17860cacef257"
+    },
+    "relic": {
+      "area": 1,
+      "cell": 4,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 192,
+        "y": 187,
+        "z": 0,
+        "speed": 0,
+        "hp": 24,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "6340d4fdd4d185d2fa8a2ec61499f85c5bd93234918a522fdcf34400d42fee88"
+    },
+    "chapel": {
+      "area": 3,
+      "cell": 10,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 180,
+        "y": 126,
+        "z": 0,
+        "speed": 0,
+        "hp": 22,
+        "coll": 4,
+        "facing": 2
+      },
+      "sha256": "bfc9fd85809c3f76142727bf176fd6a5748fdee5bf0be35c54f83cafcc68a1a6"
+    },
+    "falls": {
+      "area": 3,
+      "cell": 1,
+      "hero": {
+        "kind": 1,
+        "type": 0,
+        "state": 0,
+        "timer": 0,
+        "x": 156,
+        "y": 124,
+        "z": 0,
+        "speed": 0,
+        "hp": 22,
+        "coll": 0,
+        "facing": 2
+      },
+      "sha256": "27a0fd7fbb3bd0537b34ad22f55fd93ec6dfa13d5c534315c91d6e82ae136599"
+    }
+  },
+  "collision": {
+    "0-0": "c2ace160b9c5501e0cd035191f13a57957ad97bc19e9d6adc5ff6466225824f4",
+    "1-0": "1e07a745cdf718a3aef944855c7da721e501480f897a8147d3bb4cc25d37647e",
+    "1-1": "8208f4a2133adeddd6d9f8f86f2c68e773beb0cb72e2e690d53b6f89f23f2c4c",
+    "1-2": "2c7c181ddc21d1512abcc38b9876de8838da7e029f19ae47af658263aaf38b89",
+    "1-3": "8c3674030007a312d3a39fd1a90f797ca287e47a80d1d3cc6b6210610312dcd9",
+    "1-4": "f1d82cfecc9922dd670e54d780297c8a84e75582db34575bc2bb906b2d6a89c4",
+    "1-5": "d164ce922e3f7ad1e1266e474e29d913f2a126d1e23a42ca7bdca3d5548ef2ec",
+    "1-6": "35f2b588c834e9edb60f9116c6724c6f69edc9bec57102050f17686bc856229f",
+    "1-7": "717d4643ffeab8654a75de833686072efcada823df9d8005ba6025db01a3ec82",
+    "1-8": "672688f12bf168506a7c292536a1bee7030ba8d8dfeac5d7acf6680850e26453",
+    "1-9": "cc18cf694d8c332aa1753344b5738927c9e53090e9d5bf2858f43394e94a33fa",
+    "1-10": "2da93b0412a48b32e247d1c072a3d5a6b30cd97721a24a8db124ef6063e99995",
+    "1-11": "c9d08b4ac4f511db79bcbbfd4d698e9633b3e127a4a9372c64e0193faa0d5c1f",
+    "1-12": "e38cd430e272b129133c66356c5af72ead8cd53bb8006d4371dab36108c56858",
+    "1-13": "0e06bbac6320483d01ee74b7f92c50c49fee1aac023bb449bc398e48b9a28f75",
+    "1-14": "c9a839fdf6c5811be95c245cfde871de863c42ab92b8c0b7c45fe47d0bf06d43",
+    "1-15": "b448bcec949d76b31d61bdfb06d816b96e8c1a4e7fc98b87867f9011c7e77fc6",
+    "3-0": "8b6dbd9fbeafde94de9beb1754f4ff3140341f01632a5fbe14f3bb32510ca29b",
+    "3-1": "bb10349193c6dbece058d735a62455eff341b57ee0b7eb6ee6cf8f7d1c673728",
+    "3-2": "14d8ef60674fe3419f4763ed05729d241c46f96b1d37c363771ff5d8aee87a8f",
+    "3-3": "90f454bc620de711c1728b21a21ccda6899143f1e10e476a201b7eaa08b80a96",
+    "3-4": "dd9f0f895734e18f9ea88d36464d7265206343e2f412cf50f69760c7f8396173",
+    "3-5": "6f69fa200d6ec495903e7ec941016600323ec8f2f3add1216eefd8cd41b01bee",
+    "3-6": "0fc88e6f0f161dca20767ad4f625cdd98416c55457a6810ddbdc6e88c3400463",
+    "3-7": "c7b41054bf5fe04f0973983ad7727e8a1bda86f21f23904e6784bfc805a3c20e",
+    "3-8": "aa4c9d03c4ac9f113e94ba3a22526d87a490709d60e59b606efac986ac0a0208",
+    "3-9": "3137f6f844c08b75cc1576fc779655e60ff45673a204e14fd6c4d93aded08cbe",
+    "3-10": "42dd478499c0f256b18d5a3c7eb775af260049fdb394ce5d064fa4684bf01b99",
+    "3-11": "1ba82b7d3f62187d8c54f1fc002fa562cc25d31539183a0167035161a2fdc16e",
+    "3-12": "dd98e9853c2253f4a59d856e5729ebbf0dfc1ea36215368ab9919852a1f5f212",
+    "3-13": "981c39e24371fd857c6f4ceaae6056f77856b0035c8979b9fd59f3d5823922b6",
+    "3-14": "216a9cb2a26ca18f3adf292cf8cea1abf9348ee805884d4a790b228b666bb729",
+    "3-15": "bda67cd58dd7ff5d978f9fa158bf568845de597b1d13e0da33ebd34ac9ed0bde"
+  },
+  "stages": [
+    2,
+    2,
+    1,
+    1,
+    3,
+    1,
+    1,
+    1,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}
