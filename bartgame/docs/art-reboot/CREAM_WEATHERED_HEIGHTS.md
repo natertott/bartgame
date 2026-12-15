@@ -20,7 +20,7 @@ Normal builds enable profile12. The ten alternatives below describe the
 historical review round. Current controls are D-pad to select, A to zoom,
 B to return, R for items, Select for the standard menu and Start to resume.
 L leaves the chosen map style unchanged. The
-[selected-map gallery](../../../cream-selected-map-review/README.md) records
+[selected-map gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-selected-map-review/README.md) records
 the resulting native screenshots, 191 passing mGBA checks and exact icon-pixel
 comparison against the original #4 capture. Its download enables this adopted
 map; the earlier qualification below retains its historical source scope.
@@ -196,8 +196,8 @@ the final source is frozen.
 
 Frozen source: `f4b917f7964941d488c4d20fce073f3f58b950bc`. ROM SHA-256:
 `a2e98b9551213c5335e826c59642fea5c03a4998746a811d5a9d464a96e24f86`.
-The [actual gallery](../../../cream-heights-review/README.md) and its
-[aggregate qualification](../../../cream-heights-review/validation/qualification.json)
+The [actual gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-heights-review/README.md) and its
+[aggregate qualification](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-heights-review/validation/qualification.json)
 record the exact finite test scope.
 
 - 7,193 source/native checks pass. Cream uses 861 static native characters,

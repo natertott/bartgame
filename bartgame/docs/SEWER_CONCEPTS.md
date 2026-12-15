@@ -1,15 +1,15 @@
 # Final Drain and interface studies
 
-The [final room gallery](../../art-review/drain-final-ui/README.md) contains
+The [final room gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/drain-final-ui/README.md) contains
 the adopted Drain room and five historical interface studies. Normal `make`
 uses Drain9, the selected Winebound HUD, Workbench inventory and Pocket Ledger
 map (UI6/MENU1). Home-screen Options selects one of three menu/dialogue frame
 styles and their three independent palettes. The newer
-[selected-interface/enemy gallery](../../art-review/appearance-enemy-studies/README.md)
+[selected-interface/enemy gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/appearance-enemy-studies/README.md)
 shows the implemented choices. [The direction log](art-reboot/ART_DIRECTION_LOG.md)
 records their actual-screen corrections and adoption.
 
-The newer [five remixed interfaces and ten interactive menu layouts](../../art-review/ui-menu-exploration/README.md)
+The newer [five remixed interfaces and ten interactive menu layouts](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/ui-menu-exploration/README.md)
 extend this comparison using the preferred structures and requested wine,
 green and ivory palettes. They retain the final room and compact HUD/minimap/
 conditional ammo. The chosen parts are now integrated; other layouts remain
@@ -100,8 +100,8 @@ painter dependencies prevent stale asset reuse.
 
 ## Earlier studies
 
-The [first five concepts](../../art-review/sewer-concepts/README.md),
-[reference-led second pass](../../art-review/sewer-concepts-v2/README.md), and
-[feedback-led third pass](../../art-review/sewer-concepts-v3/README.md) remain
+The [first five concepts](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sewer-concepts/README.md),
+[reference-led second pass](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sewer-concepts-v2/README.md), and
+[feedback-led third pass](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sewer-concepts-v3/README.md) remain
 immutable review evidence on their original branches. Their ROMs keep their
 own recorded source/runtime versions. They are not the final production room.

@@ -4,7 +4,7 @@ Status: independently qualified against frozen source
 `4024902d56c759ca124b2517c73f77e5234be66d`, profile 32. The forest generation and
 environment details were refined together so a room reads as a place rather
 than a random collection of tiles. The previously approved twelve native tree
-pictures remain unchanged. [Actual mGBA room gallery and motion](../../../../art-review/forest-room-cohesion/README.md)
+pictures remain unchanged. [Actual mGBA room gallery and motion](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/README.md)
 are separate from the authored native-source studies.
 
 The reviewed 650,168-byte ROM has SHA256
@@ -76,10 +76,10 @@ report does not copy results from the host corpus.
 
 | Evidence | Result | Coverage |
 | --- | --- | --- |
-| [Frozen host, source-art and scope audit](../../../../art-review/forest-room-cohesion/validation/audit-host.json) | 1223/1223 pass | 128 seeds × 25 rooms; actual C plus independent native-ROM decoding |
-| [Actual mGBA integration](../../../../art-review/forest-room-cohesion/validation/runtime/report.json) | 80/80 pass | Includes all 17 required-trial, item-barrier and Heart-entry checks |
-| [Independent capture audit](../../../../art-review/forest-room-cohesion/validation/audit-capture.json) | 567/567 pass | Eight final rooms, 72 native camera views and 504 native walking frames |
-| [Capture helper's own report](../../../../art-review/forest-room-cohesion/actual/after/capture.json) | 338/338 pass | Fresh final source 402 capture; four water clips, 384 native frames total |
+| [Frozen host, source-art and scope audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/validation/audit-host.json) | 1223/1223 pass | 128 seeds × 25 rooms; actual C plus independent native-ROM decoding |
+| [Actual mGBA integration](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/validation/runtime/report.json) | 80/80 pass | Includes all 17 required-trial, item-barrier and Heart-entry checks |
+| [Independent capture audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/validation/audit-capture.json) | 567/567 pass | Eight final rooms, 72 native camera views and 504 native walking frames |
+| [Capture helper's own report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/actual/after/capture.json) | 338/338 pass | Fresh final source 402 capture; four water clips, 384 native frames total |
 
 The host corpus checks 25,543 required approaches, 2,619 item pockets, 32,000
 inventory/boundary cases, 1,600 real-feet room-state cases, 3,200 deterministic
@@ -161,8 +161,8 @@ lossy viewing copies at approximately 59.73Hz; GIFs are inspection copies.
 
 ## Reproducibility
 
-The [host statistics](../../../../art-review/forest-room-cohesion/validation/host/report.json)
-and [literal host log](../../../../art-review/forest-room-cohesion/validation/host/run.log)
+The [host statistics](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/validation/host/report.json)
+and [literal host log](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/validation/host/run.log)
 are published with the review. Final local reports are under
 `/workspace/setup/forest-room-cohesion/`:
 

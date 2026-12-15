@@ -128,6 +128,6 @@ actual mGBA gameplay frames.
 Final committed source1527dd84c92f47bf5f498cbff35cdd179cad48af reproduces that
 candidate ROM exactly. The fresh final75/75 run, actual recordings and precise
 299/300 synthetic-Maw observation are linked from the
-[production release](../../../arcade-journal-review/README.md). The release
+[production release](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/arcade-journal-review/README.md). The release
 also binds the untouched three native study strips to the old lab ROM and
 preserves every earlier production sprite payload and identifier.

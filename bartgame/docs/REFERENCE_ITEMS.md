@@ -65,4 +65,4 @@ by completing the generated plate trial. Exact icon pixels and palette
 words are compared in actual GPU memory, including repeated page changes
 and restoration after closing the menu.
 
-[Actual mGBA review and source catalogue](../../forest-review/items-reference/README.md).
+[Actual mGBA review and source catalogue](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/items-reference/README.md).

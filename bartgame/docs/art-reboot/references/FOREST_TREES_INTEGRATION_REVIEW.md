@@ -142,8 +142,8 @@ generation is aesthetically successful.
 
 Reviewable evidence:
 
-- [Actual room gallery and playable build](../../../../art-review/forest-trees-integrated/README.md).
-- [Final independent audit](../../../../art-review/forest-trees-integrated/validation/audit.json)
-  and [actual C host corpus report](../../../../art-review/forest-trees-integrated/validation/host/report.json).
-- [Capture manifest and native camera/scanout data](../../../../art-review/forest-trees-integrated/actual/capture.json).
-- [Historical build byte-preservation](../../../../art-review/forest-trees-integrated/validation/legacy-preservation.json).
+- [Actual room gallery and playable build](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/README.md).
+- [Final independent audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/validation/audit.json)
+  and [actual C host corpus report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/validation/host/report.json).
+- [Capture manifest and native camera/scanout data](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/actual/capture.json).
+- [Historical build byte-preservation](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/validation/legacy-preservation.json).

@@ -44,7 +44,7 @@ The changes avoid equivalent work rather than reducing content:
 
 ## Evidence and limits
 
-[Measured production results and actual recordings](../../../performance-review/README.md)
+[Measured production results and actual recordings](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/performance-review/README.md)
 include 75 natural forest cells across three seeds, 24 generated interiors
 covering all three styles and ten mystery kinds, combat/action/UI contexts,
 30 additional sustained synthetic swarms, and a separately warmed dark room.

@@ -5,7 +5,7 @@ contrast/arches, study 3/5's wall textures and especially study 5's colors.
 Build with `make -C bartgame BART_CREAM=6`. Production 0 and studies 1–5 remain
 selectable; this pass does not adopt a new default.
 
-The [gallery](../../../cream-depth-review/README.md) separates source drawings,
+The [gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/README.md) separates source drawings,
 frozen registered room mosaics and ordinary live mGBA footage.
 
 ## Materials and composition
@@ -123,13 +123,13 @@ music and other regions retain their current art. This is not a redraw of all
 actors or every shared handoff object. No filtered scaling or screenshot color
 grading supplies game pixels.
 
-Final reports: [asset/geometry audit](../../../cream-depth-review/validation/native-audit.json),
-[native capture/physical comparison](../../../cream-depth-review/validation/native-capture.json),
-[matched rooms/climbs](../../../cream-depth-review/validation/matched-capture.json),
-[isolated drops](../../../cream-depth-review/validation/isolated-drops.json),
-[earned long drop](../../../cream-depth-review/validation/earned-long.json),
-[visual/loading review](../../../cream-depth-review/validation/VISUAL_REVIEW.md),
-and [capture fixtures/limits](../../../cream-depth-review/validation/CAPTURE_NOTES.md).
+Final reports: [asset/geometry audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/native-audit.json),
+[native capture/physical comparison](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/native-capture.json),
+[matched rooms/climbs](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/matched-capture.json),
+[isolated drops](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/isolated-drops.json),
+[earned long drop](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/earned-long.json),
+[visual/loading review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/VISUAL_REVIEW.md),
+and [capture fixtures/limits](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/validation/CAPTURE_NOTES.md).
 
 Matched cases use seed 0xB4A7 and generated Cream seed 4030825150, with fresh
 private cores for each frozen renderer survey and each ordinary live case.

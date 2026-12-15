@@ -142,7 +142,7 @@ not assign inventory grants, player health, enemy health/state, completion bits,
 gates, terrain, palettes, VRAM or framebuffer pixels. This establishes mechanic
 execution with navigation fixtures, rather than an unassisted playthrough.
 
-The [public native gallery](../../../curdled-cream-review/README.md) links the
+The [public native gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/curdled-cream-review/README.md) links the
 published screenshots and qualification reports. Full working evidence is in
 `/workspace/setup/curdled-cream/release3-native-{win,art,span3,span4}/`. The
 separate read-only `tools/cream_public_views.py` records a settled ordinary

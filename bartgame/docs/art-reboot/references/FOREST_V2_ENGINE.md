@@ -219,5 +219,5 @@ is 848/876. Frozen linker totals are 216,284 EWRAM bytes and 21,900 IWRAM bytes
 before the declared stack reservation. Final independent native/static checks
 pass 121,211/121,211; combined native/runtime checks pass 139,478/139,478.
 The source-bound 20,000-seed corpus covers 500,000 rooms and 60,000 world graphs
-with zero failures. [Actual footage and full validation](../../../../art-review/forest-concepts-v2/README.md)
+with zero failures. [Actual footage and full validation](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts-v2/README.md)
 separate generated rooms, deliberate diagnostics and source diagrams.

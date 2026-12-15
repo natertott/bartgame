@@ -85,7 +85,7 @@ Those are ongoing design tasks after selecting a visual direction, rather
 than reasons to hide unsupported geometry in an attractive source mockup.
 
 The [engine notes](art-reboot/references/FOREST_V2_ENGINE.md) describe the actual
-implementation; the [second forest gallery](../../art-review/forest-concepts-v2/README.md)
+implementation; the [second forest gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts-v2/README.md)
 links source assemblies, natural rooms and explicit diagnostics separately.
 
 The [adaptive canopy engine notes](art-reboot/references/FOREST_ADAPTIVE_ENGINE.md)

@@ -4,7 +4,7 @@ The later [complete-suite audit](BLOOM_SUITE.md) supersedes the directional
 layering and jump presentation described below. This file records the first
 animation pass.
 
-The [mGBA review gallery](../../forest-review/bloom-animation/README.md) shows
+The [mGBA review gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/bloom-animation/README.md) shows
 the animation changes on generated forest ground. Bloom's original idle,
 walking frames and palette are retained.
 

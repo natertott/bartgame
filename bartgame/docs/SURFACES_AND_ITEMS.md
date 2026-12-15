@@ -1,7 +1,7 @@
 # Surface blending and clean item art
 
 This revision addresses two independent readability problems in the generated
-forest and the interface. [The review gallery](../../forest-review/polish/README.md)
+forest and the interface. [The review gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/polish/README.md)
 contains matched native mGBA views and the new item art in the running game.
 
 ## Keep the floor separate from the prop
@@ -41,7 +41,7 @@ arrows map to the existing effects palette. No extra OBJ palette is needed.
 
 ### Handheld polish
 
-The [latest item gallery](../../forest-review/items-handheld/README.md) records
+The [latest item gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/items-handheld/README.md) records
 a further pass inspired by classic Zelda and Pokémon handheld readability.
 The sword, shield, key, cape, gauntlet and bow have dedicated native 32px
 drawings alongside their small variants. Material ramps are warmer and

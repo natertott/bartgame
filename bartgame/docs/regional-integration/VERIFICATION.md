@@ -6,7 +6,7 @@ ROM SHA-256:
 
 The [acceptance contract](ACCEPTANCE.md) separates source connectivity,
 production-C geometry, native access, actual mechanic completion and
-preservation. The [review bundle](../../../regional-handoff-review/README.md)
+preservation. The [review bundle](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/README.md)
 contains the corresponding raw reports and actual mGBA images. Earlier
 candidate and Annex results retain their original identities; they are not
 relabelled as tests of this ROM.
@@ -20,12 +20,12 @@ evidence ZIP. PNG/GIF captures are copied unchanged.
 
 | Final native review | Result | Scope |
 | --- | ---: | --- |
-| [Opening](../../../regional-handoff-review/validation/opening/report.json) | 18/18 | Three real choice rounds on three seeds; distinct offers, retained original gear, no idle reroll. |
-| [Drain services and ladders](../../../regional-handoff-review/validation/hub/report.json) | 43/43 | Actual walking from the opening over the Drain bridge to its services and both wall ladders; payment, promised chest, hint, optional preference guard, ordinary toggle and return. |
-| [Forest exploration](../../../regional-handoff-review/validation/access/report.json) | 12/12 | Actual Drain/Forest travel and dry walking to a generated entrance; map zoom at its real tile; A and walking entry; ordinary exit without bounce. |
-| [Interior arrival safety](../../../regional-handoff-review/validation/arrivals/report.json) | 195/195 | 32 generated classes: 17 unsealed event families, 12 mechanism patterns and three traversal patterns. Ordinary loadout without Flippers, real A entry, 60 standing frames, Down exit and physical origin. |
-| [Field graphics resources](../../../regional-handoff-review/validation/resources/report.json) | 210/210 | 42 Forest/Cream scenes over four seeds; allocated door storage and actual hardware OAM; no native allocation failure. |
-| [Original-art preservation](../../../regional-handoff-review/validation/art/report.json) | 2,593/2,593 | Original sheet IDs, hardware geometry, palette and every original frame byte remain exact; two CreamFolk frames append. |
+| [Opening](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/opening/report.json) | 18/18 | Three real choice rounds on three seeds; distinct offers, retained original gear, no idle reroll. |
+| [Drain services and ladders](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/hub/report.json) | 43/43 | Actual walking from the opening over the Drain bridge to its services and both wall ladders; payment, promised chest, hint, optional preference guard, ordinary toggle and return. |
+| [Forest exploration](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/access/report.json) | 12/12 | Actual Drain/Forest travel and dry walking to a generated entrance; map zoom at its real tile; A and walking entry; ordinary exit without bounce. |
+| [Interior arrival safety](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/arrivals/report.json) | 195/195 | 32 generated classes: 17 unsealed event families, 12 mechanism patterns and three traversal patterns. Ordinary loadout without Flippers, real A entry, 60 standing frames, Down exit and physical origin. |
+| [Field graphics resources](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/resources/report.json) | 210/210 | 42 Forest/Cream scenes over four seeds; allocated door storage and actual hardware OAM; no native allocation failure. |
+| [Original-art preservation](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/art/report.json) | 2,593/2,593 | Original sheet IDs, hardware geometry, palette and every original frame byte remain exact; two CreamFolk frames append. |
 
 The opening, hub and Forest exploration reviews have only fresh private SRAM
 and deterministic title-seed fixtures. They never assign hero position, health,
@@ -49,7 +49,7 @@ ladder stamp; the Drain's existing props and NPC positions remain.
 
 ## Production generation and independent reach
 
-The [placement sweep](../../../regional-handoff-review/validation/placement/report.json)
+The [placement sweep](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/placement/report.json)
 executes actual Forest/Cream generators and the actual post-placement
 object, fusion and mobility builders against native metatile metadata.
 Across 1,024 seeds it checks:
@@ -76,7 +76,7 @@ are removed by linker section collection, while the actual field builders,
 their state and collision functions remain. No substitute geometry builder or
 handwritten room generator is used.
 
-The [independent reach review](../../../regional-handoff-review/validation/reach/report.json)
+The [independent reach review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/reach/report.json)
 solves exported primitive production graphs in Python. It compares 393,216
 exact Forest/Cream reach-mask pairs and 614,400 per-site wrappers over the same
 1,024 seeds. Its expected masks never call the production reach query. It
@@ -89,7 +89,7 @@ These are finite seed/property samples. They do not establish an exhaustive
 
 ## Mechanic completion and persistence
 
-The six named deployment gaps are closed in the [current ledger](../../../docs/handoff-restoration/features.json).
+The six named deployment gaps are closed in the [current ledger](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/handoff-restoration/features.json).
 The event, quest, chain, fusion and mechanism owners retain their exact scopes
 in [event notes](../handoff-restoration/EVENTS.md),
 [regional mechanism notes](../handoff-restoration/REGIONAL_MECHANISMS.md) and

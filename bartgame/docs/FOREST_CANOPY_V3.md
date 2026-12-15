@@ -51,7 +51,7 @@ isolated cells, connected bands and concave joins need separate inspection.
 [Shared art bible](art-reboot/ART_BIBLE.md) ·
 [Decision log](art-reboot/ART_DIRECTION_LOG.md)
 
-The [final gallery](../../art-review/forest-canopy-v3/README.md) separates native
+The [final gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-v3/README.md) separates native
 source assemblies, naturally generated mGBA contexts and explicitly constructed
 renderer diagnostics. The eight infection treatments remain unselected
 alternatives. All older profiles 0–10 are rebuilt byte-identically; the focused

@@ -84,7 +84,7 @@ across14 scenarios and2,952 video frames. The lab ROM SHA256 is
 Mixed healthy/sewer/deep samples maintain one logic update per eligible video
 frame; maximum world allocation is776 OBJ tiles, below the876-tile HUD boundary.
 These finite samples do not certify arbitrary future enemy counts. The
-[release index](../../../enemy-prototype-review/README.md) links the exact
+[release index](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/enemy-prototype-review/README.md) links the exact
 recordings, trace archive and build inputs.
 
 The final capture tool hash is

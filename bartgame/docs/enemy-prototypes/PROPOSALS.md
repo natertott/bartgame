@@ -4,7 +4,7 @@
 
 **2026-11-05 update:** the user has adopted the first three candidates into the
 normal game. See [production integration](PRODUCTION.md) and the
-[rebuilt ROM review](../../../arcade-journal-review/README.md). The lab-only
+[rebuilt ROM review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/arcade-journal-review/README.md). The lab-only
 status below records the original proposal; the remaining thirteen families
 are still proposals.
 
@@ -25,7 +25,7 @@ is not evidence of a working attack, counter, or vulnerability.
 ## What the old design actually supplies
 
 The starting point is the carried-over
-[enemy/object specification](../../../docs/newgame/04_ENTITIES_ENEMIES_OBJECTS.md#enemies),
+[enemy/object specification](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/04_ENTITIES_ENEMIES_OBJECTS.md#enemies),
 its [live curated arrays](../../../src/game.c), and the source behavior/collision
 code. The curated roster contains **71 enemy/form picks across six buckets**,
 not 213 independent monsters. The raw table includes color forms, children of
@@ -59,7 +59,7 @@ never selects these three IDs. The native state machines live in
 [enemy_prototypes.py](../../art/enemy_prototypes.py). This report was reconciled
 against that code, not merely the initial brief. **The frozen lab passes110/110 actual mGBA checks across14 controlled
 scenarios. These are mechanic studies, not production-ready encounters.**
-The [review gallery](../../../enemy-prototype-review/README.md) provides actual
+The [review gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/enemy-prototype-review/README.md) provides actual
 recordings, the source commit, playable builds and validation limits.
 
 In the optional ROM:

@@ -1,6 +1,6 @@
 # Bloom animation suite: directional and motion polish
 
-The [review gallery](../../forest-review/bloom-suite/README.md) contains 99
+The [review gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/bloom-suite/README.md) contains 99
 matched before/after recordings from the actual ROM in mGBA 0.10.5. It covers
 the Drain, healthy forest, blighted forest, caves, foreground occlusion and
 unusual state transitions. The source revision for the published ROM is

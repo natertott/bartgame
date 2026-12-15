@@ -46,7 +46,7 @@ stable. Existing saves and controls remain compatible.
 - [Interactive objects](art-reboot/references/FOREST_PROP_CONCEPTS.md).
 - [Forest folk and matching portraits](art-reboot/references/FOREST_FOLK_CONCEPTS.md).
 - [Shared art bible](art-reboot/ART_BIBLE.md) and [direction log](art-reboot/ART_DIRECTION_LOG.md).
-- [Review gallery](../../art-review/forest-concepts/README.md).
+- [Review gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts/README.md).
 
 Source atlases/catalogs and actual mGBA views are labelled separately. The
 review uses matching naturally generated layouts and discloses seed, player,

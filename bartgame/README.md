@@ -18,11 +18,11 @@ in this directory.
 
 Bloom walks at 1.5 pixels per update. A late sword or roll press during a cut carries into his next action. Each new Forest uses the Focused route profile. Brief arrows mark room exits, and the Wizard can read the current regional seal. At the Drain Trophy Case, **Start → Save expedition** records an unfinished run for Continue.
 
-Production art uses brighter petal and steel highlights, distinct regional enemy palettes, and quieter walkable ground. The Pack exhibits the selected tool alongside its action. [Playable release and illustrated field guide](../downloads/field-guide-edition/) · [Native screenshots and gameplay trailer](../art-review/field-guide-release/)
+Production art uses brighter petal and steel highlights, distinct regional enemy palettes, and quieter walkable ground. The Pack exhibits the selected tool alongside its action. [Playable release and illustrated field guide](https://github.com/natertott/bartgame/tree/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/field-guide-edition) · [Native screenshots and gameplay trailer](https://github.com/natertott/bartgame/tree/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/field-guide-release)
 
 The current **native art reboot** replaces the active graphics pipeline.
-Start with the [actual mGBA gallery](../art-review/reboot/README.md),
-[playable downloads](../downloads/README.md),
+Start with the [actual mGBA gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/reboot/README.md),
+[playable downloads](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/README.md),
 [art bible](docs/art-reboot/ART_BIBLE.md) and
 [implementation notes](docs/art-reboot/IMPLEMENTATION.md).
 Historical `forest-review` galleries describe earlier builds.
@@ -33,12 +33,12 @@ blade and directional contact share one clock. See the [combat and controls
 study](docs/COMBAT_MECHANICS.md) for the handoff references and native checks.
 The [five comparison studies](docs/SWORD_STUDIES.md) remain available explicitly.
 
-[The selected interfaces and enemy studies](../art-review/appearance-enemy-studies/README.md)
+[The selected interfaces and enemy studies](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/appearance-enemy-studies/README.md)
 include title Options, a fixed Winebound HUD, Workbench inventory, event-labelled
 regional/chamber maps, and sixty animated enemy alternatives. Menu/dialogue
 frame style and colors are selected independently and persist between runs.
 Normal builds use the final Drain9, UI6/MENU1 and the
-[selected enemy set](../art-review/selected-enemies-heart/README.md): Coin Toad,
+[selected enemy set](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/selected-enemies-heart/README.md): Coin Toad,
 Quill Moth, Trumpet Bellflower, Pear Bladder, Moth Confessor and a new purple
 Heart broken down the middle, with clearer native artwork in `BART_ENEMY=12`.
 Explicit `BART_ENEMY=0..11` builds retain the earlier sets. Earlier
@@ -48,7 +48,7 @@ Five optional [forest environment studies](docs/FOREST_CONCEPTS.md) explore
 Fern & Oak, Silver Willow, Copper Beech, Velvet Cedar and Pale Orchard.
 `BART_FOREST=1..5` selects their complete terrain, props and forest folk;
 ordinary builds use the refined repeated-tree forest (`BART_FOREST=32`).
-The [room-composition review](../art-review/forest-room-cohesion/README.md)
+The [room-composition review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/README.md)
 shows matched generated rooms, native details, movement and water clips, plus
 a playable ROM. The approved twelve tree drawings remain unchanged.
 `BART_FOREST=0..31` retains historical forest profiles for comparison.
@@ -56,44 +56,44 @@ The normal `BART_HUD=1` adds larger native item pictograms, A/B/L press
 feedback and a blinking gold-framed minimap. `BART_HUD=0` reproduces the
 earlier compact HUD and item paintings; use it with historical forest
 profiles when comparing their original ROM bytes. Menu/dialogue appearance
-options remain independent. See the [HUD and item review](../art-review/hud-gilt/README.md).
+options remain independent. See the [HUD and item review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/hud-gilt/README.md).
 The [second forest pass](docs/FOREST_CONCEPTS_V2.md), `BART_FOREST=6..10`,
 explores much stronger purple infection, new characters and props, adjacency
 joins and true foreground canopy/underpass depth. Earlier studies remain
 available; [topology notes](docs/FOREST_TOPOLOGY.md) track the ongoing engine/art work.
-The [five playable ROMs, actual recordings and native catalogs](../art-review/forest-concepts-v2/README.md)
+The [five playable ROMs, actual recordings and native catalogs](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts-v2/README.md)
 keep source assemblies and deliberate renderer diagnostics clearly labelled.
 
 Eight [leafy canopy studies](docs/FOREST_CANOPY_V3.md), `BART_FOREST=11..18`,
 retain accepted grey ground and rebuild healthy/infected tree crowns around
 horizontal boughs and surviving green leaves. Their conditional renderer
 preserves a visible portion of Bloom's current native pose beneath foliage.
-[Actual mGBA comparisons and all eight ROMs](../art-review/forest-canopy-v3/README.md)
+[Actual mGBA comparisons and all eight ROMs](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-v3/README.md)
 remain unselected alternatives; earlier profiles0–10 retain their exact ROMs.
 
 ## Performance
 
 The [performance diagnosis](docs/performance/README.md) and
-[measured mGBA review](../performance-review/README.md) document the optimized
+[measured mGBA review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/performance-review/README.md) document the optimized
 engine without reducing artwork, enemies, effects or mechanics. Normal builds
 use `PROFILE=0`; `PROFILE=1` is development-only cycle accounting.
 
 ## Cream environment studies
 
-[Five polish variations and15 ladder studies](../cream-polish-review/README.md)
+[Five polish variations and15 ladder studies](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-polish-review/README.md)
 extend the review with finished rock silhouettes, projecting drop sills,
 wall-connected shade, paired ladders and animated blue1–3tile waterfalls.
 Build optional profiles with `BART_CREAM=7..11`. Earlier0–6 remain selectable;
 production0 and the previous6 ROMs reproduce exactly.
 
-[Fractured Rind synthesis](../cream-depth-review/README.md) combines the selected
+[Fractured Rind synthesis](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/README.md) combines the selected
 study2 contrast/arches with study3/5 rock structure and study5's exact palette.
 `BART_CREAM=6` fits unequal native cliff pictures and broad backing into the
 generated room, distinguishes blocked rims from real drop sills, and shades
 actual landing coordinates. The gallery includes ordinary live short/four-room
 drops and registered room surveys. Default0 and studies1–5 remain selectable.
 
-[Five new native material directions](../cream-art-review/README.md) add shelf
+[Five new native material directions](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-art-review/README.md) add shelf
 depth, clear climbing grips, stronger interactables and structural corruption.
 `BART_CREAM=1..5` builds the review alternatives; default0 retains the existing
 production art. Matched actual mGBA room mosaics and ordinary live climb clips
@@ -107,8 +107,8 @@ the trials. Press A at the north-bank Trophy Case to browse milestones, items,
 creatures and cards. See the [Trophy Case controls and reference study](docs/TROPHY_CASE.md).
 The Forest and The Curdled Cream are the first two regions of nine.
 The second wall ladder repeats the Forest ladder's selected artwork and leads
-to Cream. See the [regional handoff release and actual mGBA views](../regional-handoff-review/README.md)
-and the [complete handoff ledger](../docs/handoff-restoration/AUDIT.md).
+to Cream. See the [regional handoff release and actual mGBA views](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/README.md)
+and the [complete handoff ledger](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/handoff-restoration/AUDIT.md).
 
 The Cream is a separate 4×4 region with multi-tiered rooms, ladders,
 lateral connections, caves and committed one-to-three-row descents.
@@ -230,6 +230,16 @@ The [research](docs/art-reboot/RESEARCH.md) measures native Pokémon examples
 and studies Minish Cap implementation details; no Nintendo graphics are used.
 
 ## Build
+
+For a fresh checkout, build the GBA header utility once from the repository root.
+
+```sh
+mkdir -p tools/bin
+cc tools/src/gbafix/gbafix.c -o tools/bin/gbafix
+cd bartgame
+```
+
+Run the game build from `bartgame/`.
 
 ```sh
 make -j4       # bartgame.gba

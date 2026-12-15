@@ -139,6 +139,6 @@ colored pixels/8 connected; native body-versus-canopy minimum is 37/14. No new
 fully canopy-hidden character frames occur. Intentional blinking/shrinking
 and the inherited one-frame menu redraw gap are disclosed separately. These
 are recorded-case results, not a universal frame-time guarantee. The
-[actual/source gallery](../../../../art-review/forest-canopy-v3/README.md)
+[actual/source gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-v3/README.md)
 provides the frozen motion, roll/recoil, cape and four-direction sword/shield
 evidence and the independent combined audit.

@@ -65,7 +65,7 @@ Game source1527dd84c92f47bf5f498cbff35cdd179cad48af produces ROM
 341b7926b9a5f79ad35a789adf4b5c321fd3b5b149e94d648b50025740c6be98,
 9,538,580 bytes. The final frozen-ROM journal suite passes157/157; its
 source tool, fixtures and raw evidence are linked from the
-[release review](../../../arcade-journal-review/README.md).
+[release review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/arcade-journal-review/README.md).
 Additional fresh suites pass662 native UI checks,75 production combat checks,
 69 audio checks and296 preserved-asset checks. Native catalogue coverage uses
 explicit private profile records, while natural discovery/persistence is

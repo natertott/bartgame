@@ -80,4 +80,4 @@ sheets,246 protected scalar payloads and all three region kits remain exact.
 EWRAM is253,152 bytes (8,992 bytes free); IWRAM data/code totals21,908 bytes.
 The committed-source actual capture separately passes290/290, with matched
 idle/walking samples showing zero additional misses. Public reports and
-native images are linked from the [HUD review](../../../../art-review/hud-gilt/README.md).
+native images are linked from the [HUD review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/hud-gilt/README.md).

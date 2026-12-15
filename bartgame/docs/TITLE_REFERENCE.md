@@ -40,4 +40,4 @@ the full unobscured mGBA framebuffer with the imported bitmap, exercises
 fresh starts and saved choices, and returns through the real win path.
 PNG captures are unmodified native 240×160 framebuffers.
 
-[Actual mGBA review](../../forest-review/title-reference/README.md).
+[Actual mGBA review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/title-reference/README.md).

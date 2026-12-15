@@ -6,7 +6,7 @@ wall beneath projecting ledges, cleaner ladder iterations, and brighter blue
 waterfalls with 1/2/3 tile widths. These remain local review alternatives.
 
 Game/art source: `687e6c0e999a8df70ef2f7db55f36b9200ddde30`.
-[Gallery and downloads](../../../cream-polish-review/README.md).
+[Gallery and downloads](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-polish-review/README.md).
 
 ## Native art and the apparent cropping
 
@@ -130,7 +130,7 @@ All five provide three real climbs with 135/119/151 input frames, plus local
 and one-row drops on supported shade. All 15 generated widths 1/2/3 waterfalls
 are visible and animate. Profile7 also has the earned four-room drop proof.
 Default 0 and the previous Cream 6 rebuild byte-for-byte to their published
-ROMs; see the [preservation record](../../../cream-polish-review/validation/preservation.json).
+ROMs; see the [preservation record](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-polish-review/validation/preservation.json).
 
 The tested local drop remains 32 physical/32 simulation ticks. The one-row
 cases take 74 physical frames in profiles 7–10 and 75 in profile 11, versus 64
@@ -148,7 +148,7 @@ earned long-drop harness separately discloses standing/height normalization at
 navigation waypoints while rewards/tools/gates/falls are real input outcomes.
 These are instrumented comparisons, not unassisted playthroughs.
 
-[Capture methods and exact fixtures](../../../cream-polish-review/validation/CAPTURE_NOTES.md)
-· [Per-build reports](../../../cream-polish-review/README.md#evidence-and-limits)
+[Capture methods and exact fixtures](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-polish-review/validation/CAPTURE_NOTES.md)
+· [Per-build reports](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-polish-review/README.md#evidence-and-limits)
 · [Shared art direction](../art-reboot/ART_BIBLE.md)
 · [Viewed Mount Crenel reference](CRENEL_REFERENCE.md)

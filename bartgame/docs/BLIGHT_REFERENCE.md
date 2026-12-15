@@ -85,4 +85,4 @@ healthy terrain, the shared stump, Drain and mystery artwork remain exact.
 
 The published gallery includes the final ROM hash, reports, matched
 captures from two seeds and healthy-forest and Drain controls:
-[actual mGBA review](../../forest-review/blight-reference/README.md).
+[actual mGBA review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/blight-reference/README.md).

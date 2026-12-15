@@ -57,7 +57,7 @@ share loot value; selection changes their drawing without consuming RNG.
 - [Fifteen characters and portraits](art-reboot/references/FOREST_V2_FOLK.md).
 - [Renderer/generation integration](art-reboot/references/FOREST_V2_ENGINE.md).
 - [Living art direction](art-reboot/ART_BIBLE.md) and [decision log](art-reboot/ART_DIRECTION_LOG.md).
-- [Second-pass review](../../art-review/forest-concepts-v2/README.md).
+- [Second-pass review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts-v2/README.md).
 
 Source atlases and layered assemblies are labelled separately from actual
 mGBA recordings. Natural generated rooms and deliberately constructed renderer

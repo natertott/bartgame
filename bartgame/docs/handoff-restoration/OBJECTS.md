@@ -20,7 +20,7 @@ decreasing gilt to 0 for isolated cache accounting are explicit fixtures.
 Player HP, completion/fusion/claim flags, terrain, enemy state and pixels
 are not assigned.
 
-The [main native report](../../../regional-handoff-review/validation/mechanisms/report.json)
+The [main native report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms/report.json)
 and the [full scope and ROM/harness identity](REGIONAL_MECHANISMS.md) identify
 the proof. Workspace originals are
 `/workspace/setup/regional-integration/mechanisms-live-c4/{main,fields,lily,lava,cream}/report.json`.

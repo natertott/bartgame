@@ -9,16 +9,16 @@ and the broken purple Heart remain the selected appearance families.
 ## Which original document?
 
 The repository contains the original handoff; no missing external document
-needs to be guessed. [The handoff](../../../docs/newgame/00_README.md) identifies
+needs to be guessed. [The handoff](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/00_README.md) identifies
 the outer TMC/QUICKSTART project as the mechanics reference for the standalone
-game. Its [enemy/object specification](../../../docs/newgame/04_ENTITIES_ENEMIES_OBJECTS.md#enemies)
+game. Its [enemy/object specification](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/04_ENTITIES_ENEMIES_OBJECTS.md#enemies)
 records the curated enemy list, roles, special item requirements, excluded
-forms and encounter budgets. [Current-game design](../../../docs/newgame/06_CURRENT_GAME_DESIGN.md)
-and the [from-scratch specification](../../../docs/newgame/12_FROM_SCRATCH_ENGINE.md)
+forms and encounter budgets. [Current-game design](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/06_CURRENT_GAME_DESIGN.md)
+and the [from-scratch specification](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/12_FROM_SCRATCH_ENGINE.md)
 explain which mechanics and data should carry over.
 
 That means the **curated QUICKSTART roster is the starting list**, rather than
-all 213 raw rows of [enemies.csv](../../../docs/newgame/data/enemies.csv).
+all 213 raw rows of [enemies.csv](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/data/enemies.csv).
 Those raw rows include colors, segmented children, scripted boss pieces and
 other forms that are not independent, safe room encounters. The curated list
 has 71 unique enemy/form picks from 57 enemy IDs; several picks still create

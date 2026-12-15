@@ -6,8 +6,8 @@ progressively blighted forest, interiors, Bloom, enemies, NPCs, Heart, drops,
 held equipment, interactive scenery, title and interface now use the selected
 verdigris/earth/brass vocabulary.
 
-The [actual mGBA gallery](../../../art-review/reboot/README.md) and its
-[release validation](../../../art-review/reboot/validation/summary.json) identify
+The [actual mGBA gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/reboot/README.md) and its
+[release validation](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/reboot/validation/summary.json) identify
 the exact published ROM. Design studies are labelled source mockups, never
 presented as emulator evidence. Start with the [research](RESEARCH.md),
 [mockup critique](MOCKUP_CRITIQUE.md) and [nine-area art bible](ART_BIBLE.md)

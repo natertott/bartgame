@@ -6,9 +6,9 @@ what must be demonstrated; it is **not a completion report**. Historical Annex
 tests remain valid for their old scenes and ROM hashes, but do not establish
 regional deployment.
 
-The controlling sources are [chapter 06](../../../docs/newgame/06_CURRENT_GAME_DESIGN.md),
-[chapter 07](../../../docs/newgame/07_PROCGEN_DESIGN.md), the
-[item/economy chapter](../../../docs/newgame/05_ITEMS_AND_ECONOMY.md), and
+The controlling sources are [chapter 06](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/06_CURRENT_GAME_DESIGN.md),
+[chapter 07](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/07_PROCGEN_DESIGN.md), the
+[item/economy chapter](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/newgame/05_ITEMS_AND_ECONOMY.md), and
 [hub services](../../../docs/QUICKSTART_HUB.md). The current user specifically
 requests integration in both playable regions and a Cream **wall ladder**
 matching the Forest ladder. Existing Forest trials, boss wins, artwork outside
@@ -105,7 +105,7 @@ must agree and explain a blocked access rather than leave an inert feature.
 
 This remains the criteria document. Final results and their precise limits
 are in [VERIFICATION.md](VERIFICATION.md), its [machine evidence index](verification.json)
-and the [current audit](../../../docs/handoff-restoration/AUDIT.md#current-regional-integration-2026-11-12).
+and the [current audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/handoff-restoration/AUDIT.md#current-regional-integration-2026-11-12).
 The final source `51880a55e6ecf86728f3a0923e5547e7bdeed5a0` closes the six named
 deployment gaps. The five formerly `partial_integration` rows now have scoped
 native sample qualification. Other per-feature native obligations and all

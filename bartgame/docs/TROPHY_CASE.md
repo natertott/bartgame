@@ -51,4 +51,4 @@ paid bed reward, Continue places it in Bloom's satchel.
 The Billious Peddler and the Wizard retain their places. The Forest and Cream
 ladders still work, and regional traders stay in their respective areas.
 
-[Native mGBA views and release verification](../../art-review/trophy-case/README.md)
+[Native mGBA views and release verification](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/trophy-case/README.md)

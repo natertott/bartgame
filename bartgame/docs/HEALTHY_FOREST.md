@@ -67,6 +67,6 @@ checks every metatile's ID, type, collision and prop flag.
 ROM. The surface, critical-path and optional-mystery probes check that
 the new art retains prop layering, interactions and progression.
 
-The [published mGBA gallery](../../forest-review/healthy-reference/README.md)
+The [published mGBA gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/healthy-reference/README.md)
 contains matched native captures, animation, the final ROM hash and
 validation reports.

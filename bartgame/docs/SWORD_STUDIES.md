@@ -10,7 +10,7 @@ For that release, the previous sword (`BART_SWING=0`) reproduced the earlier
 art reboot, SHA-256
 `41dc680068c094416e92152d4c22637c10d6a055d2bee63ce7700c419490e92d`.
 
-Start with the [actual mGBA comparison gallery](../../art-review/sword-studies/README.md)
+Start with the [actual mGBA comparison gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sword-studies/README.md)
 and the [Zelda research with pinned sources](SWORD_STUDIES_RESEARCH.md).
 Link's Awakening and Oracle coordinate the body, blade and contact region;
 Minish Cap derives the weapon from the current body frame. The studies adopt

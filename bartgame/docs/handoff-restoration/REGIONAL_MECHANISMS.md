@@ -152,9 +152,9 @@ stepped navigation can play slowly, so input/frame traces establish timing.
 The final workspace proof is
 `/workspace/setup/regional-integration/mechanisms-live-c4/manifest.json`, with
 `main`, `fields`, `lily`, `lava` and `cream` report groups. The published
-[main report](../../../regional-handoff-review/validation/mechanisms/report.json),
-[field report](../../../regional-handoff-review/validation/mechanisms-fields/report.json)
-and [Cream report](../../../regional-handoff-review/validation/mechanisms-cream/report.json)
+[main report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms/report.json),
+[field report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms-fields/report.json)
+and [Cream report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms-cream/report.json)
 contain the corresponding traces. The manifest lists 111 raw native media
 files, including positive-health replacements for the invalidated diagnostic
 run. Gilt is explicitly decreased to 0 before isolated cache accounting; no

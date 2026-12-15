@@ -34,7 +34,7 @@ planned regions. Local palettes must extend this common vocabulary.
 
 Evidence: the user's art-reboot request, the existing
 [research](RESEARCH.md), [critique](MOCKUP_CRITIQUE.md) and
-[native art review](../../../art-review/reboot/README.md).
+[native art review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/reboot/README.md).
 
 Implementation: `art/reboot_core.py`, native terrain/actor/item/UI painters,
 and the art bible. The original reboot review identifies its own ROM; later
@@ -51,7 +51,7 @@ move Bloom's world position. This is the baseline to preserve during sewer work.
 
 Implementation/source: `7c46553ff80bf558daa66f02c2b6d4d9f468e888`,
 `art/sword_studies.py`, `src/player.c` and [sword notes](../SWORD_STUDIES.md).
-Review: [selected swing](../../../art-review/step-and-cut/README.md).
+Review: [selected swing](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/step-and-cut/README.md).
 
 ## Drain identity and first five concepts, recorded 2026-10-30
 
@@ -71,7 +71,7 @@ without changing the physical room or glitter surfaces.
 
 Implementation/source: `486c1c3b8c05f33003ce3bf43ab240ecd8414120`,
 `art/sewer_concepts*.py` and [Drain notes](../SEWER_CONCEPTS.md).
-Review: [first concepts](../../../art-review/sewer-concepts/README.md),
+Review: [first concepts](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sewer-concepts/README.md),
 published in `ffc5d86739bc45d5cbb1ce2c8e87d3a1e9c92008`.
 
 ## Reference-led second Drain pass — 2026-10-30
@@ -157,7 +157,7 @@ and one area palette. These measurements are sample coverage, not a promise
 of worst-case performance. The default ROM remains byte-identical to the
 approved Step-and-cut release (`547674bf…832c97a`).
 
-The [second-pass gallery](../../../art-review/sewer-concepts-v2/README.md)
+The [second-pass gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sewer-concepts-v2/README.md)
 regenerates all asset options and eight source rooms, adds before/after,
 silhouette/value and rest/breathe diagnostics, and includes fresh exact native
 PNGs, normal-speed GIFs, full-rate videos and playable builds. Runtime clips
@@ -265,7 +265,7 @@ Independent reviewers examined all 12 assembled fixture families, native room
 contexts, all five character silhouettes/values, and actual water/NPC
 chronology. Runtime activated 11/15 frog bodies, 4/5 heads, 5/6 wizard poses and
 all four flame poses; the packed-source audit covers all authored poses. The
-[third-pass gallery](../../../art-review/sewer-concepts-v3/README.md) publishes
+[third-pass gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/sewer-concepts-v3/README.md) publishes
 185 source-gallery files, every tile/frame option, all 88 actual cases, fresh
 before/after comparisons and eight playable builds.
 
@@ -407,7 +407,7 @@ uses 822/1024 BG subtiles in one bank; forest 693 and interior 114 stay exact.
 These are sample evidence and preservation checks, not aesthetic scores or
 worst-case guarantees.
 
-The [final room/interface gallery](../../../art-review/drain-final-ui/README.md)
+The [final room/interface gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/drain-final-ui/README.md)
 publishes the full native room, 14 fixture crops, every placement/frame atlas,
 five material/geometry UI directions, and original native framebuffers. All
 quantized death/return GIFs are omitted; exact PNGs and full-rate lossy MP4
@@ -513,7 +513,7 @@ apply the canonical unique-item assignment rule, and restore room/HUD memory
 after close. The default ROM is restored byte-identical to this freeze's v0;
 its baseline screenshot behavior remains exact to the previous release.
 
-[The new gallery](../../../art-review/ui-menu-exploration/README.md) separates
+[The new gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/ui-menu-exploration/README.md) separates
 five visual skins on the existing layout from ten arrangements in one common
 skin. It includes actual item/key/map/chamber views, native PNGs, full-rate
 cut-labelled control clips, individual playable ROMs and the sixteen-ROM ZIP.
@@ -611,7 +611,7 @@ The final source gallery contains 640 native frame instances: 610 body poses,
 body pose at 150ms for inspection, with companions in complete native atlases;
 they do not pretend to reproduce actual attack timing. Real mGBA clips have
 their own truthful event/input traces. Source and actual captures are separate
-in [the new gallery](../../../art-review/appearance-enemy-studies/README.md).
+in [the new gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/appearance-enemy-studies/README.md).
 
 Linked maximum EWRAM is 212,184/262,144 bytes; the conservative union of all
 enemy/prop/menu allocations is 816/876 OBJ tiles. The normal build is restored
@@ -670,8 +670,8 @@ holds; separate actual footage establishes gameplay timing. Historical
 profiles0–10 remain unchanged, with an explicit profile1 rebuild byte-identical
 to its frozen release. OBJ remains816/876 and EWRAM212,184/262,144.
 
-[Selected-enemy gallery](../../../art-review/selected-enemies-heart/README.md)
-and [playable release](../../../downloads/selected-enemies-770b542/README.md)
+[Selected-enemy gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/selected-enemies-heart/README.md)
+and [playable release](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/selected-enemies-770b542/README.md)
 record the final adoption. The purple Heart is recognizable in the actual
 blighted-room captures; the continuous central fracture remains visible in
 all thirteen live poses. No new external research is claimed for this choice.
@@ -766,8 +766,8 @@ still expose some grid rhythm; wood/brass chest tiers are subtler than relic
 chests; unlit censers and leafy thicket frames remain next-pass targets. The
 green Coin Toad is less prominent than Bloom, but its contour, eyes and movement
 remain readable. These are tradeoffs for the user's selection. None of the
-five directions is adopted. The [actual/source review](../../../art-review/forest-concepts/README.md)
-and [five-ROM release](../../../downloads/forest-concepts-73df5c1/README.md)
+five directions is adopted. The [actual/source review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts/README.md)
+and [five-ROM release](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-concepts-73df5c1/README.md)
 record every alternative. Research notes separate primary evidence from
 original adaptations; no reference-game pixels are imported.
 
@@ -916,8 +916,8 @@ corners but not broad composition. Future work should group larger forest
 masses and vary their rhythm after selection. Sparse sick soil can look bare;
 some unusual chests rely on their latch, and the friendly Moth Sister shares a
 wing family with the enemy Confessor. These limits remain visible in the
-[actual/source gallery](../../../art-review/forest-concepts-v2/README.md),
-alongside [all five ROMs](../../../downloads/forest-concepts-v2-e5e3fcb/README.md).
+[actual/source gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts-v2/README.md),
+alongside [all five ROMs](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-concepts-v2-e5e3fcb/README.md).
 
 ## Lantern placement and hidden routes — 2026-10-31 (Pacific)
 
@@ -1033,8 +1033,8 @@ Violet Leaf Mosaic and Black Sap Bough are quieter and closer; silk can read
 as pale strapping. Tree cues are stronger on exposed edges and standalone
 trees than inside dense connected masses, where 32px repetition remains.
 Isolated fragments read as pieces of canopy rather than mature trees. The
-[eight-way review](../../../art-review/forest-canopy-v3/README.md) and
-[playable alternatives](../../../downloads/forest-canopy-v3-e923557/README.md)
+[eight-way review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-v3/README.md) and
+[playable alternatives](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-canopy-v3-e923557/README.md)
 retain these tradeoffs. No whole canopy treatment is selected by this pass.
 
 ## Rejected canopy studies and map-first composition reset — 2026-11-01
@@ -1150,9 +1150,9 @@ rendering styles. Long contacts and some tiny fragments still reveal the
 semantic rectangular footprint; the finite resident kit recurs across rooms.
 No design is selected as production art.
 
-The [ten-direction source/actual review](../../../art-review/forest-canopy-adaptive/README.md),
-[explicit independent critique](../../../art-review/forest-canopy-adaptive/validation/INDEPENDENT_REVIEW.md)
-and [playable builds](../../../downloads/forest-canopy-adaptive-c6dc060/README.md)
+The [ten-direction source/actual review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-adaptive/README.md),
+[explicit independent critique](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-adaptive/validation/INDEPENDENT_REVIEW.md)
+and [playable builds](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-canopy-adaptive-c6dc060/README.md)
 retain these caveats and exact source/build/file provenance.
 
 ## Emerald reference and foliage-first correction — 2026-11-01
@@ -1228,8 +1228,8 @@ prior adaptive control (about 0.75 versus 0.79 seconds). Menu world handoff is
 one frame earlier, tick 49 versus 50; inherited opening and body-return gaps
 remain disclosed. No universal performance claim follows.
 
-The [focused actual/source gallery](../../../art-review/forest-canopy-emerald/README.md)
-and [playable review ROM](../../../downloads/forest-canopy-emerald-ead9bb6/README.md)
+The [focused actual/source gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-emerald/README.md)
+and [playable review ROM](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-canopy-emerald-ead9bb6/README.md)
 show the corrected leafy volume and real grass contacts. The busy fan pattern,
 some repeated/grid-aligned joins, and deep gray/olive foliage's occasional
 mossy-stone reading remain visible. This is one coherent reference-led review
@@ -1300,8 +1300,8 @@ intervals. Independent verification passes 599/599 for packed/source art,
 normal-world protection, root/map/palette/body/guard proof and literal frames.
 These are finite diagnostic layouts, not natural procedural forest rooms.
 
-The [tree review](../../../art-review/forest-tree-study/README.md) and
-[art pack](../../../downloads/forest-trees-c269b67/README.md) provide the
+The [tree review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-tree-study/README.md) and
+[art pack](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-trees-c269b67/README.md) provide the
 original 32×32/16×32 indexed PNGs, RGBA previews, raw 4bpp tiles, shared
 32-byte RGB555 palette and explicit import/anchor contract. This is not a
 player-ready ROM release; the retained test scene is opened by the developer
@@ -1370,8 +1370,8 @@ the preceding review build's resolved art. Actual mGBA runtime checks pass
 78/78, including all three required trials and bomb/candle/cape gates.
 Publication checks pass209/209.
 
-The [integrated review](../../../art-review/forest-trees-integrated/README.md)
-and [playable ROM/ZIP](../../../downloads/forest-trees-integrated-fd7465d/README.md)
+The [integrated review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/README.md)
+and [playable ROM/ZIP](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-trees-integrated-fd7465d/README.md)
 are the new production handoff. Remaining local limits: upper crowns can be
 clipped at protected fixture clearances(11/9/6 cells in these rooms), and bare
 trunks reveal grass within conservative impassable forest base bands. These
@@ -1479,10 +1479,10 @@ host corpus covers3,200 rooms,800 opened states,25,543 required approaches,
 trail refinements change no physical metadata;128 relic-collection rebuilds
 preserve paths/lamps. Actual trials, bombs, candle, cape and Heart entry pass.
 
-The [room/detail review](../../../art-review/forest-room-cohesion/README.md)
+The [room/detail review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/README.md)
 includes the actual photos and separate79-asset native source catalog
 (69 effective refinements), plus full native group assemblies. The
-[playable ROM/ZIP](../../../downloads/forest-room-cohesion-4024902/README.md)
+[playable ROM/ZIP](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/forest-room-cohesion-4024902/README.md)
 is the production handoff. Shared actors/items/menus and other regions remain
 protected. Old random ledge columns/large disconnected floor prefabs are
 retired from32 generation. Remaining minor limits: native16px orthogonality
@@ -1581,9 +1581,9 @@ make emits the exact new HUD1 build.
 A fresh actual mGBA capture from that committed ROM passes290/290; its retained
 baseline passes210/210. Real idle/walking and paired four-background action
 samples show no extra missed updates. EWRAM use is253,152/262,144 bytes; the
-minimap remains within OBJ tiles1008–1023. The [HUD gallery](../../../art-review/hud-gilt/README.md)
+minimap remains within OBJ tiles1008–1023. The [HUD gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/hud-gilt/README.md)
 contains raw native frames, exact animation samples, button feedback and
-separate source catalogs. The [playable build](../../../downloads/hud-gilt-4747b67/README.md)
+separate source catalogs. The [playable build](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/downloads/hud-gilt-4747b67/README.md)
 is the production handoff. Review fixtures and the finite scope of the
 performance samples remain explicit in the reports.
 
@@ -1626,7 +1626,7 @@ checks before freezing. Original art, enemy behavior, collision/attacks,
 item use, quests, saves, maze generation and frame meanings remain intact;
 only explicitly invalidated caches and equivalent rendering work change.
 The [technical notes](../performance/README.md) and
-[measured review](../../../performance-review/README.md) contain methods and
+[measured review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/performance-review/README.md) contain methods and
 limits. Final committed-source evidence is regenerated before delivery.
 
 **Final production qualification:** committed source `c09e2909` builds the
@@ -1640,7 +1640,7 @@ remaining boundary/combat observations are preserved in the report.
 Independent qualification passes900/900. All24 native forest comparisons
 and45 menu/style/color comparisons remain pixel-identical. Every authored
 art file, palette and packed native asset remains exact. The
-[measured diagnosis and playable build](../../../performance-review/README.md)
+[measured diagnosis and playable build](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/performance-review/README.md)
 include plots, original frame traces and real recordings. This pass changes
 engine efficiency; it adopts no new art style or visual reference.
 
@@ -1684,7 +1684,7 @@ and enemy mechanics110/110. The host density test passes656 cases, including
 The byte-identical normal candidate retains HUD290/290, forest80/80, save6/6
 and30 sustained enemy-load samples at5,400/5,400 updates. All existing native
 terrain, sprite payloads and palettes stay exact in both builds.
-The [gallery and playable handoff](../../../enemy-prototype-review/README.md)
+The [gallery and playable handoff](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/enemy-prototype-review/README.md)
 separates original pose studies, real gameplay capture, disclosed fixtures
 and unimplemented later proposals. New enemy art remains provisional.
 
@@ -1787,12 +1787,12 @@ status effects and enemies receive new indexed sheets; existing sheets are
 not repainted. The expanded discovery index keeps unknown content hidden.
 
 Implementation and verification records live in
-[the restoration audit](../../../docs/handoff-restoration/AUDIT.md),
+[the restoration audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/handoff-restoration/AUDIT.md),
 [the new-area graph notes](../curdled-cream/GRAPH.md), and the accompanying
 item/enemy/event notes. Record final emulator evidence and preservation
 checks there before marking this integration complete.
 
-The [actual game review and downloads](../../../arcade-journal-review/README.md)
+The [actual game review and downloads](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/arcade-journal-review/README.md)
 separate earned discoveries from full-catalogue profile fixtures and source
 cabinet inspection. Every native image/raw WAV, state trace, source input
 hash, exact test tool and frozen build bundle is retained in the evidence
@@ -1883,7 +1883,7 @@ The previous endpoint-positioning test missed this normal walking behavior.
 `tools/sewer_entrance_review.py` now walks from the real Drain spawn using
 D-pad, A and shield inputs; it does not assign position, state or camera.
 The new ROM also passes the earned Cream route and original boundary controls.
-See [the door repair and native evidence](../../../curdled-cream-review/door-fix/README.md).
+See [the door repair and native evidence](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/curdled-cream-review/door-fix/README.md).
 
 ## 2026-11-11 — Regional handoff deployment and Cream wall ladder
 
@@ -1961,7 +1961,7 @@ is exactly the published production ROM. Native review corrected misleading
 ward keyholes, transparent floor-plate corners, unlit lamp states and Rind floor
 wallpaper. Remaining visible repetition/busy deep Moldglass detail is recorded
 as a critique, not hidden by a fidelity statistic. See the
-[final gallery](../../../cream-art-review/README.md) for the five unselected
+[final gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-art-review/README.md) for the five unselected
 options and explicit source/registered-renderer/live-footage distinctions.
 
 ## 2026-11-12 — Fractured Rind synthesis and truthful drop shade
@@ -2004,7 +2004,7 @@ builds over64 seeds. Matched ordinary climbing and local/one-row/four-row
 drops confirm positive health and truthful destination shade. The one-row
 sample adds6 room-loading VBlanks while retaining its46 simulation ticks;
 climb timing is unchanged. Default0 reproduces production exactly. The
-[gallery](../../../cream-depth-review/README.md) preserves actual live clips,
+[gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/README.md) preserves actual live clips,
 registered room surveys, source drawings and finite-evidence limits. This
 remains a review synthesis, not a new global palette or production selection.
 
@@ -2102,7 +2102,7 @@ note remain the study sources; no fresh external research or imported game
 pixels are claimed. Synthetic native source previews, registered whole-room
 surveys and ordinary mGBA menu/traversal captures must retain separate labels.
 
-**Final qualification:** [Weathered Heights gallery](../../../cream-heights-review/README.md),
+**Final qualification:** [Weathered Heights gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-heights-review/README.md),
 source `f4b917f7964941d488c4d20fce073f3f58b950bc`, ROM
 `a2e98b9551213c5335e826c59642fea5c03a4998746a811d5a9d464a96e24f86`.
 All 7,193 source/native checks and 3,200 generated-room builds pass, including
@@ -2138,7 +2138,7 @@ The standard profile12 map is fixed to the selected presentation. Review
 style cycling is removed from its controls. The title identifies The Curdled
 Cream. Normal builds now default to12; explicit historical profiles remain
 available. No terrain, generation, collision, item or combat behavior changes.
-[Actual mGBA overview and zoom](../../../cream-selected-map-review/README.md)
+[Actual mGBA overview and zoom](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-selected-map-review/README.md)
 qualify source `48a39a9a` / ROM `98d1dce7…f9842e`. All 191 focused native
 checks pass, including 33 rendered icon stamps exactly matching the historical
 #4 screenshot, all seven overview event kinds, two-event cards, overflow pips,
@@ -2180,7 +2180,7 @@ test naturally awards three items, verifies first-pause visibility and A/B/L
 equipment, surveys 25 Cream rooms and checks exact shared-graphics restoration
 through Cream, Drain and Forest. Larger inventory pagination uses disclosed
 host fixtures. Generated artwork is byte-for-byte unchanged. See the
-[repair gallery](../../../pause-repair-review/README.md) for real before/after
+[repair gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/pause-repair-review/README.md) for real before/after
 frames, limits, provenance and the fixed ROM.
 
 ## 2026-11-24 — Grip Bracelet rock faces
@@ -2291,7 +2291,7 @@ both original frames. A pixel comparison confines the edit to that 15×5 mark.
 Actual mGBA frames show the new marquee, sealed and earned milestones, found
 items, creature notes and a traded card with zero copies held. The native
 case probe passed 59 interaction and persistence checks. The release source
-and ROM digest appear with the [native gallery](../../../art-review/trophy-case/README.md).
+and ROM digest appear with the [native gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/trophy-case/README.md).
 
 ## 2026-11-30 — Clear menu focus
 

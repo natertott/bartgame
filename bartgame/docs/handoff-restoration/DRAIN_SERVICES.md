@@ -40,9 +40,9 @@ paid stay directly. The old service coordinates are ordinary room terrain.
 
 Runtime source `51880a55e6ecf86728f3a0923e5547e7bdeed5a0`, ROM SHA256
 `0dd8554384b53e618140f8c61590fc7e6a7ff0888f296ece034a95f357b34fdd`.
-The [physical hub review](../../../regional-handoff-review/validation/hub/report.json)
+The [physical hub review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/hub/report.json)
 passes43/43 checks through ordinary walking and real service/ladders inputs.
-The [original Drain review](../../../regional-handoff-review/validation/preservation-drain/report.json)
+The [original Drain review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/preservation-drain/report.json)
 passes11/11 for the existing frog market, wizard and cabinet, including its
 item/enemy pages and proper return. Both reviews use private erased SRAM and
 an explicit deterministic title seed; they do not assign hero position, health,

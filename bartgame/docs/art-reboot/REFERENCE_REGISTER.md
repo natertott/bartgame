@@ -82,7 +82,7 @@ to source lines. Proposed BARTGAME adaptations remain design judgments. Direct
 review pages were inaccessible; ratings or reviewer quotations are not claimed.
 The original six supplied pixel-art PDFs remain the native art foundation.
 
-The [published interface/menu gallery](../../../art-review/ui-menu-exploration/README.md)
+The [published interface/menu gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/ui-menu-exploration/README.md)
 links actual mGBA results, independent critique and compact URL/revision/hash
 records. The ten layouts are original adaptations, not reproductions of those
 games' exact screens. All fifteen proposals remain unselected. Final evidence
@@ -123,7 +123,7 @@ decisions. Five alternatives remain exploratory; no whole forest treatment is
 adopted by this request to generate review variations.
 
 Final native catalogs and actual mGBA evidence are published in the
-[five-direction gallery](../../../art-review/forest-concepts/README.md).
+[five-direction gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts/README.md).
 [Forest folk notes](references/FOREST_FOLK_CONCEPTS.md) add matching native
 world characters and48px portraits. Final art source is `73df5c1`; source-only
 inspection holds remain distinct from actual motion and interactions. Original
@@ -144,7 +144,7 @@ The completed second-pass notes cover [terrain and palette glow](references/FORE
 [props and footprints](references/FOREST_V2_PROPS.md),
 [fifteen folk](references/FOREST_V2_FOLK.md) and
 [renderer/generation contracts](references/FOREST_V2_ENGINE.md).
-Source `e5e3fcb` is frozen for the [native/actual review](../../../art-review/forest-concepts-v2/README.md).
+Source `e5e3fcb` is frozen for the [native/actual review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-concepts-v2/README.md).
 This pass uses the previously read references and direct user feedback; no new
 website access or missing PDF figure is claimed. Source diagrams, diagnostic
 room fixtures and natural mGBA contexts have separate provenance and labels.
@@ -168,7 +168,7 @@ separate evidence.
 The [canopy authoring notes](references/FOREST_V3_TERRAIN.md) and
 [visibility implementation](references/FOREST_V3_DEPTH.md) record the final
 native construction and actual-room corrections. Source `e923557` is frozen
-for the [eight-way source/actual review](../../../art-review/forest-canopy-v3/README.md).
+for the [eight-way source/actual review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-v3/README.md).
 The accepted grey ground and all non-canopy art are verified against the
 previous profile6; new actual captures separately test recognizable tree
 boundaries, partial character cover and matched gameplay cadence. All eight
@@ -192,11 +192,11 @@ visible from the walkable route. Native source anatomy, fit diagnostics and
 actual room compositions will therefore be reviewed separately. Existing read
 PDF/native-art references remain relevant; no new external article is claimed.
 
-The [ten-direction adaptive review](../../../art-review/forest-canopy-adaptive/README.md)
+The [ten-direction adaptive review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-adaptive/README.md)
 now binds new source `c6dc060` to native-size catalogs, recorded-fit diagrams
 and actual healthy/deep generated-room captures. It supersedes the rejected
 eight-way artwork as the working exploration. Its
-[independent critique](../../../art-review/forest-canopy-adaptive/validation/INDEPENDENT_REVIEW.md)
+[independent critique](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-adaptive/validation/INDEPENDENT_REVIEW.md)
 records remaining rectangular contacts, family resemblance and loading/menu
 latency. These are observations from the new work and the direct brief; no
 additional external reference is claimed.
@@ -215,11 +215,11 @@ The new focused leaf-crown pass preserves map-first composition while replacing
 its skeletal anatomy and flat backing. Existing PDF guidance remains relevant;
 no new article or copied source sprite is claimed.
 
-The [focused leaf-crown gallery](../../../art-review/forest-canopy-emerald/README.md)
+The [focused leaf-crown gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-emerald/README.md)
 now binds source `ead9bb6` to fourteen native pieces and matched healthy/deep,
 isolated, narrow and corner cases in actual mGBA. Hardware floor and alpha
 checks establish the local-ground correction independently of source art.
-Its [independent review](../../../art-review/forest-canopy-emerald/validation/INDEPENDENT_REVIEW.md)
+Its [independent review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-canopy-emerald/validation/INDEPENDENT_REVIEW.md)
 records remaining texture, grid and gray-leaf readability limits. The preceding
 ten-study anatomy is retained as rejected historical evidence.
 
@@ -239,10 +239,10 @@ The user sets canopy work aside and requests a repeated 32×32/16×32 tree kit
 with healthy/sick/dead structure and palette refinement. Source figures,
 deliberately planted mGBA groves and natural procedural rooms remain distinct.
 
-The [tree-only source/actual review](../../../art-review/forest-tree-study/README.md)
+The [tree-only source/actual review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-tree-study/README.md)
 now binds source `c269b67` to twelve native assets and deliberately repeated
 actual mGBA layouts on three floors. The
-[independent qualification](../../../art-review/forest-tree-study/validation/INDEPENDENT_REVIEW.md)
+[independent qualification](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-tree-study/validation/INDEPENDENT_REVIEW.md)
 records the structural state changes, clean contacts, tested overlap and
 remaining small/dead-form composition limits. Uploaded-guide recommendations
 are applied to this local tree kit; no newly read external source is implied.
@@ -251,7 +251,7 @@ are applied to this local tree kit; no newly read external source is implied.
 ## Approved tree kit — production integration, 2026-11-01
 
 The user approved the twelve native tree assets in the preceding
-[tree study](../../../art-review/forest-tree-study/README.md) for implementation
+[tree study](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-tree-study/README.md) for implementation
 in actual procedural forest rooms. The uploaded *GBA Sprite Art Guide* remains
 the source (same filename/hash above); no new external reading is claimed.
 Its pp.6–9 guidance informs real floor under alpha, explicit root footprints,
@@ -262,7 +262,7 @@ labelled diagnostic layouts; new whole-room evidence must come from actual
 generated rooms in mGBA.
 
 
-The [production integration review](../../../art-review/forest-trees-integrated/README.md)
+The [production integration review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/README.md)
 now binds game/art source`fd7465d` to actual generated healthy, mixed and deep
 rooms, native viewports and movement proof. The
 [independent review](references/FOREST_TREES_INTEGRATION_REVIEW.md) records
@@ -274,7 +274,7 @@ claimed. The preceding diagnostic-only gallery remains historical evidence.
 ## Forest composition/detail refinement — 2026-11-03
 
 The direct source is the user's critique of the latest generated rooms and the
-published profile31 [mGBA room review](../../../art-review/forest-trees-integrated/README.md).
+published profile31 [mGBA room review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-trees-integrated/README.md).
 The approved compact tree paintings stay the reference for tree identity.
 Previously read native-art guide and tutorial application notes remain the
 basis for palette, connected clusters, lighting, contact, clear hierarchy and
@@ -283,7 +283,7 @@ New profile32 evidence must distinguish source-native detail sheets from
 actual generated-room mGBA views and camera mosaics.
 
 
-The final [forest room/detail review](../../../art-review/forest-room-cohesion/README.md)
+The final [forest room/detail review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/forest-room-cohesion/README.md)
 binds source`4024902` to eight matched before/after actual mGBA rooms and
 separate native material/group source sheets. The
 [independent critique](references/FOREST_COHESION_REVIEW.md),
@@ -307,7 +307,7 @@ native emulator evidence.
 Final source4747b678 implements this HUD brief. Native source notes are
 [items](references/HUD_GILT_ITEMS.md), [runtime](references/HUD_GILT_RUNTIME.md)
 and [independent audit](references/HUD_GILT_AUDIT.md). The
-[actual mGBA review](../../../art-review/hud-gilt/README.md) records the final
+[actual mGBA review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/hud-gilt/README.md) records the final
 290-check run and retained210-check baseline separately from the65 native
 source frames. No further reference attribution is introduced by validation.
 
@@ -320,7 +320,7 @@ is claimed. Existing art and design rules remain unchanged. See the direction
 log and the forthcoming measured performance review for final qualification.
 
 Final source `c09e2909` is qualified by the
-[performance review](../../../performance-review/README.md). The updated
+[performance review](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/performance-review/README.md). The updated
 [technical record](../performance/README.md) separates actual production
 throughput, diagnostic timer profiles, exact algorithm/native comparisons
 and finite test coverage. Artwork and visual references remain unchanged.
@@ -381,7 +381,7 @@ the authoritative feature inventory. `12_FROM_SCRATCH_ENGINE.md` establishes
 the original engine; historical TMC binary formats and retired chest lottery
 are reference material, not features to reinstate. The current user's
 preservation rule and impact-bomb request override conflicting old behavior.
-[The audit](../../../docs/handoff-restoration/AUDIT.md) records these
+[The audit](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/docs/handoff-restoration/AUDIT.md) records these
 distinctions explicitly rather than treating every enum label as a feature.
 
 The user's subsequent regional-integration request explicitly supersedes the
@@ -429,7 +429,7 @@ artwork is imported or newly watched footage claimed. Source and actual mGBA
 inspection found opaque wall mattes, composition preceding later furniture,
 repeated ladder halves and an offscreen live capture; the
 [polish notes](../curdled-cream/POLISH_STUDIES.md) and
-[final gallery](../../../cream-polish-review/README.md) record their corrections
+[final gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-polish-review/README.md) record their corrections
 and distinguish original source sheets from live/frozen renderer evidence.
 
 ## Selected Weathered heights and graphical Cream maps — 2026-11-12
@@ -453,7 +453,7 @@ missing PDF figure or inaccessible review was consulted in this pass.
 
 [CREAM_WEATHERED_HEIGHTS.md](CREAM_WEATHERED_HEIGHTS.md) records the native
 art/topology contracts and ten actual-game map implementations. The final
-[Weathered Heights gallery](../../../cream-heights-review/README.md) binds
+[Weathered Heights gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-heights-review/README.md) binds
 source `f4b917f7`, the exact ROM digest, actual mGBA menus/clips and independent
 source/native/geometry audits. The new evidence supersedes its preliminary
 source fixtures for live behavior. Earlier Cream galleries retain their own
@@ -468,7 +468,7 @@ two-event groups and overflow pips; those are reused in #1's layout. No new
 external reference or replacement icon artwork is introduced. Historical
 comparison captures remain tied to their original frozen source.
 
-The [selected native gallery](../../../cream-selected-map-review/README.md)
+The [selected native gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-selected-map-review/README.md)
 records the new code/ROM identity and exact comparison to 33 original #4
 marker stamps. The reference pixels were reused without repainting.
 

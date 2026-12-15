@@ -21,9 +21,9 @@ channel ends above the ordinary south arrival/return bank.
 Equipment/ammunition/skills, standing/navigation, player protection and a
 decrease to 0 gilt before isolated reward accounting are disclosed fixtures.
 No player HP or completion/fusion/claim flags are assigned. The
-[main native report](../../../regional-handoff-review/validation/mechanisms/report.json),
-[cart field report](../../../regional-handoff-review/validation/mechanisms-fields/report.json)
-and [Cream field report](../../../regional-handoff-review/validation/mechanisms-cream/report.json)
+[main native report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms/report.json),
+[cart field report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms-fields/report.json)
+and [Cream field report](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/validation/mechanisms-cream/report.json)
 carry the traces; [Regional mechanisms](REGIONAL_MECHANISMS.md) records the
 full ROM/harness identity. Workspace originals are under
 `/workspace/setup/regional-integration/mechanisms-live-c4/`.

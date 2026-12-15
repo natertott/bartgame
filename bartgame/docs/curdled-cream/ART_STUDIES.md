@@ -3,7 +3,7 @@
 The subsequent [Fractured Rind synthesis6](FRACTURED_RIND.md) develops the user's
 preferred2/3/5 elements with large original rock pictures, coherent128px
 backing, clear drop borders and real-arrival landing shadows. Its
-[native gallery and playable build](../../../cream-depth-review/README.md)
+[native gallery and playable build](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-depth-review/README.md)
 are separate from these preserved five comparisons.
 
 These are **unselected alternatives**, made for the user's request for a less
@@ -80,7 +80,7 @@ rules G01–G18 remain authoritative. This study uses those already recorded
 sources and the user's Mount Crenel traversal annotation; it does not claim new
 external research or import another game's art.
 
-[The actual mGBA gallery](../../../cream-art-review/README.md) contains final
+[The actual mGBA gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/cream-art-review/README.md) contains final
 matched whole rooms, ordinary live climbing, source atlases and exact build/
 capture identities. Final source4966dab4 passes5983 asset audit checks and366
 native capture checks across control+5studies; production0 remains byte-exact.

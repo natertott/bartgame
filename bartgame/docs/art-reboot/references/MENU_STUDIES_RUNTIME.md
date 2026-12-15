@@ -48,7 +48,7 @@ the normal two-frame-tap sequences pass, but arbitrarily large bursts during
 a cold draw are not an unbounded input guarantee. Existing hooks are restored
 when the menu closes. Default MENU0 does not allocate this renderer/queue path.
 
-[Published native evidence and download choices](../../../../art-review/ui-menu-exploration/README.md)
+[Published native evidence and download choices](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/art-review/ui-menu-exploration/README.md)
 include exact clips, per-capture traces, timing table and independent UX critique.
 The four final focus checks were added in review-only tooling after the game
 freeze; the publication commit retains that exact checker. No game input or

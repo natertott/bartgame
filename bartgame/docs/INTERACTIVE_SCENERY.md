@@ -1,6 +1,6 @@
 # Readable interactive scenery
 
-The [actual mGBA gallery](../../forest-review/interactive-scenery/README.md)
+The [actual mGBA gallery](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/forest-review/interactive-scenery/README.md)
 shows the scenery changes on generated healthy and blighted forest ground,
 inside caves, hollows and thickets, and in the Drain. Native screenshots and
 matched recordings accompany the playable ROM.
