@@ -17,26 +17,13 @@ FACES=('n','e','s','w')
 
 
 def climb_frame(phase):
-    image=Image.new('P',(32,32),0);d=ImageDraw.Draw(image)
-    side=1 if phase in (1,2) else -1
-    # A planted root and a raised knee alternate; the stem leans over that
-    # planted root rather than leaving the body suspended under waving arms.
-    lean=side if phase in (1,3) else 0
-    d.line([(15+lean,22),(16+lean,26),(13,29),(10,29 if side<0 else 26)],fill=1,width=3)
-    d.line([(17+lean,22),(18+lean,26),(21,30),(23,30 if side<0 else 27)],fill=1,width=3)
-    d.line([(16+lean,23),(17+lean,27)],fill=9,width=2)
-    d.line([(14,28),(11,28 if side<0 else 25)],fill=12)
-    d.line([(20,29),(22,29 if side<0 else 26)],fill=12)
-    left=(8,14 if side<0 else 20);right=(24,20 if side<0 else 14)
-    for shoulder,bend,grip in (((13+lean,24),(7,23),left),((19+lean,24),(25,23),right)):
-        d.line([shoulder,bend,grip],fill=1,width=3)
-        d.line([shoulder,bend,grip],fill=10,width=1)
-        d.line((grip[0]-1,grip[1],grip[0]+1,grip[1]),fill=12)
-    A._head(image,'n',dx=lean,dy=-1 if phase in (1,3) else 0)
-    return image
+    return B.climb(phase)
 
 
 def folk(style=0,phase=0):
+    if CS.VARIANT == 12:
+        from reboot_folk import cream
+        return cream(style, phase)
     image=Image.new('P',(32,32),0);d=ImageDraw.Draw(image)
     step=1 if phase==2 else -1 if phase==1 else 0
     # Pale curd/bone faces against cool gray/ochre clothes; no violet friend

@@ -126,7 +126,10 @@ def _pose(variant,face,phase):
 
 @lru_cache(maxsize=None)
 def _body_frame(variant,face,phase):
-    q=_pose(variant,face,phase);im=blank();d=ImageDraw.Draw(im)
+    q=_pose(variant,face,phase)
+    if variant == 3:
+        return B.step_and_cut(face, phase, q)
+    im=blank();d=ImageDraw.Draw(im)
     px,py=q['pelvis'];cx,cy=q['chest'];left,right=q['left'],q['right']
     # Back root, bent knees and planted toes are authored separately.
     for foot,side in ((left,-1),(right,1)):
@@ -155,7 +158,7 @@ def _body_frame(variant,face,phase):
     _arm(d,shoulder,elbow,grip,face!='n')
     # Flower is redrawn at native size; limited row offsets articulate a
     # one-pixel tilt while preserving its petal cluster grammar.
-    head=B.head(q['head_face']) if variant==3 else C.hero(q['head_face'],0).crop((0,0,16,14))
+    head=C.hero(q['head_face'],0).crop((0,0,16,14))
     hx,hy=q['head'];tilt=q['tilt']
     for y in range(14):
         shift=tilt if y<5 else 0 if y<10 else -tilt

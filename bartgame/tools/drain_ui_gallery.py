@@ -5,6 +5,7 @@ UI boards only paste unmodified mGBA240x160 frames; labels remain outside them.
 """
 import argparse
 import hashlib
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -54,26 +55,48 @@ def save(im,path):
     im.convert('RGB').save(path,optimize=True)
 
 
+@lru_cache(maxsize=None)
+def drain_tile(name, phase=0):
+    """Resolve each 8×8 part independently, including transparent overlay pixels."""
+    import sewer_final as S
+    import reboot_core as R
+    tile = S.paint(name, phase)
+    image = Image.new('RGBA', (16, 16))
+    for q, bank in enumerate(S.quarter_palettes(name)):
+        x, y = q % 2 * 8, q // 2 * 8
+        R.paste(image, tile.crop((x, y, x + 8, y + 8)), (x, y), S.PALETTES[bank])
+    return image
+
+
 def source_room(tick=0):
     import sewer_final as S
     import sewer_final_contracts as C
     import reboot_core as R
     import reboot_actors as A
-    import sewer_concepts_npcs as N
-    image=Image.new('RGBA',(480,320),BG);palette=S.palette()
+    import reboot_folk as N
+    import reboot_bloom as B
+    import arcade_cabinet as cabinet
+    image=Image.new('RGBA',(480,320),BG)
     for layer in ('ground','overlay'):
         if layer=='overlay':
-            R.paste(image,N.peddler_body(1,'rest'),(56,62),N.peddler_palette(1))
-            R.paste(image,N.peddler_head(1,'open'),(64,68),N.peddler_palette(1))
-            R.paste(image,N.wizard(1,'idle'),(328,62),N.wizard_palette(1))
-            R.paste(image,N.flame(1,'w0'),(351,63),N.wizard_palette(1))
-            R.paste(image,A.hero_frame('idle_s'),(184,238),R.PALETTES['hero'])
+            R.paste(image,N.peddler_body('rest'), (56,62), N.PEDDLER)
+            R.paste(image,N.peddler_head('open'), (64,68), N.PEDDLER)
+            R.paste(image,N.wizard('idle'), (328,62), N.GATEKEEPER)
+            R.paste(image,N.flame('w0'), (351,63), N.GATEKEEPER)
+            R.paste(image, A.hero_frame('idle_s'), (184,238), B.PALETTE)
+            R.paste(image, cabinet.paint(), (376,48), R.PALETTES['gold'])
         for row in C.ROOM[layer]:
             for name in row:
                 if not name:continue
                 _,x,y=C.parse_name(name);frames,speed=S.frame_spec(layer,x,y)
                 phase=(tick//max(1,speed))%frames
-                R.paste(image,S.paint(name,phase),(x*16,y*16),palette)
+                # The game stamps the second ladder after the room loads.
+                if 18 <= x <= 20 and y < 5:
+                    continue
+                tile = drain_tile(name, phase)
+                image.alpha_composite(tile, (x*16, y*16))
+                if 8 <= x <= 10 and y < 5:
+                    image.alpha_composite(tile, ((x+10)*16, y*16))
     rail=S.rail_sprite()
     for x in list(range(16,224,16))+list(range(256,464,16)):
         R.paste(image,rail,(x,136),R.PALETTES['gold'])
@@ -105,17 +128,17 @@ def source_gallery(out):
                 assert im.mode=='P' and im.size==(16,16) and set(im.tobytes())<=set(range(16))
                 hashes.append(hashlib.sha256(im.tobytes()).hexdigest());drawing_count+=1
             px=(index%10)*80;py=52+(index//10)*54
-            im=R.rgba(S.paint(name),S.palette()).resize((32,32),Image.Resampling.NEAREST)
+            im=drain_tile(name).resize((32,32),Image.Resampling.NEAREST)
             board.paste(im,(px+4,py),im)
             label(draw,(px+3,py+34),f'{layer[0]}{x:02},{y:02}')
-            record={**row,'frames':frames,'anim_speed':speed,'indexed_frame_sha256':hashes,
+            record={**row,'qpals':S.quarter_palettes(name),'frames':frames,'anim_speed':speed,'indexed_frame_sha256':hashes,
                     'atlas':f'tiles/placements-{start//100+1:02}.png'}
             records.append(record)
             if frames>1:
                 film=Image.new('RGBA',(max(420,frames*36),86),BG);fd=ImageDraw.Draw(film)
                 label(fd,(8,5),name+f' / {frames} frames, hold{speed}',FONT,GOLD)
                 for phase in range(frames):
-                    R.paste(film,S.paint(name,phase).resize((32,32),Image.Resampling.NEAREST),(phase*36,30),S.palette())
+                    film.alpha_composite(drain_tile(name,phase).resize((32,32),Image.Resampling.NEAREST),(phase*36,30))
                     label(fd,(phase*36+3,65),str(phase))
                 filename=f'animation-frames/{name}.png';save(film,out/filename);animation_paths.append(filename)
         save(board,out/f'tiles/placements-{start//100+1:02}.png')
@@ -132,7 +155,7 @@ def source_gallery(out):
     gif=write_gif(motion,durations,out/'source-water-motion.gif')
     report={'method':'Native indexed source assets, not emulator screenshots. Source world map uses final clone placements and per-cell animation clocks.',
             'room_size':[480,320],'placement_ids':len(records),'frame_drawings':drawing_count,
-            'palette':S.palette(),'records':records,'animation_filmstrips':animation_paths,'water_gif':gif,
+            'palette':S.palette(),'palettes':S.PALETTES,'records':records,'animation_filmstrips':animation_paths,'water_gif':gif,
             'physical_contract':'Original per-cell collision/type/prop/glitter are copied by integration; this source gallery is not the independent physical audit.'}
     (out/'catalogue.json').write_text(json.dumps(report,indent=2)+'\n')
     return report

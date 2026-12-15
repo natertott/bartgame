@@ -140,7 +140,7 @@ choices; they do not override the user's GBA-first constraints.
 
 | Category | Normal painted extent | Rule |
 | --- | --- | --- |
-| Bloom | About 14×22; action hands may extend to 18×24 | Compact flower/stem silhouette with a clear face and two root feet. |
+| Bloom | 20×27 standing south on a 32×32 canvas | Five petals, a cream face, leaf tunic, buckle and separate root boots. Keep the feet at (16, 32). |
 | Ordinary humanoid | 14–18×20–24 | Share Bloom's world scale and foot baseline. |
 | Small creature | 8–16×8–16 | A few strong masses; readable facing or attack preparation. |
 | Armoured enemy/miniboss | 16–24×24–32 | Deliberately larger, with a distinct silhouette and telegraph. |
@@ -432,6 +432,21 @@ updates and seven recovery updates. The roots, hips, shoulders and flower
 all contribute to the motion. The apparent step is weight transfer, without
 a world-position lunge. Keep this body/blade/contact relationship when adding
 future equipment; see [the sword study notes](../SWORD_STUDIES.md).
+
+## Character expression at play size
+
+Use the [current cast and play views](../../../art-review/board-refinement/README.md)
+when extending the character set. Bloom’s open face takes the light at rest.
+Keep the cheek, eye spacing and outer petal tips legible when turning. Change
+the eyes, mouth and body weight together for effort or pain. Pull in the
+rear petals on an overhead cut so the leading edge remains visible. Fit the
+drawing to the existing contact mask and preserve the sole position.
+
+Give each speaker one large identifying shape and one contrasting accent.
+Carry both from the walking sprite into the 48×48 bust. The Peddler’s wide
+jaw and bright coin, and the Wizard’s violet hood and little flame, are local
+examples. Reserve near-white glints for eyes, wet highlights and metal.
+Compare adjacent animation frames on the actual ground at 240×160.
 
 ## Interface
 

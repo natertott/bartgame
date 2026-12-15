@@ -53,184 +53,43 @@ def facing_name(name):
     return 's'
 
 
-def _body(d,step=0,lean=0,squat=0):
-    # Root feet end at row31 in every grounded pose.
-    left=(10,31) if step<0 else (12,29) if step>0 else (11,31)
-    right=(20,29) if step<0 else (22,31) if step>0 else (21,31)
-    d.line([(15+lean,22+squat),(16,27),(left[0]+2,left[1]-1),left],fill=1,width=3)
-    d.line([(17+lean,23+squat),(17,27),(right[0]-2,right[1]-1),right],fill=1,width=3)
-    d.polygon([(14+lean,22+squat),(18+lean,22+squat),(19,26),
-               (17,29),(14,28),(13,25)],fill=1)
-    d.polygon([(15+lean,23+squat),(17+lean,23+squat),(18,26),
-               (16,28),(14,26)],fill=9)
-    d.line([(15+lean,23+squat),(15,26),(16,27)],fill=10)
-    d.line([(left[0]+2,left[1]-2),(left[0]+1,left[1]-1)],fill=12)
-    d.line([(right[0]-2,right[1]-2),(right[0]-1,right[1]-1)],fill=12)
-
-
-def _arm(d,start,grip,near=True):
-    # A connected tapered leaf/vine rather than a detached hand dot.
-    sx,sy=start;gx,gy=grip
-    bend=((sx+gx)//2, min(sy,gy)+2 if gy<sy else (sy+gy)//2)
-    d.line([start,bend,grip],fill=1,width=3)
-    d.line([start,bend,grip],fill=10 if near else 9,width=1)
-    d.point(grip,fill=10)
-
-
-def _head(im,face,dx=0,dy=0):
-    stamp(im,B.head(face),(8+dx,10+dy))
-
-
-def _normal(face,step=0,bob=0):
-    im=blank(32,32);d=ImageDraw.Draw(im)
-    _body(d,step)
-    _arm(d,(14,24),(10,27),False)
-    _arm(d,(18,24),(22,27))
-    _head(im,face,dy=bob)
-    return im
-
-
-def _raised(face,step=0,stage=2):
-    im=blank(32,32);d=ImageDraw.Draw(im)
-    _body(d,step,squat=1 if stage==0 else 0)
-    if stage==0:grips=((10,27),(22,27))
-    elif stage==1:grips=((9,18),(23,18))
-    else:grips=((11,8),(21,8))
-    for shoulder,grip in zip(((13,24),(19,24)),grips):
-        if stage==2:
-            sx,sy=shoulder;gx,gy=grip
-            d.line([(sx,sy),(8 if gx<16 else 23,17),(gx,gy)],fill=1,width=3)
-            d.line([(sx,sy),(8 if gx<16 else 23,17),(gx,gy)],fill=10,width=1)
-        else:_arm(d,shoulder,grip)
-    _head(im,face,dy=1 if stage==0 else 0)
-    # Palms support the bottom-aligned 16px load at world y−24. The
-    # inner fingers reach under a narrow load's base, such as a rock.
-    if stage==2:
-        for x, inward in ((11,1),(21,-1)):
-            tip=(x + 2*inward, 7)
-            d.line([(x,8),tip],fill=1,width=3)
-            d.line([(x,8),tip],fill=10)
-            d.point(tip,fill=12)
-    return im
-
-
-def _tool(face,phase=1,kind='use',step=0):
-    im=blank(32,32);d=ImageDraw.Draw(im)
-    lean=0 if phase!=0 else (-1 if face=='e' else 1 if face=='w' else 0)
-    _body(d,step if kind=='guard' else -1 if phase==0 else 1 if phase==1 else 0,lean)
-    gx,gy=HANDS[face];grip=(16+gx,32+gy)
-    if kind=='guard' and face=='s':grip=(16,24)
-    if face=='n':
-        _arm(d,(18,24),grip,False);_arm(d,(13,24),(12,21),False)
-    elif face=='s':
-        _arm(d,(18,24),grip);_arm(d,(13,24),(12,26),False)
-    else:
-        _arm(d,(18,24),grip);_arm(d,(13,24),(12,26) if phase==2 else (15,24),False)
-    _head(im,face,dy=0 if phase!=0 else 1)
-    if face!='n':d.point(grip,fill=10)
-    return im
-
-
-def _roll(phase=2,face='e'):
-    # The tuck and the landing squash bracket the curled poses. Both
-    # roots stay planted while Bloom enters or leaves the roll.
-    if phase == 6:
-        return _normal(face)
-    if phase in (0, 5):
-        im = blank(32, 32)
-        d = ImageDraw.Draw(im)
-        compression = 1 if phase == 0 else 2
-        _body(d, squat=compression)
-        _arm(d, (14, 24 + compression), (11, 26), False)
-        _arm(d, (18, 24 + compression), (21, 26))
-        _head(im, face, dy=compression + 1)
-        return im
-    # One contiguous curled flower; no detached dust or speed strokes.
-    im=blank(32,32);d=ImageDraw.Draw(im)
-    cx=16;cy=25
-    d.ellipse((cx-6,cy-6,cx+5,cy+5),fill=1)
-    d.ellipse((cx-5,cy-5,cx+4,cy+4),fill=2)
-    d.ellipse((cx-5,cy-5,cx+3,cy+3),fill=3)
-    d.arc((cx-4,cy-5,cx+4,cy+4),180,278,fill=4,width=2)
-    a=(phase-1)*math.pi/2
-    curl=[(round(cx+rx*math.cos(a)-ry*math.sin(a)),
-           round(cy+rx*math.sin(a)+ry*math.cos(a)))
-          for rx,ry in ((-3,1),(-1,-1),(1,-1),(3,0),(2,2),(0,3))]
-    d.line(curl,fill=2,width=3)
-    d.line(curl[1:-1],fill=9,width=2)
-    d.line(curl[1:4],fill=10)
-    return im
-
-
-def _jump(face,phase):
-    if phase!=1:return _normal(face,0,bob=1 if phase==0 else 0)
-    im=blank(32,32);d=ImageDraw.Draw(im)
-    d.polygon([(14,23),(18,23),(20,26),(18,29),(15,28),(12,29),(11,27)],fill=1)
-    d.line([(14,24),(17,27),(19,27)],fill=9,width=2)
-    d.line([(14,26),(12,27)],fill=12)
-    _arm(d,(13,24),(10,23),False);_arm(d,(19,24),(22,23))
-    _head(im,face)
-    return im
-
-
 def hero_frame(name):
-    face=facing_name(name)
-    if name.startswith(('idle_','walk_')):
-        step=(-1 if name.endswith('1') else 1) if name.startswith('walk_') else 0
-        return _normal(face,step,bob=-1 if step==-1 else 0)
-    if name.startswith('roll_'):
-        if name.startswith(('roll_n','roll_s')):
-            return _roll(int(name[-1])-1,face)
-        return _roll(int(name.rsplit('_',1)[1])-1,'e')
-    if name.startswith('carry_'):
-        step=-1 if name.endswith('1') else 1 if name.endswith('2') else 0
-        return _raised(face,step)
-    if name.startswith('lift_'):return _raised(face,0,int(name[-1]))
-    if name.startswith('cape_'):return _jump(face,int(name[-1])-1)
-    if name.startswith('jump_'):return _jump(face,1)
-    if name.startswith('guard_'):
-        step=-1 if name.endswith('1') else 1 if name.endswith('2') else 0
-        return _tool(face,1,'guard',step)
-    if name.startswith(('use_','bow_','atk_')):
-        phase=(int(name[-1])-1 if name.startswith('use_') else int(name[-1]) if name.startswith('bow_') else 0 if name.endswith('1') else 2 if name.endswith('3') else 1)
-        return _tool(face,phase,'bow' if name.startswith('bow') else 'sword' if name.startswith('atk') else 'use')
-    if name=='itemget':return _raised('s',0,2)
-    if name.startswith('hurt_'):
-        im=blank(32,32);d=ImageDraw.Draw(im)
-        _body(d,step=1,squat=1)
-        _arm(d,(14,25),(9,24),False)
-        _arm(d,(18,25),(23,23))
-        _head(im,face,dy=1)
-        return im
-    if name.startswith('drown_'):
-        n=int(name[-1]);im=blank(32,32)
-        head=B.head('s')
-        visible=(12,7,3)[n-1]
-        stamp(im,head.crop((0,0,16,visible)),(8,32-visible))
-        # One short pale waterline; never an opaque blue pool.
-        d=ImageDraw.Draw(im);d.line([(10,31),(13,31)],fill=14)
-        return im
-    if name.startswith('fall_'):
-        n=int(name[-1]);im=blank(32,32);d=ImageDraw.Draw(im)
-        if n==1:return _jump('s',1)
-        if n==2:
-            d.ellipse((11,20,20,29),fill=1);d.ellipse((12,21,19,28),fill=3)
-            d.rectangle((14,23,17,25),fill=6);d.line([(13,27),(17,28)],fill=9)
+    """Resolve the stable engine names to native Bloom drawings."""
+    face = facing_name(name)
+    kind = name.partition('_')[0]
+    step = -1 if name.endswith('1') else 1 if name.endswith('2') else 0
+    if kind in ('idle', 'walk'):
+        return B.standing(face, step)
+    if kind == 'roll':
+        return B.roll(face if name.startswith(('roll_n', 'roll_s')) else 'e', int(name[-1])-1)
+    if kind in ('carry', 'itemget'):
+        return B.lifted(face, step, 2)
+    if kind == 'lift':
+        return B.lifted(face, 0, int(name[-1]))
+    if kind == 'cape':
+        return B.leap(face, int(name[-1])-1)
+    if kind in ('jump', 'hurt'):
+        return B.leap(face, 1, hurt=kind == 'hurt')
+    if kind in ('use', 'bow', 'atk', 'guard'):
+        if kind == 'use':
+            phase = int(name[-1])-1
+        elif kind == 'bow':
+            phase = int(name[-1])
+        elif kind == 'atk':
+            phase = 0 if name.endswith('1') else 2 if name.endswith('3') else 1
         else:
-            d.ellipse((13,25,18,29),fill=1);d.line([(14,26),(17,27)],fill=3)
-        return im
-    if name.startswith('dead_'):
-        n=int(name[-1]);im=blank(32,32);d=ImageDraw.Draw(im)
-        if n==0:
-            _body(d,1,squat=1);_head(im,'s',dy=2)
-        else:
-            d.line([(10,30),(16,29),(23,31)],fill=1,width=3)
-            d.line([(11,30),(17,30)],fill=9)
-            d.ellipse((14,23 if n==1 else 26,25,31),fill=1)
-            d.ellipse((15,24 if n==1 else 27,24,30),fill=3)
-            d.line([(16,25 if n==1 else 28),(22,25 if n==1 else 28)],fill=4)
-            d.rectangle((18,27 if n==1 else 29,21,29 if n==1 else 30),fill=6)
-        return im
+            phase = 1
+        gx, gy = HANDS[face]
+        stride = step if kind == 'guard' else (-1, 1, 0)[phase]
+        return B.tool(face, stride, kind, phase, (16+gx, 32+gy))
+    if kind == 'drown':
+        return B.sinking(int(name[-1])-1)
+    if kind == 'fall':
+        if name.endswith('1'):
+            return B.leap('s', 1)
+        return B.canvas((B.SMALL, -6, 17) if name.endswith('2') else (B.BUD, -4, 23))
+    if kind == 'dead':
+        return B.collapse(int(name[-1]))
     raise ValueError('Unhandled hero pose '+name)
 
 
@@ -322,15 +181,7 @@ def sword_geometry():
 
 
 def cape_frame(face,phase):
-    im=blank(32,32);d=ImageDraw.Draw(im)
-    # Collar sits behind shoulders at worldy−11; cloth is not a hood icon.
-    if face=='n':pts=[(11,21),(21,21),(24,27+phase%2),(20,26),(18,30),(15,28),(11,30),(8,27)]
-    elif face=='s':pts=[(11,20),(21,20),(24,25),(20,24),(18,27),(14,26),(10,27),(8,24)]
-    else:pts=[(14,20),(19,20),(23,24),(22,28),(18,26),(14,29),(11,26)]
-    d.polygon(pts,fill=1);d.polygon([(x+(1 if x<16 else -1),y-1) for x,y in pts],fill=8)
-    d.line([(12,22),(16,24),(20,23)],fill=10)
-    d.line([(14,23),(13,27)],fill=9)
-    return im
+    return B.cape(face,phase)
 
 
 def beetle_frame(name):

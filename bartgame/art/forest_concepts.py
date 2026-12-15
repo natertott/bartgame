@@ -130,6 +130,7 @@ def bg_palettes(palettes):
 def apply_sprites(sheets, coverage):
     if not VARIANT:
         return
+    import reboot_folk
     props, _ = painters()
     folk = folk_painter()
     for sheet in sheets:
@@ -137,6 +138,9 @@ def apply_sprites(sheets, coverage):
             if props.supports_frame(sheet['name'], frame):
                 image, bank = props.paint_frame(sheet['name'], frame, ENV_VARIANT)
                 owner = props.__name__
+            elif COHESION_ROUND and sheet['name'] == 'npc' and frame in reboot_folk.FOREST_FRAMES:
+                image, bank = reboot_folk.FOREST_FRAMES[frame](), 'folk'
+                owner = reboot_folk.__name__
             elif folk.supports_frame(sheet['name'], frame):
                 image, bank = folk.frame(sheet['name'], frame, ENV_VARIANT)
                 owner = folk.__name__

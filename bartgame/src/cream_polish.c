@@ -454,6 +454,12 @@ static void ledge_edges(void) {
                 left=dynamic_support(x-1,y-1) && in_room(x-1,y) && dynamic_rock(room_get(x-1,y));
                 right=dynamic_support(x+1,y-1) && in_room(x+1,y) && dynamic_rock(room_get(x+1,y));
                 tile=cream_polish_dynamic_edge[s][!left?0:!right?2:1];
+                if(left && right) {
+                    /* Unequal clusters along broad lips. Endcaps always
+                       retain their turned corners, including on refresh. */
+                    int sprig=variation(x,y)&3;
+                    if(sprig<2)tile=cream_visual_rim[s][sprig];
+                }
                 gCreamVisualRimCount++;
             }
         } else if(dynamic_support(x,y+1))tile=cream_visual_edge[s][4];
@@ -608,6 +614,15 @@ static bool8 supports_floor_shadow(int x,int y) {
            ((type==TT_SOLID && metatile_coll[mt]==15) || type==TT_CLIMB);
 }
 
+static u16 landing_strip(int stage,int material,int kind,int column) {
+#if BART_CREAM_VARIANT == 12
+    /* The ordinary toe fades out on the walkable floor. At a real drop
+       carry the center shade all the way through to the landing instead. */
+    if(kind==0 && column==1)kind=1;
+#endif
+    return cream_polish_shade[stage][material][kind][column];
+}
+
 static void landing_shadows(void) {
     int from,i,s=visual_stage();
     gCreamVisualLandingCount=0;
@@ -639,7 +654,7 @@ static void landing_shadows(void) {
             for(y=top;y<cue->y0;y++) {
                 int material=shade_material(x,y),kind=y==top?0:1;
                 if(material<0)break;
-                stamp_shade(x,y,cream_polish_shade[s][material][kind][column],kind==0?1:2);
+                stamp_shade(x,y,landing_strip(s,material,kind,column),kind==0?1:2);
             }
         }
         /* The original six-cell terminal master still puts its textured
@@ -676,7 +691,7 @@ static void landing_shadows(void) {
             for(y=top;y<cue->y0;y++) {
                 int material=shade_material(x,y),kind=y==top?0:1;
                 if(material<0)break;
-                stamp_shade(x,y,cream_polish_shade[s][material][kind][column],kind==0?1:2);
+                stamp_shade(x,y,landing_strip(s,material,kind,column),kind==0?1:2);
             }
         }
         for(part=0;part<6;part++) {

@@ -14,6 +14,7 @@ STYLE = 3 if DYNAMIC else PROFILE-7
 assert 0 <= STYLE < 5
 if DYNAMIC:
     import cream_dynamic_art as D
+    cave = D.cave
 WALLS = D if DYNAMIC else A if STYLE < 3 else B
 WATER_STYLE = 1 if DYNAMIC else STYLE
 PALETTES = {name:list(colors) for name,colors in (D.PALETTES if DYNAMIC else RIND).items()}

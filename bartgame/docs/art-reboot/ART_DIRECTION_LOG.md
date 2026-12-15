@@ -2553,3 +2553,31 @@ generic regional chambers reuse the same lectern and sealed jar. The
 dialogue panel has a fixed action label and requires separate input
 edges for reveal and advance. [Puzzle revision](../PUZZLE_REVISION.md)
 records the active task families, access rules and save behavior.
+
+## Returning to the four original boards
+
+**Implemented in the default build.** The user found the playable art
+less expressive, vivid and tidy than the original images. The
+[reference register](REFERENCE_REGISTER.md#original-bartgame-boards-revisited-for-the-production-redraw)
+records the panels consulted. The [illustrated review](../../../art-review/board-refinement/README.md)
+includes source sheets, matched mGBA views, test results and build hashes.
+
+* **Shared change.** Bloom’s larger five-petal head, facial acting and
+  planted root boots replace the earlier 14×22 standing treatment.
+  The new 20×27 idle fits the existing 32×32 canvas. The attack contact
+  masks, movement, and sole anchor stay fixed. Eight world NPCs and six
+  conversation portraits share stronger silhouette cues. The current frog
+  and hooded Wizard retain their identities. The default dialogue kit uses
+  a blue-black field and gilt corners.
+* **Local choices.** The Drain uses twelve material banks for its original
+  657 placements. The Forest uses clustered leaves, uneven shores and a
+  split-limb silhouette for damage. Four low tree drawings fit beneath
+  protected spaces. Cream uses cool cliff faces, warm shelves, broken
+  moss edges and bright falls. These are regional treatments.
+* **Iteration and limits.** Runtime review caught the occluded north cut,
+  clipped crowns and green squares beneath blighted ferns. Redrawn poses,
+  short trees and local floor palettes address them. The Forest has four
+  free background characters in the current allocation. Preserve that
+  budget when extending the set. Cream’s guides still use idle poses at
+  runtime. The bestiary and trading-card illustrations retain their
+  previous designs.

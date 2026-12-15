@@ -38,6 +38,9 @@ def q(color):
 THEMES={n:{key:q(value) for key,value in theme.items()} for n,theme in THEMES.items()}
 for _profile,_recipe in STYLE_RECIPES.items():
     THEMES[_profile]=dict(THEMES[_recipe['palette']])
+# Blue-black enamel behind the HUD. Wine leather surrounds selected slots.
+THEMES[6].update({'o':'#080810','2':'#101828','3':'#202038','4':'#583048',
+                  'y':'#906030','Y':'#d09040','G':'#f8c858','W':'#f8f0c8'})
 
 def theme(number=None):
     return THEMES.get(VARIANT if number is None else number)
@@ -96,6 +99,18 @@ def appearance_kits(original,index,font):
                 draw.line((0, 0, 0, 7), fill=index['o'])
                 draw.line((1, 0, 1, 7), fill=rim)
                 draw.line((2, 0, 2, 7), fill=inner)
+            if style == 6 and kind == 'panel':
+                # One polished rail and a tiny gilt leaf at the turn. These
+                # parts reflect into all four corners of the dialogue box.
+                if part == 'tl':
+                    draw.line([(1,7),(1,4),(4,1),(7,1)], fill=index['Y'])
+                    draw.line([(2,4),(2,2),(4,2),(4,4),(3,4)], fill=index['G'])
+                    draw.point((2,2), fill=index['W'])
+                    draw.point((3,3), fill=index['y'])
+                elif part == 't':
+                    draw.line((0,1,7,1), fill=index['Y'])
+                else:
+                    draw.line((1,0,1,7), fill=index['Y'])
             tiles[name] = _letters(im, index)
         structures.append(tiles)
     return structures
@@ -104,7 +119,7 @@ def appearance_kits(original,index,font):
 def appearance_palette_colors():
     """Wine, moss and ivory semantic color roles, each at RGB555 precision."""
     surfaces = (
-        ('#101018','#181420','#241c2c','#352939','#62404d','#52404b','#9c785c','#e8bf80','#fff2d5','#f1dfc8','#c2ab9d','#fff2dc','#f39288','#ead5b0','#332329'),
+        ('#080810','#101020','#101828','#302038','#683850','#806048','#c89048','#f8c858','#f8f0c8','#f0e8d8','#c0b0a8','#f8f8e8','#f89088','#f0d8b0','#302030'),
         ('#101a1b','#162020','#1d2b2a','#2d3b34','#45604d','#475543','#839274','#dfc78e','#fff3d0','#e8e6cd','#b2bda5','#fffae5','#ee9682','#e5dbb8','#28372d'),
         ('#141b27','#202638','#293244','#39465b','#555e79','#50576b','#8b97ac','#ded1b4','#fff3db','#edeafa','#bec5d2','#fffdfa','#ffa99e','#ebe1cb','#303747'),
     )

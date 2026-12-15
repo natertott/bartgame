@@ -11,7 +11,9 @@ def shelf(draw, lip):
     end_x, end_y = lip[-1]
     draw.polygon(lip + [(end_x - 2, end_y + 4), (x + 3, y + 4)], fill=2)
     draw.polygon(lip + [(end_x - 2, end_y + 2), (x + 2, y + 2)], fill=5)
-    draw.line(lip, fill=6)
+    draw.line(lip, fill=7)
+    draw.line((x + 2, y, x + 4, y - 1), fill=8)
+    draw.line((x + 2, y + 3, end_x - 3, end_y + 3), fill=1)
     if end_x - x >= 12:
         draw.line((x + 4, y - 2, x + 8, y - 2), fill=7)
         draw.line((x + 3, y - 1, x + 8, y - 1), fill=7)
@@ -35,6 +37,16 @@ def bands():
         [(52, 12), (56, 10), (60, 11)],
     ):
         shelf(draw, lip)
+
+    # The ledges are pale and deliberately regular. A little wet moss
+    # catches in the unlit seams outside the grip silhouettes.
+    for x, y in ((2, 10), (42, 9)):
+        draw.line((x, y+1, x+5, y+1), fill=9, width=2)
+        draw.line((x+2, y, x+5, y), fill=10)
+        draw.line((x+1, y+1, x+2, y+1), fill=11)
+        draw.point((x+4, y+3), fill=9)
+    for x, y in ((17, 1), (39, 6), (57, 0), (11, 11)):
+        draw.line([(x, y), (x+2, y+2), (x+1, y+4)], fill=2)
 
     top = face.copy()
     draw = ImageDraw.Draw(top)

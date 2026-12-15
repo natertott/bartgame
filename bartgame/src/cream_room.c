@@ -100,7 +100,12 @@ static int stage(void) {return MIN(gCreamRoom.stage,2);}
 static bool8 valid(int x,int y) {return x>=0 && y>=0 && x<CREAM_ROOM_W && y<CREAM_ROOM_H;}
 
 static u16 plain_floor(int x,int y) {
+#if BART_CREAM_VARIANT == 12
+    /* Scatter pebbles and sprigs individually instead of in 3x3 stamps. */
+    u32 n=noise(x,y);
+#else
     u32 n=noise(x/3,y/3);
+#endif
     return sFloor[stage()][(n&7)<5?0:1+((n>>5)%3)];
 }
 

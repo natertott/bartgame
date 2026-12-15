@@ -142,7 +142,7 @@ def main():
         check('THROW: it breaks and is gone', thrown(c) is None, '')
     # BOULDER: find a room with one
     boulder = None
-    for cell in range(25):
+    for cell in range(len(w['cells'])):
         gates = w['cells'][cell]['gate']
         side = [s for s in range(4) if gates[s] != 0][0]
         warp(c, cell, side)

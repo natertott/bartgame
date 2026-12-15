@@ -77,8 +77,8 @@ if SC.VARIANT == 9:
     for clone in SFC.CLONES:
         mt = dict(original[clone['source']])
         mt['name'] = clone['name']
-        mt['pal'] = 'drain'
-        mt.pop('qpals', None)
+        mt['qpals'] = SF.quarter_palettes(clone['name'])
+        mt['pal'] = mt['qpals'][0]
         mt.pop('art', None)
         mt.pop('frames', None)
         count, speed = SF.frame_spec(clone['layer'], clone['x'], clone['y'])
@@ -99,7 +99,7 @@ if SC.VARIANT == 9:
             assert actual == clone[field], (clone['name'], field, actual, clone[field])
         METATILES.append(mt)
         COVERAGE.append({'name': mt['name'], 'owner': 'sewer_final', 'frames': count,
-                         'material': 'drain', 'glitter': bool(mt.get('glitter')),
+                         'material': mt['pal'], 'qpals': mt['qpals'], 'glitter': bool(mt.get('glitter')),
                          'source': clone['source'], 'placement': [clone['layer'], clone['x'], clone['y']]})
 
 FOREST_V2_TOPOLOGY = None

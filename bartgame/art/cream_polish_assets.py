@@ -57,6 +57,8 @@ def shade(stage=0,variant=0,vertical=0,lateral=1):
     # never a smooth enclosed oval or a second platform.
     d=ImageDraw.Draw(im)
     if vertical==0:d.line((6 if lateral==0 else 0,0,9 if lateral==2 else 15,0),fill=2)
+    if S.DYNAMIC and vertical == 0 and lateral == 1:
+        return S.D.contact(im, variant)
     return im
 
 
@@ -83,7 +85,12 @@ def build():
         im=S.WALLS.backing(S.STYLE,s)
         tables['backing'].append([add('backing_s%d_%d_%d'%(s,x,y),im.crop((x*16,y*16,x*16+16,y*16+16)),cb)
                                   for y in range(3) for x in range(8)])
-        tables['rim'].append([add('rim_s%d_v%d'%(s,v),S.rim(s,v),fb) for v in range(2)])
+        if S.DYNAMIC:
+            # Profile 12 has three matching rock caps. Reuse the rim IDs
+            # for the two alternate growths, leaving every type unchanged.
+            tables['rim'].append([add('rim_s%d_v%d'%(s,v),S.D.edge(s,'cap_mid',v+1),cb) for v in range(2)])
+        else:
+            tables['rim'].append([add('rim_s%d_v%d'%(s,v),S.rim(s,v),fb) for v in range(2)])
         tables['drop'].append([add('drop_s%d_v%d'%(s,v),S.rim(s,v,True),fb,'FLOOR') for v in range(2)])
         edges=[]
         for k,kind in enumerate(('solid_left','solid_right','drop_left','drop_right','toe')):

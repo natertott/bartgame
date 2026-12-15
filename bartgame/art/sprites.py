@@ -57,7 +57,7 @@ import forest_concepts as FOREST_CONCEPTS
 FOREST_CONCEPTS.apply_sprites(SHEETS, COVERAGE)
 FOREST_LANDMARK_SHEET = None
 if FOREST_CONCEPTS.VARIANT >= 6:
-    import forest_concepts_v2_props as F2P
+    F2P, _ = FOREST_CONCEPTS.painters()
     local_variant = FOREST_CONCEPTS.ENV_VARIANT
     chest = next(sheet for sheet in SHEETS if sheet['name'] == 'interactivechest')
     for frame in ('wooden_b_closed', 'wooden_b_open'):
@@ -66,7 +66,7 @@ if FOREST_CONCEPTS.VARIANT >= 6:
         chest['frames'][frame] = FOREST_CONCEPTS.rows(image)
         chest['frame_pal'][frame] = bank
         COVERAGE.append({'sheet': 'interactivechest', 'frame': frame,
-                         'owner': 'forest_concepts_v2_props', 'canvas': [32,32],
+                         'owner': F2P.__name__, 'canvas': [32,32],
                          'forest_concept': FOREST_CONCEPTS.VARIANT})
     frames, banks = {}, {}
     for frame in ('relic', 'shrine_available', 'shrine_spent', 'keylock'):
@@ -74,7 +74,7 @@ if FOREST_CONCEPTS.VARIANT >= 6:
         assert image.mode == 'P' and image.size == (16,32), frame
         frames[frame] = FOREST_CONCEPTS.rows(image); banks[frame] = bank
         COVERAGE.append({'sheet': 'forestlandmark', 'frame': frame,
-                         'owner': 'forest_concepts_v2_props', 'canvas': [16,32],
+                         'owner': F2P.__name__, 'canvas': [16,32],
                          'forest_concept': FOREST_CONCEPTS.VARIANT})
     FOREST_LANDMARK_SHEET = {'name':'forestlandmark','w':16,'h':32,'pal':banks['relic'],
                             'frames':frames,'frame_pal':banks}
@@ -105,22 +105,29 @@ if HUD_VARIANT:
             row['owner']='hud_gilt_items'
             row['hud_variant']=HUD_VARIANT
 
-# Comparison-only Drain keepers use the same streamed canvases and frame IDs.
+# Drain studies and the production keepers share streamed canvases and frame IDs.
 if SC.VARIANT:
     import sewer_concepts_npcs as SCN
     def concept_rows(image):
         assert image.mode=='P' and set(image.getdata())<=set(range(16))
         return [''.join(format(image.getpixel((x,y)),'x') for x in range(image.width))
                 for y in range(image.height)]
-    painters={'peddler_head':(SCN.peddler_head,SC.RECIPE['peddler']),
-              'peddler_body':(SCN.peddler_body,SC.RECIPE['peddler']),
-              'gatekeeper':(SCN.wizard,SC.RECIPE['wizard']),
-              'wisp':(SCN.flame,SC.RECIPE['wizard'])}
+    if SC.VARIANT == 9:
+        import reboot_folk as keepers
+        painters = {'peddler_head': keepers.peddler_head, 'peddler_body': keepers.peddler_body,
+                    'gatekeeper': keepers.wizard, 'wisp': keepers.flame}
+    else:
+        from functools import partial
+        keepers = SCN
+        painters = {'peddler_head': partial(SCN.peddler_head, SC.RECIPE['peddler']),
+                    'peddler_body': partial(SCN.peddler_body, SC.RECIPE['peddler']),
+                    'gatekeeper': partial(SCN.wizard, SC.RECIPE['wizard']),
+                    'wisp': partial(SCN.flame, SC.RECIPE['wizard'])}
     for sheet in SHEETS:
         if sheet['name'] in painters:
-            painter,style=painters[sheet['name']]
+            painter = painters[sheet['name']]
             for name in sheet['frames']:
-                image=painter(style,name)
+                image=painter(name)
                 assert image.size==(sheet['w'],sheet['h']),(sheet['name'],name,image.size)
                 sheet['frames'][name]=concept_rows(image)
             if sheet['name']=='peddler_body':
@@ -128,7 +135,7 @@ if SC.VARIANT:
                 # existing head bob while keeping all original act IDs intact.
                 name='breathe'
                 assert name not in sheet['frames'] and len(sheet['frames'])==14
-                image=painter(style,name)
+                image=painter(name)
                 assert image.size==(32,32),(sheet['name'],name,image.size)
                 sheet['frames'][name]=concept_rows(image)
                 if 'frame_pal' in sheet:
@@ -136,16 +143,14 @@ if SC.VARIANT:
                 COVERAGE.append({'sheet':'peddler_body','frame':name,
                                  'owner':'sewer_concepts_npcs','canvas':[32,32],
                                  'sewer_concept':SC.VARIANT})
-        elif sheet['name']=='face':
-            for name in ('peddler','gatekeeper'):
-                style=SC.RECIPE['peddler' if name=='peddler' else 'wizard']
-                rows=concept_rows(SCN.portrait(style,name))
-                assert len(rows)==48 and all(len(row)==48 for row in rows)
-                sheet['frames'][name]=[row+'0'*16 for row in rows]+['0'*64]*16
     for row in COVERAGE:
         if row['sheet'] in painters or row['sheet']=='face' and row['frame'] in ('peddler','gatekeeper'):
-            row['owner']='sewer_concepts_npcs'
+            row['owner'] = keepers.__name__ if row['sheet'] in painters else SCN.__name__
             row['sewer_concept']=SC.VARIANT
+
+# Match the final dialogue frames to the selected speaker palettes.
+import faces
+faces.apply_sprites(SHEETS, COVERAGE)
 
 # Step-and-cut is the approved production swing. Explicit BART_SWING values
 # retain the comparison profiles and the pre-selection legacy path (0).

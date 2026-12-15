@@ -115,7 +115,7 @@ def main():
     check('CAP: the Drain Cap is in the pack at the start', P.r8(c, pl + PL_ITEMS2) & ITEM2_HUBCAP, 'items2 %d' % P.r8(c, pl + PL_ITEMS2))
     check('CAP: it is on no button', EQ_HUBCAP not in eq, 'equip %s' % eq)
     # BOW: a chest holds it
-    bow_cells = [i for i in range(25) if w['cells'][i]['role'] == ROLE_CHEST and w['cells'][i]['arg'] == CHEST_BOW]
+    bow_cells = [i for i in range(len(w['cells'])) if w['cells'][i]['role'] == ROLE_CHEST and w['cells'][i]['arg'] == CHEST_BOW]
     check('BOW: a chest in the wood holds the bow', len(bow_cells) == 1, 'cells %s stage %s' % (bow_cells, [w['cells'][i]['stage'] for i in bow_cells]))
     P.enter_forest(c)
     LP.warp(c, w['entry'], 2)
@@ -184,7 +184,7 @@ def main():
     # CARRY: a bush lifted, then the sword
     found = LP.find_tile(c, 'BUSH')
     if not found:
-        for cell in range(25):
+        for cell in range(len(w['cells'])):
             LP.warp(c, cell, [s for s in range(4) if w['cells'][cell]['gate'][s]][0])
             found = LP.find_tile(c, 'BUSH')
             if found:

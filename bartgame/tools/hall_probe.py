@@ -26,6 +26,7 @@ sys.path.insert(0, HERE)
 import probe as P  # noqa: E402
 import critical_path as CP  # noqa: E402
 import lift_probe as LP  # noqa: E402
+import bloom_probe as B  # noqa: E402
 
 S = os.environ.get('SNAPDIR', '/tmp')
 res = []
@@ -103,55 +104,37 @@ def walk(c, pts, frames=900):
 
 
 def hero_prio(c):
-    """the OAM priority of the hero's sprite, the 64x32 one at tile 0 (the
-    UI's sprites come before it in OAM)"""
-    for i in range(128):
-        a0, a1, a2 = (P.r16(c, 0x07000000 + i * 8 + k) & 0xFFFF for k in (0, 2, 4))
-        if a0 & 0x0200 or (a0 >> 10) & 3 == 2:
-            continue
-        if a2 & 0x3FF == 0 and a0 >> 14 == 1 and a1 >> 14 == 3:
-            return (a2 >> 10) & 3
-    return -1
+    hero = B.hero_oam(c)
+    return hero['priority'] if hero else -1
 
 
-def hdr_defs(*names):
-    hdr = open(os.path.join(P.ROOT, 'build', 'gen', 'assets.h')).read()
-    return [int(hdr.split('#define %s ' % n)[1].split()[0]) for n in names]
+def keeper_part(entries, sheet):
+    """Match a keeper layer by its live sheet's palette and hardware canvas."""
+    return next((e for e in entries if all(e[k] == sheet[k] for k in ('pal', 'shape', 'size'))), None)
 
 
-def oam_entries(c):
-    """the sprites on screen: (index, tile, palette, shape, size)"""
-    out = []
-    for i in range(128):
-        a0, a1, a2 = (P.r16(c, 0x07000000 + i * 8 + k) & 0xFFFF for k in (0, 2, 4))
-        if a0 & 0x0200:
-            continue
-        out.append((i, a2 & 0x3FF, a2 >> 12, a0 >> 14, a1 >> 14))
-    return out
-
-
-def tiles_sum(c, tile, n):
-    """a sample of a sprite's tiles in OBJ VRAM, to tell its frames apart"""
-    base = 0x06010000 + tile * 32
-    return tuple(P.r16(c, base + k) & 0xFFFF for k in range(0, n * 32, 24))
-
-
-def alive(c, pal, shape_size, frames=600, every=6):
-    """what a keeper shows over a while: the distinct frames of its
-    streamed sprite, the wisp's tiles, its palette's glow"""
-    seen, wisps, glows = set(), set(), set()
-    glow_at = 0x05000200 + (pal * 16 + hdr_defs('ORB_GLOW_INDEX')[0]) * 2
+def alive(c, body, detail, frames, glow_at=None, every=6):
+    """Identify both layers in hardware OAM and match their full OBJ VRAM
+    frames against the ROM. This handles streamed poses and resident wisps."""
+    layers = []
+    body_frames, detail_frames, glows = set(), set(), set()
+    for sheet, seen in ((body, body_frames), (detail, detail_frames)):
+        size = sheet['frame_tiles'] * 32
+        count = sheet['tiles'] // sheet['frame_tiles']
+        poses = {B.bytes_at(c, sheet['source'] + i * size, size): i for i in range(count)}
+        layers.append((sheet, size, poses, seen))
     for _ in range(frames // every):
         P.run(c, every)
-        for (i, tile, p, shape, size) in oam_entries(c):
-            if p != pal:
-                continue
-            if (shape, size) == shape_size:
-                seen.add(tiles_sum(c, tile, 64 if shape_size == (0, 3) else 32))
-            elif (shape, size) == (0, 1):
-                wisps.add(tile)
-        glows.add(P.r16(c, glow_at) & 0xFFFF)
-    return seen, wisps, glows
+        entries = B.oam(c)
+        for sheet, size, poses, seen in layers:
+            part = keeper_part(entries, sheet)
+            if part:
+                pixels = B.bytes_at(c, 0x06010000 + part['tile'] * 32, size)
+                if pixels in poses:
+                    seen.add(poses[pixels])
+        if glow_at is not None:
+            glows.add(P.r32(c, glow_at))  # both emissive colours
+    return body_frames, detail_frames, glows
 
 
 def main():
@@ -195,8 +178,8 @@ def main():
     # SAFE: every cell the hero can stand in is plain ground
     types = P.sym('metatile_type')
     R = P.sym('gRoom')
-    hdr = open(os.path.join(P.ROOT, 'build', 'gen', 'assets.h')).read()
-    tt = {n: int(hdr.split('#define TT_%s ' % n)[1].split()[0]) for n in ('PIT', 'WATER')}
+    defs = B.definitions(os.path.join(P.ROOT, 'build', 'gen', 'assets.h'))
+    tt = {n: defs['TT_' + n] for n in ('PIT', 'WATER')}
     bad = []
     for cy in range(h):
         for cx in range(w):
@@ -207,24 +190,33 @@ def main():
     check('SAFE: nothing to fall into where the hero stands', not bad, 'cells %s' % bad[:6])
     # ALIVE: the Peddler, from in front of his counter; the Gatekeeper
     # from her rug
-    ped_pal, gate_pal = hdr_defs('PAL_OBJ_PEDDLER', 'PAL_OBJ_GATEKEEPER')
+    head, body, wizard, wisp = (B.sheet_metadata(c, defs['SHEET_' + name]) for name in
+                                ('PEDDLER_HEAD', 'PEDDLER_BODY', 'GATEKEEPER', 'WISP'))
     CP.teleport(c, *peddler)
     P.run(c, 90)
-    seen, _, _ = alive(c, ped_pal, (1, 3), 900)
-    check('ALIVE: the Peddler idles, his frames streaming in', len(seen) >= 6, '%d distinct head and body frames' % len(seen))
+    bodies, heads, _ = alive(c, body, head, 900)
+    check('ALIVE: the Peddler idles, his frames streaming in',
+          len(heads) >= 2 and len(bodies) >= 2 and len(heads) + len(bodies) >= 6,
+          '%d head and %d body frames' % (len(heads), len(bodies)))
     CP.teleport(c, *gatekeeper)
     P.run(c, 90)
-    seen, wisps, glows = alive(c, gate_pal, (0, 3), 600)
-    check('ALIVE: the Gatekeeper breathes and blinks', len(seen) >= 2, '%d distinct frames' % len(seen))
-    check('ALIVE: her wisp burns, her orb glows', len(wisps) >= 3 and len(glows) >= 4, 'wisp frames %d, glow colours %d' % (len(wisps), len(glows)))
+    glow_at = 0x05000200 + (wizard['pal'] * 16 + defs['ORB_GLOW_INDEX']) * 2
+    seen, wisps, glows = alive(c, wizard, wisp, 600, glow_at)
+    blinks = {defs['F_GATEKEEPER_' + pose] for pose in ('BLINK', 'BREATH_BLINK', 'KINDLE_BLINK')}
+    glow_steps = {P.r32(c, P.sym('orb_glow') + 4 * i) for i in range(defs['ORB_GLOW_STEPS'])}
+    check('ALIVE: the Gatekeeper breathes and blinks',
+          {defs['F_GATEKEEPER_IDLE'], defs['F_GATEKEEPER_BREATH']} <= seen and bool(seen & blinks),
+          '%d distinct frames' % len(seen))
+    check('ALIVE: her wisp burns, her orb glows',
+          len(wisps) >= 3 and len(glows) >= 4 and glows <= glow_steps,
+          'wisp frames %d, glow pairs %d' % (len(wisps), len(glows)))
     # BEHIND: her sprite's place in OAM against the hero's
     def order(pos):
         CP.teleport(c, *pos)
         P.run(c, 60)
-        ents = oam_entries(c)
-        hero = [i for (i, t, p, sh, sz) in ents if p == 0 and (sh, sz) == (1, 3)]
-        her = [i for (i, t, p, sh, sz) in ents if p == gate_pal and (sh, sz) == (0, 3)]
-        return (hero[0] if hero else -1), (her[0] if her else -1)
+        hero = B.hero_oam(c)
+        her = keeper_part(B.oam(c), wizard)
+        return (hero['index'] if hero else -1), (her['index'] if her else -1)
     hero_i, her_i = order((21 * 16 - 22, 5 * 16 + 6))
     check('BEHIND: a step behind her, she is over the hero', 0 <= her_i < hero_i, 'oam hero %d, her %d' % (hero_i, her_i))
     P.snap(c, os.path.join(S, 'hall_behind.png'))

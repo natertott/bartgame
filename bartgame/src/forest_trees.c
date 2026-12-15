@@ -94,6 +94,12 @@ static void add_tree(int x,int row,int cells,int flags) {
     if(n>=FOREST_TREES_MAX) {gForestTreeStats[10]++;return;}
     u32 h=hash32(gWorld.seed,(gGame.cell+1)*19381+row*97+x*17+flags*4099);
     int state=state_at(h),frame=frame_at(cells*16,state,(h>>9)&1);
+#if BART_FOREST_VARIANT == 32
+    /* The two halves of a broad root always have matching clearance.
+       An intact low tree fits under a reserved interaction or overhang. */
+    if(row>0 && !upper_clear(x,row-1))
+        frame=frame_at(cells*16,state ? 2 : 0,2);
+#endif
     ForestTree* t=&gForestTrees[n];
     t->x=x*16;t->y=(row-1)*16;t->frame=frame;t->flags=flags;
     t->root_mask[0]=metatile_coll[room_get(x,row)];

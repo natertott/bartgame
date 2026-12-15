@@ -57,7 +57,7 @@ def main():
     P.snap(c, os.path.join(S, 'guard0.png'))
     # WATER: a pond room
     found = None
-    for cell in range(25):
+    for cell in range(len(w['cells'])):
         gates = w['cells'][cell]['gate']
         LP.warp(c, cell, [s for s in range(4) if gates[s]][0])
         found = water_edge(c)
@@ -88,16 +88,21 @@ def main():
         CP.heal(c)
         CP.teleport(c, (tx - 2) * 16 + 8, ty * 16 + 12)
         P.hold(c, 'RIGHT', 2)
-        last = P.player_pos(c)[0]
+        # Retain the fractional feet position. At 1.5 px per update,
+        # truncating 318.5 to 318 loses the exact crossing of x = 320.
+        actor = P.sym('gActors')
         for i in range(60):
+            last = P.r32(c, actor + P.A_X) / 65536
+            step = P.r16(c, actor + P.A_SPEED) / 256
             P.hold(c, 'RIGHT', 1)
             if state(c) == PS_FALL:
                 break
-            last = P.player_pos(c)[0]
-        check('WATER: it happens within 2 px of the edge', edge - 1 <= last <= edge + 2, 'feet x %d edge %d' % (last, edge))
+        check('WATER: falls on the step crossing the edge',
+              state(c) == PS_FALL and last < edge <= last + step,
+              'feet x %g step %g edge %d' % (last, step, edge))
         P.run(c, 80)
     # HOLE: a chasm gate, no cloak
-    chasm = [(i, s) for i in range(25) for s in range(4) if w['cells'][i]['gate'][s] == 6]
+    chasm = [(i, s) for i in range(len(w['cells'])) for s in range(4) if w['cells'][i]['gate'][s] == 6]
     check('HOLE: a chasm gate exists', bool(chasm), str(chasm[:2]))
     if chasm:
         cell, side = chasm[0]

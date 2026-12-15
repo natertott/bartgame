@@ -1,21 +1,25 @@
 """Grounded forest matter for the room-cohesion pass, profile32 only.
 
 Native indexed drawings, transparent local contacts, restrained material planes.
-Shared liftable and OBJ drawings deliberately keep the accepted source pixels;
-this module supplies the forest BG presentation, never a recolored screenshot.
+The forest, carry and treasure paintings use matching physical palettes.
 """
 from functools import lru_cache
 from PIL import Image, ImageDraw
 import forest_concepts_v2_props as BASE
+import forest_treasures as TREASURE
 
 BG_PALETTE_ALIASES = {name: list(colors) for name, colors in BASE.BG_PALETTE_ALIASES.items()}
+# The carried fern uses the cloak's OBJ bank. Keep the same viridian
+# ramp in both copies; other object families use independent banks.
+BG_PALETTE_ALIASES['forest_obj_foliage'][2:8] = [
+    '#082840', '#084048', '#086058', '#109068', '#40b848', '#a0e860'
+]
 TILE_NAMES = BASE.TILE_NAMES
 FRAME_NAMES = BASE.FRAME_NAMES
 ANCHORS = BASE.ANCHORS
-RETAINED_TILE_NAMES = frozenset({'bush', 'rock_small', 'boulder', 'myst_pot', 'relic', 'door_open'})
+RETAINED_TILE_NAMES = frozenset({'relic', 'door_open'})
 OWNED_TILE_NAMES = TILE_NAMES - RETAINED_TILE_NAMES
-RETAINED_FRAME_REASON = ('Shared OBJ/carry identity and its fixed physical palette stay exact; '
-                         'forest placement and real floor provide the new context.')
+LIFT_NAMES = {'bush':'bush','rock_small':'rock','boulder':'boulder','myst_pot':'pot'}
 
 
 def supports_tile(name):
@@ -27,8 +31,18 @@ def supports_frame(sheet, frame):
 
 
 def paint_frame(sheet, frame, variant=1):
-    image, bank = BASE.paint_frame(sheet, frame, 1)
-    return image.copy(), bank
+    if sheet == 'interactiveentry':
+        return TREASURE.entry(frame)
+    if sheet == 'interactivechest':
+        return TREASURE.chest(frame)
+    if sheet == 'lift':
+        return TREASURE.carry(frame)
+    if sheet == 'forestlandmark':
+        return landmark(frame, variant)
+    raise KeyError((sheet, frame))
+
+
+landmark = TREASURE.landmark
 
 
 def canvas(w=16, h=16):
@@ -52,30 +66,67 @@ def _rock(name):
         d.line([(5,8),(8,7),(10,7)], fill=5)
         d.line([(4,11),(7,11),(8,10)], fill=3)
         return im, 'forest_obj_stone'
-    _contact(d, 0, 15, 14)
+    # Eroded faces and iron staining distinguish these rocks from smooth
+    # liftable stones. No ink fracture reaches across their crowns.
     if name == 'rock2':
-        d.polygon([(0,7),(4,3),(10,2),(14,5),(15,11),(12,14),(3,14),(0,11)], fill=1)
-        d.polygon([(1,7),(5,4),(10,3),(13,6),(13,10),(10,12),(3,12),(1,10)], fill=4)
-        d.polygon([(2,7),(6,4),(10,4),(11,6),(7,8),(3,9)], fill=6)
-        d.polygon([(10,8),(14,8),(14,12),(10,14),(6,14),(7,11)], fill=3)
-        d.line([(3,6),(5,4),(8,4)], fill=7)
-        d.line([(10,9),(12,9)], fill=5)
+        drawing = """
+        ................
+        ................
+        ......11111.....
+        ....116665511...
+        ...17665454441..
+        ..166554344431..
+        .16555444553331.
+        1644444554433311
+        1455544334333221
+        1343333433323221
+        1332322323223221
+        123223322222321.
+        .1222232232221..
+        .1a1112221111...
+        ..19911221991...
+        ....11111111....
+        """
     elif name == 'rock3':
-        d.polygon([(1,5),(5,1),(11,2),(14,5),(13,9),(15,12),(11,15),(3,14),(0,11)], fill=1)
-        d.polygon([(2,5),(6,2),(11,3),(12,5),(10,8),(4,8)], fill=5)
-        d.polygon([(2,10),(6,7),(12,8),(14,11),(10,13),(4,13)], fill=4)
-        d.line([(4,4),(7,3),(10,3)], fill=7)
-        d.line([(3,10),(7,9),(10,10)], fill=6)
-        d.line([(3,12),(6,14),(11,14)], fill=2)
+        drawing = """
+        ......111.......
+        ....11655111....
+        ...1766555541...
+        ..176545444431..
+        ..154445434331..
+        ..143443223231..
+        .12333766655321.
+        .11116555444421.
+        ..1465544544431.
+        .166554434434431
+        1555443334433321
+        1444333322332221
+        133223322223221.
+        .1222211222211..
+        ..11a19911191...
+        ....11111111....
+        """
     else:
-        d.polygon([(0,8),(3,3),(9,1),(13,4),(15,9),(14,13),(11,15),(3,14),(0,12)], fill=1)
-        d.polygon([(1,8),(4,4),(9,2),(12,5),(14,9),(12,12),(8,13),(3,12)], fill=4)
-        d.polygon([(2,8),(5,4),(9,3),(11,5),(8,8),(4,10)], fill=6)
-        d.polygon([(9,9),(13,7),(14,10),(11,13),(7,13)], fill=3)
-        d.line([(4,5),(6,3),(8,3)], fill=7)
-        d.line([(2,12),(5,14),(10,14)], fill=2)
+        drawing = """
+        ................
+        .......1111.....
+        ....11165551....
+        ...1766554551...
+        ..175554545541..
+        ..165544544541..
+        .15554453444331.
+        .13444433443331.
+        144434333333231.
+        1433433333232231
+        1332322332232231
+        1222322322222221
+        .12223322222191.
+        .19a22221119991.
+        ..119111199111..
+        ....1111111.....
+        """
+    TREASURE.stamp(im,0,0,drawing)
     if name == 'sick_rock':
-        # Subordinate bruised stone, not the bombable wall's branching crack.
         d.line([(10,5),(12,6),(12,9),(10,10)], fill=3)
         d.line([(3,10),(5,11),(6,10)], fill=5)
     return im, 'forest_obj_stone'
@@ -85,47 +136,68 @@ def _stump(sick=False):
     im, d = canvas()
     _contact(d, 0, 15, 14)
     if sick:
-        d.polygon([(3,5),(11,4),(12,10),(15,13),(12,15),(8,13),(3,15),(0,13),(3,10)], fill=8)
-        d.polygon([(4,5),(10,5),(10,10),(12,13),(9,12),(5,13),(4,11)], fill=9)
-        d.ellipse((2,2,12,7), fill=8)
-        d.ellipse((3,2,11,5), fill=11)
-        d.arc((4,3,10,5), 0, 270, fill=9)
-        d.line([(4,7),(4,11)], fill=10)
-        d.line([(9,5),(8,8),(9,11),(7,14)], fill=5, width=3)
-        d.line([(9,5),(8,8),(9,11),(7,14)], fill=13)
-        d.point((8,8), fill=7)
+        TREASURE.stamp(im,0,0,"""
+            ................
+            .....111111.....
+            ...11bbbbba11...
+            ..1baaa9aaaba1..
+            ..1ba995665aa1..
+            ..1abb99a6da91..
+            ..18aabba56581..
+            ...1a98986591...
+            ...1b9895d891...
+            ..11b99565991...
+            .1a9a8955a8a91..
+            18aa98565889a91.
+            1a9985958a89891.
+            .18856989a18991.
+            .1159118911111..
+            ...11111111.....
+        """)
         return im, 'blight'
-    d.polygon([(3,5),(12,5),(12,10),(15,13),(13,15),(8,13),(3,15),(0,13),(3,10)], fill=1)
-    d.polygon([(4,5),(11,5),(11,10),(13,13),(9,12),(5,13),(3,12),(4,9)], fill=9)
-    d.line([(4,6),(4,11),(2,13)], fill=10)
-    d.line([(10,7),(10,11),(12,13)], fill=8)
-    d.ellipse((2,2,13,7), fill=8)
-    d.ellipse((3,2,12,5), fill=11)
-    d.arc((4,2,11,5), 10, 270, fill=9)
-    d.line([(5,3),(8,3)], fill=12)
-    d.line([(2,12),(4,11),(5,12)], fill=5)
+    TREASURE.stamp(im,0,0,"""
+        ................
+        .....111111.....
+        ...11ccccbb11...
+        ..1cbaaabbcba1..
+        ..1cbaabbabba1..
+        ..1bcbaaaab991..
+        ..18abbba99881..
+        ...1b998ba891...
+        ...1a988aa891...
+        .1.1a988a9891...
+        171ba998998aa1..
+        157a98989989a91.
+        155498a989899891
+        .1341b998981981.
+        .1181991888111..
+        ...11111111.....
+    """)
     return im, 'foliage'
 
 
 @lru_cache(None)
 def log_group(variant=1, orientation='h', opaque=False):
     im, d = canvas(32, 16)
-    d.line([(3,14),(27,14)], fill=1)
-    d.line([(8,15),(23,15)], fill=1)
-    d.polygon([(1,6),(5,2),(27,2),(31,5),(31,11),(28,14),(5,14),(1,12)], fill=1)
-    d.polygon([(5,3),(26,3),(30,5),(30,10),(27,12),(6,12)], fill=9)
-    d.polygon([(7,9),(14,10),(22,8),(30,9),(29,11),(25,13),(7,13)], fill=8)
-    d.line([(8,3),(25,3),(28,5)], fill=11)
-    d.line([(9,5),(15,6),(19,5),(25,6)], fill=10)
-    d.line([(12,9),(17,8),(23,9)], fill=8)
-    d.ellipse((0,3,9,13), fill=8)
-    d.ellipse((1,3,8,11), fill=11)
-    d.arc((2,4,7,10), 10, 300, fill=9)
-    d.line([(3,6),(5,5),(6,7),(4,9)], fill=10)
-    d.line([(3,4),(5,4)], fill=12)
-    # A short attached moss shelf, never a detached twig or bright debris.
-    d.line([(19,3),(22,2),(25,3)], fill=3)
-    d.line([(20,2),(23,2)], fill=5)
+    # A broken branch, exposed rings at the cut and two sprays of moss.
+    TREASURE.stamp(im,0,0,"""
+        .............11.................
+        ............1ba1.....11.........
+        ....11111111ab91111117611111....
+        ..11cbbbcbbbbbaaaaab6765aaa11...
+        .1ccbbaabccbaaa9999565549ab9a1..
+        1ccbaa9bbabbbbaaaaa9465399ba991.
+        1cba9aba9a99aaabbbb9943299998a91
+        1cbaabca99888899999a999889998991
+        1bcba9ba98989aaa999999a999988991
+        1abcbaba98999999a999889aaa988981
+        1abbbaaa8988aa99999898889999881.
+        18abaaa998998899988889998889981.
+        .18aa9998988888888999888998881..
+        ..188888888888888888888888881...
+        ...1111111111111111111111111....
+        .......111111111111111111.......
+    """)
     if orientation == 'v':
         im = im.transpose(Image.Transpose.ROTATE_270)
     elif orientation != 'h':
@@ -195,16 +267,26 @@ def _stonework(name):
 
 def _thorns():
     im, d = canvas()
-    d.polygon([(1,12),(4,8),(2,3),(5,2),(8,6),(12,1),(14,3),(11,8),(15,12),(12,15),(7,13),(2,15)], fill=8)
-    for points in ([(2,14),(5,10),(4,5)], [(5,11),(9,8),(12,3)], [(8,13),(11,10),(14,12)]):
-        d.line(points, fill=9, width=3)
-        d.line([(x-1,y) for x,y in points], fill=10)
-    for points in ([(4,8),(2,7),(3,10)],[(8,8),(8,5),(6,7)],[(11,10),(13,8),(13,11)]):
-        d.polygon(points, fill=11)
-    d.line([(3,13),(6,11),(9,11),(11,8)], fill=5, width=3)
-    d.line([(3,13),(6,11),(9,11),(11,8)], fill=13)
-    d.point((7,11), fill=7)
-    d.line([(2,15),(5,14)], fill=12)
+    # A hooked thorn silhouette. A thin line of exposed sap links the
+    # tangled branches so the three-cell barrier reads as one obstruction.
+    TREASURE.stamp(im,0,0,"""
+        ................
+        ...1.......11...
+        ...11..1..1d1...
+        ...1d11911651...
+        .1.16a1a15a1..1.
+        .1115b185a91.11.
+        .1596a95b891161.
+        ..18595a8959651.
+        1115995a89d6a111
+        1566969895696655
+        559d65956d59a965
+        1958596d55989851
+        15a96d5598a89591
+        .1a5659a919a591.
+        .1195a911119911.
+        ..11111....111..
+    """)
     return im, 'blight'
 
 
@@ -287,28 +369,51 @@ def _lantern(phase=0, censer=False, lit=True):
             d.line([(5,9),(10,9)], fill=3)
             d.point((7,9), fill=11)
         return im, 'forest_obj_stone'
-    d.line([(3,14),(3,2),(8,2),(9,4)], fill=2, width=3)
-    d.line([(2,13),(2,2),(7,2)], fill=10)
-    d.line([(4,14),(5,15)], fill=3)
-    d.polygon([(7,5),(9,4),(12,5),(14,7),(13,12),(8,12),(7,10)], fill=2)
-    d.polygon([(8,6),(11,5),(13,7),(12,10),(9,10),(8,9)], fill=12)
-    d.line([(9,6),(9,9)], fill=15)
-    d.line([(10,6),(11,6)], fill=14 if phase%2 else 15)
-    d.line([(8,12),(12,12)], fill=10)
-    _contact(d, 1, 7, 14, 2)
+    TREASURE.stamp(im,0,0,"""
+        ..1111111111....
+        .1dbddccbba1....
+        .1ba99991191....
+        .1a91a91.1d1....
+        .1a9191.1bbb1...
+        .1b911.1ebdc91..
+        .1a91..1cfef91..
+        .1a91..1bfef91..
+        .1b91..1acec91..
+        .1a91..1bcdb91..
+        .1a91...19a91...
+        .1b91....111....
+        1edca1..........
+        1aa991..........
+        1bbba1..........
+        .1111...........
+    """)
+    if phase % 2:
+        d.line((9,6,9,8),fill=15)
+        d.point((11,7),fill=13)
     return im, 'forest_obj_stone'
 
 
 def _fungus():
     im, d = canvas()
-    # Keep the engine's existing crystal ID, but show rooted fungal shelves.
-    d.polygon([(1,12),(4,8),(6,9),(9,5),(12,7),(14,12),(12,15),(4,15)], fill=8)
-    for x,y,h in ((4,13,5),(8,14,10),(12,13,6)):
-        d.line([(x,y),(x,y-h+2)], fill=9, width=2)
-        d.polygon([(x-3,y-h+3),(x-2,y-h+1),(x+1,y-h),(x+3,y-h+2),(x+3,y-h+3)], fill=5)
-        d.line([(x-2,y-h+1),(x+1,y-h),(x+2,y-h+1)], fill=13)
-        d.point((x,y-h+1), fill=7)
-    d.line([(2,14),(5,13)], fill=12)
+    # Attached translucent shelf caps grow upwards from a shared root.
+    TREASURE.stamp(im,0,0,"""
+        ................
+        ........11......
+        .......1dd1.....
+        ......17d661....
+        .....1d666651...
+        .....16555551...
+        ..11.1a89a981...
+        .1d71..1ba1.11..
+        1d6661.1a91d761.
+        165551.1a1d66651
+        .1a91.19a155551.
+        .1b91198591aa1..
+        .1aaa85569891...
+        112985dd599921..
+        122995655992221.
+        .1112211122111..
+    """)
     return im, 'blight'
 
 
@@ -376,6 +481,8 @@ def _chest_tile(opened=False):
 def paint_tile(name, phase=0, variant=1):
     if name not in TILE_NAMES:
         raise KeyError(name)
+    if name in LIFT_NAMES:
+        return TREASURE.carry(LIFT_NAMES[name], standing=True)
     if name in RETAINED_TILE_NAMES:
         image, bank = BASE.paint_tile(name, phase, 1)
         return image.copy(), bank
@@ -439,12 +546,22 @@ def validate():
             assert image.mode == 'P' and image.size == (16,16)
             assert set(image.tobytes()) <= set(range(16))
             native += 1
+    sizes = {'lift': (16, 16), 'interactiveentry': (32, 64),
+             'interactivechest': (32, 32), 'forestlandmark': (16, 32)}
+    for sheet, names in FRAME_NAMES.items():
+        distinct = set()
+        for frame in names:
+            image, _ = paint_frame(sheet, frame)
+            assert image.mode == 'P' and image.size == sizes[sheet]
+            assert image.getbbox() and image.getextrema()[1] < 16
+            distinct.add(image.tobytes())
+        assert len(distinct) == len(names), (sheet, 'duplicate art')
     carried = []
-    for tile, frame in (('bush','bush'),('rock_small','rock'),('boulder','boulder'),('myst_pot','pot')):
+    for tile, frame in LIFT_NAMES.items():
         bg, _ = paint_tile(tile)
         obj, _ = paint_frame('lift',frame)
         assert bg.tobytes() == obj.tobytes(), (tile, 'carry identity changed')
         carried.append(tile)
     return {'native_prop_frames':native, 'redrawn_tile_ids':len(OWNED_TILE_NAMES),
             'retained_tile_ids':sorted(RETAINED_TILE_NAMES), 'exact_carry_pairs':carried,
-            'shared_OBJ_frames':'unchanged accepted source', 'extra_palette_banks':0}
+            'shared_OBJ_frames':'paired terrain and carried sprites', 'extra_palette_banks':0}

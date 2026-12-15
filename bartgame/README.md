@@ -7,6 +7,13 @@ The influences are *The Minish Cap*, *Slay the Spire*, Bataille and Boorman’s
 *Excalibur*: wet filth beside brilliant brass, decay beside exquisite flowers,
 and plenty of glitter.
 
+## From the original boards
+
+[See the illustrated design review](../art-review/board-refinement/README.md)
+for the current sprites, the Drain and both regions. The older release
+downloads below predate these changes. Build the current game with `make`
+in this directory.
+
 ## Field Guide Edition
 
 Bloom walks at 1.5 pixels per update. A late sword or roll press during a cut carries into his next action. Each new Forest uses the Focused route profile. Brief arrows mark room exits, and the Wizard can read the current regional seal. At the Drain Trophy Case, **Start → Save expedition** records an unfinished run for Continue.

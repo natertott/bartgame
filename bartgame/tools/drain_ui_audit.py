@@ -45,6 +45,14 @@ def source_export(ui):
     import ui_kit
     import ui_font
     import ui_studies
+    import forest_concepts
+    # In profile 32 the room loads its own local forest colors, but the
+    # shared pal_bg table still serves profile 31's protected tiles.
+    bg_palettes = palettes.BG_PALETTES
+    if forest_concepts.COHESION_ROUND:
+        bg_palettes = json.loads(subprocess.check_output(
+            [sys.executable, '-c', 'import json, palettes; print(json.dumps(palettes.BG_PALETTES))'],
+            cwd=ROOT/'art', env=dict(os.environ, BART_FOREST='31'), text=True))
     # All rows are final-size source drawings. No builder utility participates.
     tiles={}
     for clone in fc.CLONES:
@@ -57,13 +65,13 @@ def source_export(ui):
             pictures.append(im.tobytes().hex())
         tiles[clone['name']]={'source':clone['source'],'source_id':clone['source_id'],
             'layer':clone['layer'],'x':clone['x'],'y':clone['y'],
+            'qpals':final.quarter_palettes(clone['name']),
             'frames':pictures,'count':count,'hold':hold}
     sheets={}
     for sheet in sprites.SHEETS:
         if sheet['name'] not in KEEPERS|UI_SHEETS|{'sewerrail','face'}:continue
         frames={}
         for name,rows in sheet['frames'].items():
-            if sheet['name']=='face' and name not in CHANGED_FACE_NAMES:continue
             pixels=bytes(0 if ch=='.' else int(ch,16) for row in rows for ch in row)
             assert len(pixels)==sheet['w']*sheet['h']
             frames[name]=pixels.hex()
@@ -71,10 +79,13 @@ def source_export(ui):
             'frames':frames,'frame_pal':sheet.get('frame_pal'),
             'frame_ids':{name:index for index,name in enumerate(sheet['frames'])},
             'frame_count':len(sheet['frames'])}
-    kit={name:bytes(ui_kit.INDEX.get(ch,0) for row in rows for ch in row).hex()
-         for name,rows in ui_kit.TILES.items()}
-    hud={name:bytes(ui_kit.HUD_INDEX.get(ch,0) for row in rows for ch in row).hex()
-         for name,rows in ui_kit.HUD_TILES.items()}
+    def drawings(tiles,index):
+        return {name:bytes(index.get(ch,0) for row in rows for ch in row).hex()
+                for name,rows in tiles.items()}
+    kit = drawings(ui_kit.TILES, ui_kit.INDEX)
+    hud = drawings(ui_kit.HUD_TILES, ui_kit.HUD_INDEX)
+    kits = ui_studies.appearance_kits(ui_kit.TILES, ui_kit.INDEX, ui_font)
+    marks = ui_studies.appearance_marks(ui_kit.OBJ_MARKS, ui_kit.INDEX, ui_font, ui_kit.TILES)
     widths=[];bits=[]
     for code in range(32,129):
         width,rows=ui_font.glyph(chr(code));widths.append(width)
@@ -82,9 +93,12 @@ def source_export(ui):
     output={'ui':ui,'style':getattr(ui_studies,'STYLE_NAMES',{}).get(ui,str(ui)),
         'recipe':recipes.recipe(9),'room':fc.ROOM,'tiles':tiles,
         'palette':[rgb555(c) for c in final.palette()],
-        'bg_palettes':{n:[rgb555(c) for c in p] for n,p in palettes.BG_PALETTES},
+        'bg_palettes':{n:[rgb555(c) for c in p] for n,p in bg_palettes},
         'obj_palettes':{n:[rgb555(c) for c in p] for n,p in palettes.OBJ_PALETTES},
         'face_palettes':[[rgb555(c) for c in p] for p in palettes.FACE_PALETTES],
+        'appearance_kits':[drawings(k,ui_kit.INDEX) for k in kits],
+        'appearance_marks':[drawings(m,ui_kit.INDEX) for m in marks],
+        'appearance_palettes':[[rgb555(c) for c in p] for p in ui_studies.appearance_palette_colors()],
         'sheets':sheets,'kit':kit,'hud':hud,'font_widths':widths,'font_bits':bits,
         'font_height':ui_font.HEIGHT}
     print(json.dumps(output,separators=(',',':')))
@@ -102,9 +116,18 @@ class Audit:
         self.check(ui,group,name,before==after,None if before==after else {
             'expected_sha256':SHA(before),'actual_sha256':SHA(after),
             'expected_bytes':len(before),'actual_bytes':len(after)})
-    def source(self,ui):
+    def source(self,ui,rom=None):
+        env = os.environ.copy()
+        if rom is not None:
+            for key, value in rom.defs.items():
+                if key.startswith('BART_') and key.endswith('_VARIANT'):
+                    env[key.removesuffix('_VARIANT')] = str(value)
+                elif key == 'BART_ENEMY_LAB':
+                    env[key] = str(value)
+                elif key == 'BLOOM_SWING_STUDY':
+                    env['BART_SWING'] = str(value)
         result=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--export-source',str(ui)],
-            stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,check=True)
+            stdout=subprocess.PIPE,text=True,check=True,env=env)
         return json.loads(result.stdout)
     def source_snapshot(self):
         return {str(p.relative_to(ROOT)):SHA(p.read_bytes()) for p in sorted((ROOT/'art').glob('*'))
@@ -205,7 +228,9 @@ class Audit:
     def native(self,ui,rom,source):
         counts={};tiles=rom.tileset('sewer');frames=0;changing=0
         self.check(ui,'native_art','all657 source picture identities',len(source['tiles'])==657)
-        self.equal(ui,'native_palette','final Drain resident bank',struct.pack('<16H',*source['palette']),tiles['palettes'])
+        banks = list(dict.fromkeys(bank for spec in source['tiles'].values() for bank in spec['qpals']))
+        packed = b''.join(struct.pack('<16H', *source['bg_palettes'][name]) for name in banks)
+        self.equal(ui, 'native_palette', 'final Drain resident banks', packed, tiles['palettes'])
         for name,spec in source['tiles'].items():
             actual=decode_metatile(rom,tiles,name)
             self.check(ui,'native_art',name+' frame count',len(actual['frames'])==spec['count'])
@@ -213,15 +238,24 @@ class Audit:
             for phase,(encoded,(indices,colours)) in enumerate(zip(spec['frames'],actual['frames'])):
                 expected=bytes.fromhex(encoded)
                 self.equal(ui,'native_indexed_art',name+f' frame{phase}',expected,indices)
-                rgb=struct.pack('<256H',*[source['palette'][i] if i else 0x8000 for i in expected])
+                quarters = [source['bg_palettes'][bank] for bank in spec['qpals']]
+                rgb = struct.pack('<256H', *(quarters[2*(k//128) + (k%16)//8][i] if i else 0x8000
+                                            for k, i in enumerate(expected)))
                 self.equal(ui,'native_rgb555_art',name+f' frame{phase}',rgb,colours);frames+=1
             changing+=len(set(spec['frames']))>1
         for group,array,prefix in [('bg_palettes','pal_bg','PAL_BG_'),('obj_palettes','pal_obj','PAL_OBJ_')]:
             for name,colours in source[group].items():
                 bank=rom.defs[prefix+name.upper()]
                 self.equal(ui,'source_palette',group+'.'+name,struct.pack('<16H',*colours),rom.array(array)[bank*32:(bank+1)*32])
-        for index,colours in enumerate(source['face_palettes']):
-            self.equal(ui,'source_palette','face'+str(index),struct.pack('<16H',*colours),rom.array('pal_face')[index*32:(index+1)*32])
+        # text.c:face_load DMA-copies the portrait and selects pal_face[face]
+        # directly. The unused face_frame_pal table can be linker-discarded.
+        portraits = rom.array('pal_face')
+        self.check(ui,'source_palette','one palette for each portrait',
+                   len(portraits) == 32 * len(source['face_palettes']) == 32 * rom.defs['SHEET_FACE_FRAMES'])
+        for name,index in source['sheets']['face']['frame_ids'].items():
+            bank = rom.defs['F_FACE_'+name.upper()]
+            self.equal(ui,'source_palette','face.'+name,struct.pack('<16H',*source['face_palettes'][index]),
+                       portraits[bank*32:(bank+1)*32])
         sheet_frames={}
         for sheet,spec in source['sheets'].items():
             meta,data=rom.sheet(sheet);stride=meta['frame_tiles']*32
@@ -238,13 +272,37 @@ class Audit:
                 sheet_frames[sheet]+=1
             if spec['frame_pal']:
                 expected=bytes(rom.defs['PAL_OBJ_'+spec['frame_pal'][name].upper()] for name in spec['frame_ids'])
-                self.equal(ui,'source_palette',sheet+' per-frame palette selection',expected,rom.array(sheet+'_frame_pal'))
-        for bank in ('kit','hud'):
-            array=rom.array('ui_tiles' if bank=='kit' else 'hud_tiles')
-            self.check(ui,'ui_source',bank+' tile count',len(array)==len(source[bank])*32)
-            for index,(name,pixels) in enumerate(source[bank].items()):
-                expected=bytes.fromhex(pixels)
-                self.equal(ui,'ui_source',bank+'.'+name,expected,bytes(decode_8x8(array[index*32:(index+1)*32])))
+                if sheet == 'face':
+                    self.check(ui,'source_palette','all faces use the portrait slot',
+                               set(expected) == {meta['pal']} == {rom.defs['PAL_OBJ_PORTRAIT']})
+                if sheet != 'face' or 'face_frame_pal' in rom.sections:
+                    self.equal(ui,'source_palette',sheet+' per-frame palette selection',expected,rom.array(sheet+'_frame_pal'))
+
+        def check_tiles(symbol, banks, count):
+            array = rom.array(symbol)
+            self.check(ui,'ui_source',symbol+' byte count',len(array)==len(banks)*count*32)
+            for style,bank in enumerate(banks):
+                self.check(ui,'ui_source',symbol+f' style {style} tile count',len(bank)==count)
+                for index,(name,pixels) in enumerate(bank.items()):
+                    start = (style*count + index)*32
+                    block = array[start:start+32]
+                    decoded = bytes(decode_8x8(block)) if len(block)==32 else b''
+                    self.equal(ui,'ui_source',f'{symbol}[{style}].{name}',bytes.fromhex(pixels),decoded)
+
+        check_tiles('hud_tiles',[source['hud']],rom.defs['HUD_TILE_COUNT'])
+        # appearance.c uses three selectable banks in place of ui_tiles.
+        # Check the single-kit payload as well when the linker retains it.
+        if 'APPEARANCE_STYLE_COUNT' in rom.defs:
+            styles = rom.defs['APPEARANCE_STYLE_COUNT']
+            self.check(ui,'ui_source','appearance styles and palettes',
+                       styles == len(source['appearance_kits']) == len(source['appearance_marks']) ==
+                       len(source['appearance_palettes']))
+            check_tiles('appearance_ui_tiles',source['appearance_kits'],rom.defs['UI_TILE_COUNT'])
+            check_tiles('appearance_mark_tiles',source['appearance_marks'],rom.defs['APPEARANCE_MARK_COUNT'])
+            colors = b''.join(struct.pack('<16H',*p) for p in source['appearance_palettes'])
+            self.equal(ui,'source_palette','appearance palettes',colors,rom.array('appearance_palettes'))
+        if 'APPEARANCE_STYLE_COUNT' not in rom.defs or 'ui_tiles' in rom.sections:
+            check_tiles('ui_tiles',[source['kit']],rom.defs['UI_TILE_COUNT'])
         self.equal(ui,'font_source','all97 glyph widths',bytes(source['font_widths']),rom.array('vwf_w'))
         self.equal(ui,'font_source','all glyph pixel rows',bytes(source['font_bits']),rom.array('vwf_bits'))
         self.check(ui,'font_source','native variable font metrics',rom.defs['VWF_HEIGHT']==source['font_height'] and max(source['font_widths'])<=8)
@@ -473,8 +531,20 @@ def main():
     parser.add_argument('--runtime',action='store_true')
     parser.add_argument('--runtime-trials',type=int,default=3)
     parser.add_argument('--export-source',type=int)
+    parser.add_argument('--native',type=Path,metavar='DIRECTORY',
+                        help='Only verify source art against bartgame.gba, bartgame.map and assets.h in DIRECTORY')
     args=parser.parse_args()
     if args.export_source is not None:source_export(args.export_source);return 0
+    if args.native is not None:
+        args.baseline = args.native
+        audit = Audit(args)
+        rom = audit.base
+        ui = rom.defs['BART_UI_VARIANT']
+        audit.check(ui,'profile','production Drain selected',rom.defs['BART_SEWER_VARIANT']==9)
+        details = audit.native(ui,rom,audit.source(ui,rom))
+        failures = sum(not row['passed'] for row in audit.checks)
+        print(json.dumps(dict(details,ui=ui,rom_sha256=SHA(rom.rom),checks=len(audit.checks),failures=failures)))
+        return int(bool(failures))
     return Audit(args).run()
 
 if __name__=='__main__':raise SystemExit(main())

@@ -285,7 +285,9 @@ for si, (sname, pred) in enumerate(SETS):
     area_metatiles = tiles.METATILES
     if protected31 and sname != 'forest':
         area_metatiles = [
-            mt if sname == 'myst' and forest_cohesion_mystery.owns(mt['name'])
+            # Mystery rooms share the same liftable objects with the forest.
+            mt if sname == 'myst' and (forest_cohesion_mystery.owns(mt['name'])
+                                       or mt['name'] in ('myst_pot', 'boulder'))
             else protected31['by_name'].get(mt['name'], mt)
             for mt in area_metatiles
         ]
@@ -438,10 +440,13 @@ for si, (sname, pred) in enumerate(SETS):
         tree_slot = set_pals.index(TREE_ART.PALETTE_NAME)
         specs = TREE_ART.specs()
         assert len(specs) == 12
-        h += ['#define FOREST_TREE_FRAME_COUNT 12',
+        if FOREST_CONCEPTS.COHESION_ROUND:
+            specs += [dict(spec, name=spec['name'] + '_pollard', variety=2, variety_name='Pollard')
+                      for spec in specs if spec['variety'] == 0 and spec['state'] != 'sick']
+        h += ['#define FOREST_TREE_FRAME_COUNT %d' % len(specs),
               '#define FOREST_TREE_PALETTE_SLOT %d' % tree_slot,
-              'extern const u16 forest_tree_entries[12][16];',
-              'extern const u32 forest_tree_opaque_rows[12][32];']
+              'extern const u16 forest_tree_entries[FOREST_TREE_FRAME_COUNT][16];',
+              'extern const u32 forest_tree_opaque_rows[FOREST_TREE_FRAME_COUNT][32];']
         tree_rows = []
         tree_alpha = []
         tree_frames = []
@@ -461,8 +466,8 @@ for si, (sname, pred) in enumerate(SETS):
                     packed.append(tile | (hf << 10) | (vf << 11) | (tree_slot << 12))
             tree_rows.append('  {' + ','.join(str(v) for v in packed + [0]*(16-len(packed))) + '},')
             tree_frames.append({**spec, 'index': index, 'entries': len(packed)})
-        c += ['const u16 forest_tree_entries[12][16] = {', *tree_rows, '};']
-        c += ['const u32 forest_tree_opaque_rows[12][32] = {', *tree_alpha, '};']
+        c += ['const u16 forest_tree_entries[FOREST_TREE_FRAME_COUNT][16] = {', *tree_rows, '};']
+        c += ['const u32 forest_tree_opaque_rows[FOREST_TREE_FRAME_COUNT][32] = {', *tree_alpha, '};']
         values = {
             'width': [s['size_pixels'][0] for s in specs],
             'anchor_x': [s['anchor'][0] for s in specs],
@@ -473,10 +478,10 @@ for si, (sname, pred) in enumerate(SETS):
         for field, field_values in values.items():
             symbol = 'forest_tree_' + field
             c.append(c_array_u8(symbol, field_values))
-            h.append('extern const u8 %s[12];' % symbol)
+            h.append('extern const u8 %s[FOREST_TREE_FRAME_COUNT];' % symbol)
         tree_world_metadata = {
             'frames': tree_frames, 'palette_slot': tree_slot,
-            'source': ('forest_cohesion_terrain.py, native leaf colors with approved silhouettes'
+            'source': ('forest_crowns.py, native crowns and low pollards'
                        if FOREST_CONCEPTS.COHESION_ROUND else 'forest_tree_study.py, approved native pictures'),
             'static_base_tiles': tree_base_tiles,
             'tree_extra_tiles': len(ts.tiles)-tree_base_tiles,
@@ -1109,7 +1114,7 @@ coverage = {
         {'family': 'ui_kit', 'owner': 'reboot_ui', 'elements': list(ui_kit.TILES)},
         {'family': 'hud', 'owner': 'reboot_ui', 'elements': list(ui_kit.HUD_TILES)},
         {'family': 'font', 'owner': 'reboot_ui', 'elements': list(range(VWF_FIRST, VWF_LAST + 1))},
-        {'family': 'portraits', 'owner': 'reboot_ui', 'elements': list(sprites.SHEETS[next(i for i, s in enumerate(sprites.SHEETS) if s['name'] == 'face')]['frames'])},
+        {'family': 'portraits', 'owner': 'faces', 'elements': list(sprites.SHEETS[next(i for i, s in enumerate(sprites.SHEETS) if s['name'] == 'face')]['frames'])},
     ],
     'appearance_options': {
         'owner': 'ui_studies',
@@ -1134,14 +1139,17 @@ if SC.VARIANT:
         'peddler_palette':dict(palettes.OBJ_PALETTES)['peddler'],
         'wizard_palette':dict(palettes.OBJ_PALETTES)['gatekeeper'],
         'staff_flame_anchor':[23,1],
-        'unchanged':('Room layout, per-cell physical metadata, glitter, Bloom and unrelated world art; final pictures use appended placement IDs.'
+        'unchanged':('Room layout, per-cell physical metadata and glitter. Final pictures use the original placement IDs.'
                      if SC.VARIANT == 9 else 'Room IDs, layout, physical metadata, glitter, Bloom and unrelated world art.'),
     }
     if SC.VARIANT == 9:
+        import sewer_final as SF
         import sewer_final_contracts as SFC
         coverage['sewer_final'] = {'room': SFC.ROOM, 'clone_count': len(SFC.CLONES),
+            'palettes': SF.PALETTES,
             'clones': [{**clone, 'frames': len(tiles.METATILES[mt_names[clone['name']]].get('frames', [None])),
                         'anim_speed': tiles.METATILES[mt_names[clone['name']]].get('anim_speed', 8),
+                        'qpals': tiles.METATILES[mt_names[clone['name']]]['qpals'],
                         'glitter': bool(tiles.METATILES[mt_names[clone['name']]].get('glitter'))}
                        for clone in SFC.CLONES]}
 coverage['ui_study'] = {'variant': UI_STUDIES.VARIANT,
@@ -1183,7 +1191,7 @@ if FOREST_CONCEPTS.VARIANT >= 6:
         'pulse_clock': '(gFrame >> 3) & 3 while playing forest/mystery rooms',
     }
 if FOREST_CONCEPTS.CANOPY_ROUND:
-    coverage['forest_concept']['obj_scope'] = 'All environment OBJ and portraits retain forest profile6 artwork.'
+    coverage['forest_concept']['obj_scope'] = 'See sprite coverage for per-frame artists and native portrait sources.'
     coverage['forest_concept']['canopy_round'] = {
         'base_forest_profile': 6,
         'local_style': FOREST_CONCEPTS.LOCAL_VARIANT,
@@ -1212,8 +1220,8 @@ if FOREST_CONCEPTS.COHESION_ROUND:
         'status': 'Native forest composition and detail refinement, profile32.',
         'terrain_owner': 'forest_cohesion_terrain', 'prop_owner': 'forest_cohesion_props',
         'path_topology': tiles.FOREST_COHESION_TOPOLOGY,
-        'region_scope': 'Forest tileset uses new native drawings; nonforest tilesets and global BG UI palette use isolated profile31 source.',
-        'tree_source': 'Approved twelve forest_tree_study pictures, palette, anchors and alpha masks unchanged.',
+        'region_scope': 'Native crowns, terrain and props use the Forest material banks. Other regions have separate resident tilesets.',
+        'tree_source': 'Twelve native tree forms and four low pollards, preserving footprints and anchors.',
         'generation': 'Room landform and protected routes precede contextual vegetation/debris/light placement.',
     }
 with open(os.path.join(OUT, 'art-reboot-coverage.json'), 'w') as report:

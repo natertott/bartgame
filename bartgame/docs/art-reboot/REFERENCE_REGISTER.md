@@ -507,3 +507,31 @@ room fixtures informed the clue position, reveal and page input, pressed
 and unpressed poses, and physical reward thresholds. The new graphics
 use original 16×16 and 32×32 BARTGAME pixels with existing RGB555 banks.
 See the [puzzle revision](../PUZZLE_REVISION.md).
+
+## Original BARTGAME boards revisited for the production redraw
+
+The user asked for the original boards’ expression, color and tidiness in
+the playable game. These are single images, reviewed in full. The panel
+names locate the observations within each image.
+
+* [board_sheets.jpg](../../art/ref/board_sheets.jpg) — upper character
+  panels and the lower portrait strip. The face sits inside a five-lobed
+  red and yellow flower. Leaf clothing, a buckle and brown feet survive
+  the walk cycle. Large noses, hats and props distinguish the other figures.
+* [board_sewer.jpg](../../art/ref/board_sewer.jpg) — the full hall and
+  Peddler dialogue. The awning and pool flank the central approach. Yellow
+  points on fittings and lamps hold the dark structures together. Grime
+  gathers around outlets, rail feet and joints.
+* [board_forest.jpg](../../art/ref/board_forest.jpg) — the river crossing,
+  central path and right-hand ruin. The bright ground separates crowns
+  from trunks. Blight opens holes in the foliage and exposes twisted limbs.
+  Vivid water and flowers remain visible near the damage.
+* [board_ui.jpg](../../art/ref/board_ui.jpg) — exploration, dialogue and
+  merchant panels. Dark blue fields, slim gold lines and generous faces
+  distinguish the speaker from the interface.
+
+None of these four images depicts Curdled Cream. Its terrain follows the
+existing regional direction in the [art bible](ART_BIBLE.md), with the
+boards’ treatment of material edges and light applied to the cliffs.
+The [review](../../../art-review/board-refinement/README.md) distinguishes
+the original references, indexed sprite assemblies and live captures.

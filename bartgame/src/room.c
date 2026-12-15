@@ -206,9 +206,49 @@ static int forest_local_sick(int x,int y) {
     return roomgen_blighted(gGame.cell) || forest_sick_floor(gRoom.underlay[y*ROOM_MAX_W+x]);
 }
 
+/* Early infection uses plain floor IDs. Draw the existing torn edges around
+   those patches too. Read the substrate so a rock cannot break the outline. */
+static u16 early_rot_edge(int x,int y,u16 mt) {
+    static const u16 edges[16] = {
+        MT_ROT_00, MT_ROT_10, MT_ROT_20, MT_ROT_30,
+        MT_ROT_40, MT_ROT_50, MT_ROT_60, MT_ROT_70,
+        MT_ROT_80, MT_ROT_90, MT_ROT_A0, MT_ROT_B0,
+        MT_ROT_C0, MT_ROT_D0, MT_ROT_E0, MT_ROT_F0
+    };
+    const u16* floor = &gRoom.underlay[y * ROOM_MAX_W + x];
+    int sides = (y == 0 || !forest_sick_floor(floor[-ROOM_MAX_W]) ? 1 : 0) |
+                (x + 1 == gRoom.w || !forest_sick_floor(floor[1]) ? 2 : 0) |
+                (y + 1 == gRoom.h || !forest_sick_floor(floor[ROOM_MAX_W]) ? 4 : 0) |
+                (x == 0 || !forest_sick_floor(floor[-1]) ? 8 : 0);
+    return sides ? edges[sides] : mt;
+}
+
 static u16 forest_decor_picture(int x,int y,u16 mt) {
     int slot=-1;
     if(gGame.area!=AREA_FOREST)return mt;
+    if(mt >= MT_BLIGHT_GROUND0 && mt <= MT_BLIGHT_GROUND2)
+        return early_rot_edge(x,y,mt);
+    /* Only substitute unmarked turf at draw time. A root shades its own
+       cell. Sun spots and drifts of flowers leave the gameplay RNG alone. */
+    if (mt <= MT_MOSS2 || (mt >= MT_FOREST_ROT0 && mt <= MT_FOREST_ROT7)) {
+        u32 h = hash32(gWorld.seed, gGame.cell * 3769 + y * ROOM_MAX_W + x);
+        if (forest_trees_wood(room_get(x,y))) {
+            slot = 5;
+        } else if (mt >= MT_FOREST_ROT0) {
+            /* The boss clearing uses many copies of ROT7 to draw a ring.
+               Split the vein into alternating dark and luminous breaks. */
+            if (mt == MT_FOREST_ROT7)
+                return MT_FOREST_BLIGHT_VEIN0 + (h & 7);
+            return mt;
+        } else if ((h & 31) == 0) {
+            slot = (h >> 5) & 1;
+        } else if ((h & 31) <= 2) {
+            slot = 1 + (h & 31);
+        } else {
+            return (forest_local_sick(x,y) ? MT_FOREST_ROT0 : MT_MOSS0) + (h % 3);
+        }
+        return forest_cohesion_decor_alias[forest_local_sick(x,y)][slot];
+    }
     switch(mt) {
         case MT_MOSS_FLOWERS: slot=0;break;
         case MT_MOSS_FLOWERS2: slot=1;break;
@@ -224,7 +264,9 @@ static u16 forest_decor_picture(int x,int y,u16 mt) {
 
 static void map_write(int sb_base, int mx, int my, u16 mt) {
 #if BART_FOREST_VARIANT == 32
-    mt=forest_decor_picture(mx,my,mt);
+    /* Litter and ferns are placed as props over the underlying grass. */
+    if (sb_base == SB_GROUND || mt == MT_LEAF_LITTER || mt == MT_FERN_PATCH)
+        mt=forest_decor_picture(mx,my,mt);
 #endif
 #if BART_FOREST_VARIANT >= 6
     if(sb_base==SB_GROUND)gRoomVisualGround[my*ROOM_MAX_W+mx]=mt;
