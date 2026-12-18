@@ -48,7 +48,7 @@ class Review:
         self.buf=ffi.new('short[8192]')
         self.core=mgba.core.load_path(str(self.bundle/'bartgame.gba'));self.core.bg_video=mgba.image.Image(240,160);self.core.set_video_buffer(self.core.bg_video)
         self.core.set_audio_buffer_size(4096);self.audio=self.core.get_audio_channels();self.audio.set_rate(44100);self.core.reset()
-        self.step(30)
+        P.run_to_title(self.core,30,lambda keys,n:self.step(n,keys))
 
     def check(self,name,ok,detail=None):
         self.rows.append(dict(name=name,passed=bool(ok),detail=detail));print(('PASS ' if ok else 'FAIL ')+name,flush=True)

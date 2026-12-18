@@ -313,7 +313,7 @@ class Review:
         C.teleport(self.c,enemy['x'],enemy['y']+5);P.w16(self.c,P.sym('gPl'),2);P.w8(self.c,P.sym('gActors')+28,0)
         self.record('death-return',360,note='Natural enemy contact; injuredHP and position fixtures. Actual death/save/Drain-return/Bloom dialogue.',
                     expect=lambda t:any(r['hero_state']==7 for r in t) and t[-1]['area']==0,motion=True)
-        self.c.reset();P.run(self.c,80)
+        self.c.reset();P.run_to_title(self.c,80)
         self.record('title-continue',96,note='Reset after actual death-created save; real Continue/New Game choices.',
                     expect=lambda t:all(r['game_state']==0 for r in t),motion=True)
         P.press(self.c,'DOWN',2,8)

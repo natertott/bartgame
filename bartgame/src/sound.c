@@ -3,7 +3,7 @@
    Timer0=32768Hz; Timer1 counts actual consumed samples. A VBlank heartbeat
    keeps looping safe even while room construction blocks normal game logic.
    The PCM guard contains the loop continuation, so there is no silent tail.
-   Pulse1/noise retain the existing gameplay SFX; music pulse2/wave are muted. */
+   Pulse1/noise retain the existing gameplay SFX; pulse2/wave are used only before PCM starts. */
 #include "gba.h"
 #include "video.h"
 #include "sound.h"
@@ -190,4 +190,104 @@ void sound_update(void) {
     }
     /* Music is maintained by the existing VBlank-hook chain. The menu's
        input hook calls its saved hook, so browsing never pauses a track. */
+}
+
+/* semitone 0 = C2 (65.4 Hz). GBA square freq register: 2048 - 131072/f */
+static const u16 sNoteFreq[60] = {
+    44, 156, 262, 363, 457, 547, 631, 710, 786, 854, 923, 986,          /* C2..B2 */
+    1046, 1102, 1155, 1205, 1253, 1297, 1339, 1379, 1417, 1452, 1486, 1517, /* C3..B3 */
+    1546, 1575, 1602, 1627, 1650, 1673, 1694, 1714, 1732, 1750, 1767, 1783, /* C4..B4 */
+    1798, 1812, 1825, 1837, 1849, 1860, 1871, 1881, 1890, 1899, 1907, 1915, /* C5..B5 */
+    1923, 1930, 1936, 1943, 1949, 1954, 1959, 1964, 1969, 1974, 1978, 1982, /* C6..B6 */
+};
+
+/* Opening score. Absolute VBlanks let the music breathe between cuts.
+   R cuts a note. HOLD lets the envelope ring out. */
+enum { R = 0xff, HOLD = 0xfd };
+static const struct {
+    u16 frame;
+    u8 melody, env, bass;
+} sOverture[] = {
+    /* A little E-flat major toast. The third drops at the shock. */
+    {   0, 27, 0x53, 15 }, {  18, 31, 0x42, R }, {  36, 34, 0x43, 22 },
+    {  54, 39, 0x54, R }, {  72, 34, 0x43, 19 }, {  90, 31, 0x43, R },
+    { 108, 27, 0x55, 15 }, { 132, HOLD, 0, R },
+    { 150, 30, 0x76, 12 }, { 180, R, 0, R },
+    { 195, 27, 0x43, HOLD }, { 211, 25, 0x43, HOLD }, { 225, 22, 0x43, HOLD },
+    { 237, 21, 0x43, HOLD }, { 249, 51, 0x54, HOLD }, { 263, 51, 0x22, HOLD },
+    /* The Wizard's tritone, then little chromatic shoots. */
+    { 300, 27, 0x57, 15 }, { 342, 21, 0x57, HOLD }, { 382, R, 0, R },
+    { 405, 18, 0x43, 12 }, { 429, 19, 0x33, R }, { 441, 20, 0x32, HOLD },
+    { 462, 21, 0x43, 15 }, { 486, 22, 0x33, R }, { 498, 23, 0x32, HOLD },
+    { 516, 24, 0x43, 18 }, { 540, 25, 0x33, R }, { 552, 26, 0x32, HOLD },
+    { 570, 27, 0x55, 15 }, { 600, R, 0, R },
+    /* The seed rings like the Grail. Its echoes fall down the shaft. */
+    { 699, 39, 0x45, HOLD }, { 707, 46, 0x34, HOLD }, { 715, 51, 0x45, HOLD },
+    { 747, 51, 0x24, HOLD }, { 780, 46, 0x44, 15 }, { 801, 46, 0x24, R },
+    { 828, 42, 0x44, 13 }, { 849, 42, 0x24, R },
+    { 876, 39, 0x44, 12 }, { 897, 39, 0x24, R },
+    { 924, 37, 0x44, 10 }, { 945, 37, 0x24, R },
+    { 972, 34, 0x44, 8 }, { 993, 34, 0x24, R },
+    /* Bloom answers in minor. The Wizard cuts in once more. */
+    { 1110, 27, 0x43, 15 }, { 1128, 30, 0x42, HOLD }, { 1146, 34, 0x43, R },
+    { 1164, 39, 0x55, 18 }, { 1182, 42, 0x43, HOLD }, { 1200, 46, 0x45, R },
+    { 1230, 27, 0x57, 15 }, { 1272, 21, 0x57, HOLD }, { 1314, 22, 0x37, R },
+    { 1344, 27, 0x46, 15 }, { 1386, 39, 0x24, R },
+};
+
+void intro_sound(int tick) {
+    static int next;
+    if (tick == 0) {
+        /* A hollow organ for the bass. Write bank 0 while 1 is selected. */
+        REG_SOUND3CNT_L = 0x0040;
+        WAVE_RAM[0] = 0x02468ACE;
+        WAVE_RAM[1] = 0xFFFFFFFF;
+        WAVE_RAM[2] = 0xFDB97531;
+        WAVE_RAM[3] = 0x00000000;
+        REG_SOUND3CNT_L = 0x0080;
+        next = 0;
+    }
+    while (next < ARRAY_COUNT(sOverture) && sOverture[next].frame <= tick) {
+        int melody = sOverture[next].melody;
+        int bass = sOverture[next].bass;
+        if (melody != HOLD) {
+            REG_SOUND2CNT_L = melody == R ? 0 : (sOverture[next].env << 8) | 0x80;
+            REG_SOUND2CNT_H = melody == R ? 0x8000 : 0x8000 | sNoteFreq[melody];
+        }
+        if (bass != HOLD) {
+            REG_SOUND3CNT_H = bass == R ? 0 : 0x6000; /* distant organ, 25% */
+            if (bass != R)
+                REG_SOUND3CNT_X = 0x8000 | sNoteFreq[bass];
+        }
+        next++;
+    }
+
+    /* Leave the square with sweep and the noise channel to the action. */
+    switch (tick) {
+        case 91: case 125: ch1(0x15, 0x5180, 1080); ch4(0x3100, 0x55); break; /* gulps */
+        case 150: ch1(0x00, 0x6580, sNoteFreq[31]); ch4(0x6200, 0x43); break;
+        case 195: ch1(0x4f, 0x46c0, sNoteFreq[34]); break; /* keeling over */
+        case 249: ch1(0x00, 0x5480, sNoteFreq[58]); ch4(0x5100, 0x23); break;
+        case 276: ch1(0x29, 0x7280, 1000); ch4(0x9200, 0x67); break;
+        case 390: case 451: case 520: ch4(0x4300, 0x56); break;
+        case 413: case 478: case 531: case 564: ch1(0x16, 0x3180, 1300); break;
+        case 436: case 502: case 546: case 581: ch1(0x25, 0x4180, 920); break;
+        case 600: ch4(0x5700, 0x36); break; /* ash */
+        case 637: ch4(0x3600, 0x43); break;
+        case 669: ch4(0x2500, 0x25); break;
+        case 699: case 1200: ch1(0x00, 0x4680, sNoteFreq[51]); break;
+        case 780: ch1(0x5f, 0x37c0, sNoteFreq[39]); break;
+        case 1050: ch4(0x8300, 0x45); ch1(0x1c, 0x6180, 1520); break; /* splash */
+        case 1056: ch4(0x4200, 0x33); break;
+        case 1071: case 1086: ch1(0x16, 0x3180, 1580); break;
+    }
+}
+
+void intro_silence(void) {
+    REG_SOUND1CNT_H = 0;
+    REG_SOUND1CNT_X = 0x8000;
+    REG_SOUND4CNT_L = 0;
+    REG_SOUND4CNT_H = 0x8000;
+    music_channels_off();
+    REG_SOUND3CNT_L = 0;
 }

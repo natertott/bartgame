@@ -78,7 +78,7 @@ class Review:
         c=mgba.core.load_path(P.ROM);c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
         write(c,SRAM,b'\xff'*32768)
         for at,data in (records or {}).items():write(c,SRAM+at,data)
-        self.run(c,45)
+        P.run_to_title(c,45)
         return c
 
     def has_continue(self,c):return P.r8(c,B.static_symbol('sTitleHasSave'))!=0

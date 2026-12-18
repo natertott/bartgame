@@ -42,7 +42,7 @@ def main():
  def fresh(sram,start=False):
   c=mgba.core.load_path(P.ROM);c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
   for i,b in enumerate(sram):P.w8(c,0xe000000+i,b)
-  P.run(c,45)
+  P.run_to_title(c,45)
   if start:w32(c,P.sym('gSeedOverride'),0xb4a7);P.press(c,'START',2,4);settle(c,0)
   return c
  def drive(c,key,n,name=None):

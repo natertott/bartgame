@@ -404,6 +404,16 @@ Never illuminate every point at the same instant or cover paths in independent
 random sparkle actors. Budget and stagger the effect; inspect the complete
 animation at native size. Brightness hierarchy must survive grayscale viewing.
 
+## Opening sequence
+
+The king wears the Wizard portrait’s purples with crystal highlights from
+the moths. Keep the Grail, drain surround and striped seed on the same
+gold ramp. The seed carries a small pool of reflected light down the
+brickwork. Let the spores, ash and larvae move independently of the camera.
+For both reveals, keep the Wizard’s hood and staff flame separate from
+nearby candles. Bloom grows into the same five-petalled sprite the player
+controls. Preserve the hard pixel edges during camera moves.
+
 ## Motion
 
 Use economical anticipation, action and recovery. Small sprites need clear

@@ -176,12 +176,23 @@ ART       := $(wildcard art/reboot_*.py) art/reboot_contracts.json tools/build_a
 OBJS := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC_C)) \
         $(patsubst src/%.c,$(BUILD)/%.o,$(SRC_IWRAM)) \
         $(patsubst src/%.s,$(BUILD)/%.o,$(SRC_S)) \
-        $(BUILD)/assets.o
+        $(BUILD)/assets.o $(BUILD)/opening_data.o
 
 .PHONY: all clean assets
 all: $(TARGET).gba
 
-assets: $(GEN)/assets.c
+assets: $(GEN)/assets.c $(GEN)/opening.bin
+
+$(GEN)/opening.bin: tools/build_opening.py $(wildcard art/opening*.py) art/reboot_bloom.py \
+                    art/reboot_folk.py art/ui_font.py art/sewer_final.py art/sewer_final_contracts.py \
+                    art/sewer_concepts_terrain.py art/sewer_v3_fixtures.py art/reboot_contracts.json
+	@mkdir -p $(GEN)
+	$(PYTHON) tools/build_opening.py $@
+
+$(BUILD)/opening_data.o: $(GEN)/opening.bin
+	cd $(GEN) && $(OBJCOPY) -I binary -O elf32-littlearm -B arm \
+	    --set-section-alignment .data=4 --rename-section .data=.rodata,alloc,load,readonly,data,contents \
+	    opening.bin ../opening_data.o
 
 # one run writes both (assets.h last), so a parallel make runs it once
 $(SWING_STAMP):

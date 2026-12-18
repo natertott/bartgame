@@ -10,6 +10,7 @@ symbol, take screenshots.
 Symbols come from build/bartgame.map (the linker map), so a probe never
 hard-codes an address.
 """
+from functools import partial
 import os
 import re
 import sys
@@ -39,6 +40,23 @@ def sym(name):
     return _syms[name]
 
 
+def run_to_title(c, frames, step=None):
+    """Call after reset and any SRAM fixture. Only the opening uses mode 4
+    with BG2. Older ROMs reach the title directly and need no button presses.
+    A zero-frame boot leaves the core untouched for pre-boot fixtures.
+    Pass step(keys, count) to keep input tracing or audio drainage active."""
+    if not frames:
+        return
+    if step is None:
+        step = partial(hold, c)
+    step([], frames)
+    if (r16(c, 0x04000000) & 0x407) == 0x404:
+        for _ in range(3):
+            step(['A'], 2)
+            step([], 2)
+        step([], 30)  # let the normal title fade in
+
+
 def boot(rom=ROM, frames=30, seed=0xB4A7, start=True, finish_draft=True):
     """Boot to the title, pin the run seed, press Start, and wait for the
     sewer. seed=None leaves the title's own roll. start=False stays on the
@@ -50,8 +68,7 @@ def boot(rom=ROM, frames=30, seed=0xB4A7, start=True, finish_draft=True):
     c.set_video_buffer(img)
     c.bg_video = img
     c.reset()
-    for _ in range(frames):
-        c.run_frame()
+    run_to_title(c, frames)
     if not start:
         return c
     if seed is not None:

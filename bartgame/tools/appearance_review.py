@@ -40,7 +40,7 @@ class Review:
         self.c=P.boot(rom=P.ROM,frames=0,start=False)
         for base in (SRAM,PREFS):
             for i in range(12):P.w8(self.c,base+i,0)
-        P.run(self.c,80)
+        P.run_to_title(self.c,80)
         self.check('blank boot has default preferences',self.val('gAppearanceStyle')==0 and self.val('gAppearancePalette')==0)
     def capture(self,name,note):
         P.run(self.c,4)
@@ -108,7 +108,7 @@ class Review:
                 self.check('Options does not write the run save',bytes_at(self.c,SRAM,1024)==before)
                 prefs=bytes_at(self.c,PREFS,12)
                 self.check('independent preferences written',prefs[4:8]==bytes((1,style,palette,0)))
-                self.c.reset();P.run(self.c,80)
+                self.c.reset();P.run_to_title(self.c,80)
                 self.check('preferences survive actual reset',self.val('gAppearanceStyle')==style and self.val('gAppearancePalette')==palette)
                 self.start();self.active_palette(palette)
                 self.capture(prefix+'-intro','Real opening dialogue after New Game, with saved appearance preferences.')
@@ -146,17 +146,17 @@ class Review:
         self.blank_boot();self.open_options();self.set_pair(2,1);P.press(self.c,'A',2,6)
         raw=bytearray(bytes_at(self.c,PREFS,12));raw[6]^=1
         for i,v in enumerate(raw):P.w8(self.c,PREFS+i,v)
-        self.c.reset();P.run(self.c,80)
+        self.c.reset();P.run_to_title(self.c,80)
         self.check('corrupt settings fall back safely',self.val('gAppearanceStyle')==0 and self.val('gAppearancePalette')==0)
     def persistence_with_run(self):
         import save_probe as S
         self.blank_boot();self.open_options();self.set_pair(1,2);P.press(self.c,'A',2,6)
         original=bytes_at(self.c,PREFS,12)
-        self.c.reset();P.run(self.c,80);self.start()
+        self.c.reset();P.run_to_title(self.c,80);self.start()
         version,run=S.save_on_death(self.c)
         self.check('normal death/save keeps existing v2 format',version==2)
         self.check('run save leaves preference bytes untouched',bytes_at(self.c,PREFS,12)==original)
-        self.c.reset();P.run(self.c,80)
+        self.c.reset();P.run_to_title(self.c,80)
         self.capture('title-with-save','Actual title after the normal death/save path; Continue, New Game and Options.')
         self.open_options(with_save=True)
         self.check('saved appearance remains selected with Continue present',self.val('gAppearanceStyle')==1 and self.val('gAppearancePalette')==2)
@@ -166,7 +166,7 @@ class Review:
         P.press(self.c,'UP',2,6);P.press(self.c,'UP',2,6);P.press(self.c,'A',2,100);C.dismiss(self.c)
         self.check('Continue loads actual saved seed',P.r32(self.c,P.sym('gWorld'))==0xB4A7)
         self.check('Continue keeps chosen appearance',self.val('gAppearanceStyle')==2 and self.val('gAppearancePalette')==1)
-        self.c.reset();P.run(self.c,80)
+        self.c.reset();P.run_to_title(self.c,80)
         P.w16(self.c,P.sym('gSeedOverride'),0xCAFE);P.w16(self.c,P.sym('gSeedOverride')+2,0)
         P.press(self.c,'DOWN',2,6);P.press(self.c,'START',2,100)
         for _ in range(1200):

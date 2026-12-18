@@ -98,6 +98,8 @@ typedef u8 bool8;
 
 #define DCNT_MODE0 0x0000
 #define DCNT_MODE3 0x0003
+#define DCNT_MODE4 0x0004
+#define DCNT_PAGE1 0x0010
 #define DCNT_OBJ_1D 0x0040
 #define DCNT_BG0 0x0100
 #define DCNT_BG1 0x0200

@@ -625,7 +625,10 @@ static void title_menu(void) {
 }
 
 static void title_show(void) {
-    REG_DISPCNT = DCNT_BLANK;
+    /* Forced blank would flash white between the two fades. Keep all
+       layers off over a black backdrop while uploading the bitmap. */
+    MEM_PAL_BG[0] = 0;
+    REG_DISPCNT = DCNT_MODE0;
     gAnimTiles = 0;
     /* An old canvas or hero upload could otherwise overwrite the bitmap
        after it is copied, including the low OBJ tiles it covers. */

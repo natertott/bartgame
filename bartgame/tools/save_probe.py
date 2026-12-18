@@ -60,7 +60,7 @@ def continue_record(data, rom):
     c.reset()
     for i,byte in enumerate(data):
         P.w8(c, SRAM+i, byte)
-    P.run(c, 45)
+    P.run_to_title(c, 45)
     P.press(c, 'START', 2, 80)  # Continue is the first title choice
     CP.dismiss(c)
     assert CP.area(c)==0 and CP.gstate(c)==1, 'continued run must wake in Drain'
@@ -144,7 +144,7 @@ def main():
     c=mgba.core.load_path(current_rom); c.bg_video=mgba.image.Image(240,160)
     c.set_video_buffer(c.bg_video); c.reset()
     for i,byte in enumerate(corrupt): P.w8(c,SRAM+i,byte)
-    P.run(c,45)
+    P.run_to_title(c,45)
     P.w16(c,P.sym('gSeedOverride'),0xCC55); P.w16(c,P.sym('gSeedOverride')+2,0)
     P.press(c,'START',2,80); CP.dismiss(c)
     assert P.r32(c,P.sym('gWorld'))==0xCC55, 'corrupt record accepted instead of starting a fresh run'

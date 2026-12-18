@@ -13,6 +13,8 @@ enum { BGM_NONE, BGM_SEWER, BGM_FOREST, BGM_BOSS, BGM_TITLE, BGM_WIN, BGM_COUNT 
 
 void sound_init(void);
 void sound_update(void);
+void intro_sound(int tick);
+void intro_silence(void);
 void sound_vblank(void); /* physical-frame sample clock; installed by sound_init */
 extern volatile u16 gOriginalMusicBgm, gOriginalMusicTrack;
 extern volatile u32 gOriginalMusicSamples, gOriginalMusicLoops, gOriginalMusicDmaOffset;

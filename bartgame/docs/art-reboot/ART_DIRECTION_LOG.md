@@ -2581,3 +2581,22 @@ includes source sheets, matched mGBA views, test results and build hashes.
   budget when extending the set. Cream’s guides still use idle poses at
   runtime. The bestiary and trading-card illustrations retain their
   previous designs.
+
+## The king’s last toast
+
+The requested opening joins the king’s death to Bloom’s arrival. The
+[board redraw](../../../art-review/board-refinement/README.md) anchors
+both ends of the sequence. The palace borrows the Drain’s brass and masonry.
+The Wizard steps out behind the chair, then reappears across the actual
+Drain bridge. The Grail’s glint returns on the seed as the black ash clears.
+
+The [opening artwork](../../art/opening.py) uses a separate set of facial
+poses and hands for the king. Magnified native frames made the first larvae
+hard to distinguish from spores, so the final pass joins their segments
+and darkens the mouths. The striped hull gets a gold rim to stay visible
+against the bars. The final zoom holds long enough for Bloom to turn.
+
+The [mGBA playback check](../../tools/opening_probe.py) compares each
+unfaded image to its source at GBA color depth and checks the fade and
+button sequence. Rendering at build time costs about 10 MB of ROM and
+leaves both bitmap pages available for reuse by the title and gameplay.

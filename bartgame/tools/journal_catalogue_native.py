@@ -28,7 +28,7 @@ def main():
  data=struct.pack('<IHHI',0x324e524a,2,64,77)+((1<<146)-1).to_bytes(20,'little')+((1<<84)-1).to_bytes(12,'little')+bytes(16)
  sram[0x7e40:0x7e80]=data+struct.pack('<I',fnv(data));sram[0x7f00:0x7f0c]=preferences(2,1)
  for i,b in enumerate(sram):P.w8(c,0xe000000+i,b)
- P.run(c,45);w32(c,P.sym('gSeedOverride'),0xb4a7);P.press(c,'START',2,4)
+ P.run_to_title(c,45);w32(c,P.sym('gSeedOverride'),0xb4a7);P.press(c,'START',2,4)
  for _ in range(2200):
   if P.r8(c,P.sym('gTbActive')):P.press(c,'A',2,5)
   else:P.run(c,3)

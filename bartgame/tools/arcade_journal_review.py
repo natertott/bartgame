@@ -99,7 +99,7 @@ class Review:
         if sram:
             for offset,data in sram.items():
                 for i,b in enumerate(data):P.w8(c,SRAM+offset+i,b)
-        P.run(c,45)
+        P.run_to_title(c,45)
         if start:
             w32(c,self.at('gSeedOverride'),seed);P.press(c,'START',2,4)
             ready=None

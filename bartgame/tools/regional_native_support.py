@@ -275,7 +275,7 @@ class NativeRun:
         if 'finish_draft' in inspect.signature(P.boot).parameters:
             options['finish_draft']=False
         self.c = P.boot(**options)
-        self.frames = 30
+        self.frames = self.c.frame_counter
         if seed is not None:
             address = P.sym('gSeedOverride')
             P.w16(self.c, address, seed & 65535)

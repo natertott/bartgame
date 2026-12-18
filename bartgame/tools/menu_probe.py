@@ -111,8 +111,7 @@ def main():
     gilt = P.r16(c, pl + 4)
     items = P.r8(c, pl + 8)
     c.reset()
-    for _ in range(60):
-        c.run_frame()
+    P.run_to_title(c, 60)
     has = P.r8(c, LP.ssym('sTitleHasSave'))
     check('SAVE: after a reset the title knows the file', has == 1, 'has %d' % has)
     P.snap(c, os.path.join(S, 'menu_title.png'))
@@ -126,8 +125,7 @@ def main():
     check('SAVE: the same wood', w2['entry'] == w['entry'] and w2['goal'] == w['goal'] and w2['cells'][0]['gate'] == w['cells'][0]['gate'], '')
     # NEW GAME from the title is still there
     c.reset()
-    for _ in range(60):
-        c.run_frame()
+    P.run_to_title(c, 60)
     P.press(c, 'DOWN', 2, 4)
     P.press(c, 'START', 2, 40)
     for _ in range(60):

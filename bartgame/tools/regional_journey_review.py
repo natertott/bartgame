@@ -655,7 +655,7 @@ class Journey:
         shutil.copy2(self.bundle/'bartgame.gba',rom);c=mgba.core.load_path(str(rom));c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
         for i,value in enumerate(saved):P.w8(c,0x0e000000+i,value)
         self.run.fixtures.append(dict(kind='cold Continue restores exact genuine SRAM bytes',bytes=len(saved),sha256=hashlib.sha256(saved).hexdigest()))
-        self.run.c=c;self.run.keys([],45);self.run.tap('START',6);self.run.settle(0);self.run.dismiss();self.wait_normal()
+        self.run.c=c;P.run_to_title(c,45,self.run.keys);self.run.tap('START',6);self.run.settle(0);self.run.dismiss();self.wait_normal()
         after=self.run.snapshot();self.check('active cross-region courier survives actual save and cold Continue' if q['kind']==6 else 'pending chain survives actual save and cold Continue',self.quest()==q and before['inventory']==after['inventory'] and after['starting_draft']==0 and after['draft']['state']==2,dict(before=before,after=after,quest_before=q,quest_after=self.quest(),sram_sha256=hashlib.sha256(saved).hexdigest()))
         self.run.image('courier-cold-continue')
 
@@ -834,7 +834,7 @@ class Journey:
         c=mgba.core.load_path(str(rom));c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
         for i,value in enumerate(saved):P.w8(c,0x0e000000+i,value)
         self.run.c=c;self.run.fixtures.append(dict(kind='cold boot from exact Earth-victory SRAM',bytes=len(saved),sha256=hashlib.sha256(saved).hexdigest()))
-        self.run.keys([],45);has_save=P.r8(self.c,B.static('sTitleHasSave','game.o'))
+        P.run_to_title(c,45,self.run.keys);has_save=P.r8(self.c,B.static('sTitleHasSave','game.o'))
         self.check('Earth victory retires the finished run on a cold title',has_save==0,dict(title_has_continue=has_save,sram_sha256=hashlib.sha256(saved).hexdigest()))
         self.run.tap('START',8)
         for _ in range(2400):

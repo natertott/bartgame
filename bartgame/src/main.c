@@ -8,6 +8,7 @@
 #include "sound.h"
 #include "text.h"
 #include "game.h"
+#include "opening.h"
 #include "performance.h"
 #include "enemy.h"
 #include "legacy_items.h"
@@ -15,6 +16,7 @@
 int main(void) {
     video_init();
     sound_init();
+    opening_play();
     tiles_init();
     text_init();
     perf_init();

@@ -78,7 +78,7 @@ def leave():
 def done(id):return bool(P.r8(c,H+offsets['completed']+(id>>3))&(1<<(id&7)))
 c=mgba.core.load_path(P.ROM);c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
 for i in range(32768):P.w8(c,0xe000000+i,255)
-P.run(c,45);w32(P.sym('gSeedOverride'),args.seed);P.press(c,'START',2,4)
+P.run_to_title(c,45);w32(P.sym('gSeedOverride'),args.seed);P.press(c,'START',2,4)
 assert settle(0);enter();ck('actual Drain interaction enters annex',site()==0,status());shot('annex')
 ck('draft opens actual modal',desk(0)==1,status());shot('draft-first')
 choices=[]
@@ -262,7 +262,7 @@ if args.suite=='meta':
  leave();desk(4);move_menu(1);P.press(c,'A',4,8);dismiss();ck('Entitlement mode enables through real trophy choice',P.r8(c,H+12)==1,status())
  desk(4);move_menu(2);P.press(c,'A',4,8);ck('Difficulty picker opens',P.r8(c,M+14)==9,status());move_menu(3);P.press(c,'A',4,8);dismiss();ck('Real mode/difficulty choice sets3',P.r8(c,H+10)==3 and P.r8(c,H+12)==1,status())
  before=list(raw(H,16));flags=raw(H+offsets['completed'],32);gilt=P.r16(c,P.sym('gPl')+4);shot('preference-saved')
- c.reset();P.run(c,60);ck('Profile preferences restored after reset',P.r8(c,H+10)==3 and P.r8(c,H+12)==1,dict(before=before,after=list(raw(H,16))))
+ c.reset();P.run_to_title(c,60);ck('Profile preferences restored after reset',P.r8(c,H+10)==3 and P.r8(c,H+12)==1,dict(before=before,after=list(raw(H,16))))
  P.press(c,'START',4,8);assert settle(0);dismiss();ck('Run checkpoint and profile resume together',raw(H+offsets['completed'],32)==flags and P.r8(c,H+offsets['draft_state'])==2 and P.r16(c,P.sym('gPl')+4)==gilt,dict(status=status(),profile=list(raw(H,16))));shot('preference-resumed')
  (O/'meta-powercycle.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,rom_sha256=hashlib.sha256(Path(P.ROM).read_bytes()).hexdigest(),note='Actual trophy/difficulty choices trigger game save. Emulator reset, real Continue, run flags/inventory restored. No SRAM fixture after initial fresh clear.'),indent=2))
  print('META_POWER',sum(x['passed'] for x in checks),len(checks),flush=True)

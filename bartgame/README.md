@@ -14,6 +14,18 @@ for the current sprites, the Drain and both regions. The older release
 downloads below predate these changes. Build the current game with `make`
 in this directory.
 
+## Opening
+
+The 24-second opening plays on boot. Press **A** once to show the **A Skip**
+prompt in the lower right, then press **A** twice more to reach the title.
+Holding A counts once. Returning to the title from Options keeps you there.
+
+The [timeline](art/opening.py) uses the current Bloom, Wizard and Drain art.
+The [builder](tools/build_opening.py) packs 480 frames into the ROM. The
+[player](src/opening.c) alternates two GBA bitmap pages and samples input
+every video frame. After building, run `python3 tools/opening_probe.py` with
+the mGBA Python bindings to check playback, skipping and entry into the Drain.
+
 ## Field Guide Edition
 
 Bloom walks at 1.5 pixels per update. A late sword or roll press during a cut carries into his next action. Each new Forest uses the Focused route profile. Brief arrows mark room exits, and the Wizard can read the current regional seal. At the Drain Trophy Case, **Start → Save expedition** records an unfinished run for Continue.

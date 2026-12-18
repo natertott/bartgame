@@ -186,7 +186,7 @@ class Review(Journey):
             c=mgba.core.load_path(str(rom));c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
             for i,b in enumerate(saved):P.w8(c,0x0e000000+i,b)
             self.run.c=c;self.run.fixtures.append(dict(kind='exact genuine pending-trials SRAM from native journey',path=str(checkpoint),sha256=hashlib.sha256(saved).hexdigest(),source_report_sha256=hashlib.sha256((checkpoint.parent/'report.json').read_bytes()).hexdigest()))
-            self.run.keys([],45);self.run.tap('START',12);self.run.settle(0);self.run.dismiss();self.wait_normal()
+            P.run_to_title(c,45,self.run.keys);self.run.tap('START',12);self.run.settle(0);self.run.dismiss();self.wait_normal()
             self.initial=self.run.snapshot();chain=self.initial['chain']
             self.check('genuine checkpoint continues with original trials still pending',chain['step']==3 and chain['state']==0 and chain['target']==0 and not any(f['won'] or f['claimed'] for f in self.trial_facts()),dict(chain=chain,facts=self.trial_facts()))
         for area in (1,3):

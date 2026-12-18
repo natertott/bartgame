@@ -63,7 +63,7 @@ def main():
     c=mgba.core.load_path(str(Path(args.lab)/'bartgame.gba'))
     c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
     for i,b in enumerate(raw):P.w8(c,S.SRAM+i,b)
-    P.run(c,45);P.press(c,'START',2,80)
+    P.run_to_title(c,45);P.press(c,'START',2,80)
     for _ in range(400):
         if P.r8(c,P.sym('gEnemyPrototypeSpawned')) and not P.r8(c,P.sym('gEnemyPrototypeRequest')):break
         if P.r8(c,P.sym('gTbActive')):P.press(c,'A',2,6)

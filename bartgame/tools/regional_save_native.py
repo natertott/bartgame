@@ -95,7 +95,7 @@ class Review:
         rom=private/'bartgame.gba';shutil.copy2(self.bundle/'bartgame.gba',rom)
         c=mgba.core.load_path(str(rom));c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
         self.write(c,SRAM,sram if sram is not None else b'\xff'*32768)
-        P.run(c,45)
+        P.run_to_title(c,45)
         if start:
             if seed is not None:self.w32(c,P.sym('gSeedOverride'),seed)
             self.press(c,'START',2,6);self.settle(c,0)
