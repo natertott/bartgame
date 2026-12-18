@@ -115,7 +115,6 @@ bool8 IWRAM_CODE actor_feet_box_solid(const Actor* a, int px, int py) {
 /* Move with tile collision, one pixel at a time when blocked, with corner
    assist: a hero caught on the edge of a tile is nudged around it. */
 bool8 IWRAM_CODE actor_move(Actor* a, int speed, int dir) {
-    if(a->kind==AK_ENEMY)speed=handoff_enemy_speed(speed);
     int d8 = dir * 8;
     s32 vx = (speed * SIN(d8)) >> 14;
     s32 vy = -(speed * COS(d8)) >> 14;
@@ -186,7 +185,6 @@ bool8 IWRAM_CODE actor_move(Actor* a, int speed, int dir) {
 }
 
 void actor_move_free(Actor* a, int speed, int dir) {
-    if(a->kind==AK_ENEMY)speed=handoff_enemy_speed(speed);
     int d8 = dir * 8;
     s32 vx = (speed * SIN(d8)) >> 14;
     s32 vy = -(speed * COS(d8)) >> 14;

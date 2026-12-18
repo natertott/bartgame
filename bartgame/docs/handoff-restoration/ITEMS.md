@@ -2,23 +2,49 @@
 
 The runtime uses the original migration vocabulary from `docs/newgame/02`,
 `03`, `05` and `12`, checked against the readable original `src/playerItem/`
-and `include/item.h`. The current Step-and-cut, all current inventory IDs,
-PlayerState layout, old art and existing item behavior remain intact.
+and `include/item.h`. Bloom begins with Sword, Bark Shield and Drain Cap. The
+[shared item catalogue](../items/PLAYER_ITEM_CATALOG.md) lists how to find
+each item and which variants share a Trophy Case page.
 
-`legacy_items.h` records 118 original inventory IDs, including unused source
-slots. Four additional source values0xFC..FF are explicitly **drop values**,
-not inventory IDs: red/blue/green halves and a Beetle spawn. They are handled
-before bitset indexing. The source's food reinterpretations have readable
-names and effect descriptions. A 56-byte extension keeps inventory, skills,
-bottle contents and upgrades independently of the old save record.
+`legacy_items.h` keeps 118 stable inventory IDs, including hidden and retired
+slots. The three old colored-half drop codes (`0xFC` through `0xFE`) are
+retired. Code `0xFF` still spawns a beetle. The golden seal pieces keep their
+own reward codes and quest checks. A 56-byte extension stores inventory,
+skills, bottle contents and upgrades independently of the base save.
+
+On Continue, an equipped Home Ocarina becomes the Drain Cap. The 25
+[retired records](../items/PLAYER_ITEM_CATALOG.md#retired-records), unused
+pickup action and wallet keep their IDs for compatibility. Empty Bottle
+still describes an empty vessel. Glass Bottle is the award that adds one.
+
+An old Butter Bottle becomes empty. A Blue Potion becomes one serving of
+Fresh Milk, preserving its five-heart heal. Both vessels retain their button
+assignments. Continue also clears Dash Attack, Peril Beam, Lucky Shells and
+the seven retired curses. The old shell counter and discovery history remain.
+
+Each region supplies its own Map and Astrolabe through separate chests.
+The Map reveals that region's room layout. The Astrolabe marks points
+of interest. The four tools have individual Trophy Case discoveries.
+Old map and compass discovery IDs resolve to the Forest entries.
+The [Forest chest placement](../../src/world.c) favors an early Map
+and a distant Astrolabe. [Cream placement](../../src/cream_world.c) favors
+the foot of the climb and the first gate. An older run may have opened a
+cache at one of those positions. On Continue the game reopens only a
+missing tool's chest. That chest awards the tool without another card.
+
+When adding a region, append its pair to [the region list](../../src/area_tools.h)
+and the paired IDs and metadata in the journal. Keep the order of existing
+pairs stable. Give each tool a chest in its region, then add those two chest
+paths to `BASE` in [the catalogue generator](../../tools/player_item_catalog.py).
+The generator checks names and order against the region list.
 
 New equipment IDs append after the eight old IDs. Metadata supplies names,
-verbs, tier, prerequisites, category, repeatability and native16px icon frame.
+verbs, tier, prerequisites, category, repeatability and native 16-pixel icon frame.
 The menu, journal, reward generator and HUD consume that same metadata.
-Bottle1 repeat awards fill the next unowned vessel rather than erasing an
-existing bottle's contents. Bag/quiver upgrades stack through three levels.
+Repeated Glass Bottle awards add up to four vessels and preserve existing
+contents. Bag and quiver upgrades stack through three levels.
 
-Restored controls and mechanics:
+## Controls and mechanics
 
 - Boomerang2px/30outbound updates, Magic2.5px/60 with steering; return speed
   ramps, stuns, switches and pickup retrieval. Multipart enemies receive
@@ -30,15 +56,16 @@ Restored controls and mechanics:
 - Pegasus has a16-update windup,3px dash (2.5 Minish), wall bounce and marked
   dash-wall breaks. Mole Mitts dig marked soil/walls with a dig-upgrade speed
   benefit and a distinct digging event hook.
-- Spin charge80 (40 Fast), release34updates (68 Long), circular hit area and
-  sword-level4/6/8 damage; Great Spin widens it. Roll Thrust (the actual source PL_SWORD_THRUST: trained roll slide,4/6 damage), Dash cuts, Rock Breaker,
-  Sword/Peril beams3.5px/update and held-sword Down Thrust are separate skills.
-  The previously approved ordinary sword swing keeps its animation and hitbox.
+- Spin Attack charges in 80 updates, or 40 with Fast Spin. The circular
+  attack lasts 34 updates, or 68 with Long Spin. Great Spin widens it.
+  Roll Attack, Rock Breaker and Down Thrust remain separate skills.
+  Sword Beam fires at full health. Enduring Blade removes this condition.
+  Pegasus Boots still dash and break marked walls.
 - Four Sword clones stage on visible plates while charging and activate on
   release. Up to three mirror movement and pressure; walls/hurt dissolve them.
-- Bottles catch water/fairies, keep two milk servings, drink potions, pour
+- Bottles catch water/fairies, keep two milk servings, hold Red Potion, pour
   water/mineral water on sprouts/ice, consume bottle charms and picolytes.
-  A stored fairy automatically rescues a lethal hit. Home Ocarina warps home.
+  A stored fairy automatically rescues Bloom from a lethal hit.
 - Flippers enable swimming/dive; swimming upgrade speeds it up. R at a marked
   portal changes Minish form, with new8×16 art and root-owned4×4 collision.
 - New visible terrain includes ice inertia, swamp sinking while stationary,
@@ -53,18 +80,26 @@ Restored controls and mechanics:
 Cream climbing, cart/parachute/layers, and the wider interactive-object
 vocabulary are separate additive modules, not aliases for these item enums.
 
-## Revised standard bombs
+## Blightseeds and Remote Blightseeds
 
-The user explicitly replaced the150-update placed fuse. An equipped A/B/L
-press starts charging; release launches once and consumes one seed. Tap≤3
-updates drops at the feet;30updates sends24px;60 sends32px. Holding beyond60
-never increases range. Flight12–20updates starts at hand height and ends at
-floor height. Every travelled pixel checks walls; impact occurs at the last
-safe location. The shared `objects_blast` retains terrain reactions,8enemy
-and4self damage. Two active bombs remain the limit. Room/menu/hurt interrupts
-cancel a held throw without spending ammunition. Remote Bombs remain a
-separate optional command-detonated tool; their landed bombs never auto-fuse.
-Enemy bomb actors keep their own documented timers.
+Press the assigned button to charge, then release to spend one seed. Bloom
+can hold a full charge indefinitely. The two active bomb limit applies to
+both types. A room change, menu or damage cancels the charge at no cost.
+
+| Hold time at 60 updates per second | Updates | Distance in clear space |
+| --- | ---: | ---: |
+| Tap | 1–3 | At Bloom's feet |
+| Half a second | 30 | 24 pixels |
+| One second | 60 | 32 pixels |
+| One and a half seconds | 90 | 48 pixels |
+| Two seconds or longer | 120+ | 64 pixels |
+
+Flight takes 12 to 28 updates. Every pixel along the path is checked,
+including the last pixel before a wall. Standard bombs burst on landing
+or wall impact. Remote bombs wait for another press. Both open cracked
+walls, break light liftables and deal a base 8 HP to enemies. Outgoing
+bonuses apply as usual. Neither hurts or pushes Bloom. Enemy bombs still
+use their own contact checks and can hurt the player.
 
 ## Art and resource rules
 
@@ -82,25 +117,19 @@ surface records **before** building the next room.
 
 ## Verification
 
-- `python tools/handoff_items_review.py` compiles and executes the actual
-  `bomb_throw.c` against a deterministic host room/input fixture:259checks,
-  including all facings, exact ranges/cap, last-safe wall impact, A/L control,
-  cancellation, ammunition/actor exhaustion and remote command detonation.
-- ARM syntax checks pass for `legacy_items.c`, `bomb_throw.c` and `items.c`
-  against the integrated generated asset definitions.
-- Native source art generation validates final hardware-sized indexed pixels.
-  Runtime mGBA evidence is recorded by the integrated review; host tests and
-  source atlases alone do not establish hardware performance or visual quality.
-
-The first integrated mGBA tool pass used only disclosed inventory/ammunition,
-bottle contents and player navigation fixtures. It observed real tool actors,
-damage values, arrow spending, Gust charge, Cape height, and actual bomb damage
-followed by potion healing and bottled-fairy lethal rescue. It also exposed a
-Boots collision-return inversion: a clear movement was mistakenly treated as a
-wall. The condition was corrected in source. Re-run the portable
-`handoff_items_native.py --bundle BUNDLE --out OUT` on the final bundle; the
-initial18/19result is a diagnostic pass, not a claim that the old failing ROM
-was verified.
+- `python3 tools/handoff_items_review.py` compiles the actual throw code
+  with a test room on the host. It checks timing, distance, all directions,
+  every intervening wall distance up to 64 pixels, charge cancellation,
+  ammunition, actor limits and remote detonation.
+- `python3 tools/bomb_throw_native.py --out /tmp/bomb-review` runs the
+  default build in mGBA. It records actual landing and explosion positions,
+  taps, full charges, overholding, wall contact and hostile bomb damage.
+- `python3 tools/item_interactions_native.py` checks damage bonuses on
+  a beetle at the edge of a tap drop, along with other equipment combinations.
+- `python3 tools/handoff_items_native.py --bundle BUNDLE --out OUT` checks
+  real tool actors, ammo use and healing. Bomb Peahats supply the damage
+  for potion and bottled fairy checks. The test sets up inventory, player
+  positioning and a hostile spawn request. It does not write HP.
 
 Arrow Butterfly follows the source `itemBow.c` animation-recovery upgrade,
 not an invented projectile-speed bonus: it shortens cooldown16→8 while keeping

@@ -353,22 +353,8 @@ def _plate(down=False):
     return im, 'forest_obj_stone'
 
 
-def _lantern(phase=0, censer=False, lit=True):
+def _lantern(phase=0):
     im, d = canvas()
-    if censer:
-        _contact(d, 2, 13, 14)
-        d.polygon([(2,9),(13,9),(12,12),(9,14),(10,15),(5,15),(6,14),(3,12)], fill=1)
-        d.line([(3,10),(12,10)], fill=13)
-        d.line([(4,11),(6,12),(9,12),(11,11)], fill=11)
-        d.line([(6,14),(9,14)], fill=11)
-        if lit:
-            d.polygon([(6,10),(4,7),(6,4),(7,1+phase%2),(9,5),(11,7),(10,10)], fill=12)
-            d.polygon([(6,9),(6,6),(8,3+phase%2),(9,7),(9,9)], fill=14)
-            d.line([(7,8),(7,6)], fill=15)
-        else:
-            d.line([(5,9),(10,9)], fill=3)
-            d.point((7,9), fill=11)
-        return im, 'forest_obj_stone'
     TREASURE.stamp(im,0,0,"""
         ..1111111111....
         .1dbddccbba1....
@@ -511,7 +497,8 @@ def paint_tile(name, phase=0, variant=1):
     if name in ('myst_switch','myst_switch_down'):
         return _plate(name.endswith('_down'))
     if name in ('torch','torch_lit'):
-        return _lantern(phase, censer=True, lit=name.endswith('_lit'))
+        from reboot_terrain import censer
+        return censer(name.endswith('_lit'), phase), 'forest_obj_stone'
     if name == 'lantern_post':
         return _lantern(phase)
     if name == 'blight_crystal':

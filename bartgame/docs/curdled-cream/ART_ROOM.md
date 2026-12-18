@@ -82,6 +82,15 @@ buffer. Enemy clear state, chests, caches and healing use the new area state.
 collision, current profile or VRAM. The map receives the same profile formulas,
 feature coordinates and actual exits as the live room.
 
+## Summit combat
+
+Each Pacci opening has a fixed deadline and a 12 HP damage limit. The
+32 HP Wyrm raises its neck to aim a counter between openings. Step out of
+its lane, then move back into position for another cast. The third trial
+guard protects its front even as it recovers. Dodge the lunge and flank it.
+Walk down through the trial stairs to leave. Knockback alone keeps Bloom
+inside the trial.
+
 ## Verification and evidence
 
 Run `python tools/cream_room_review.py --out <directory> --seeds 256` after the

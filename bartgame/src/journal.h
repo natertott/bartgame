@@ -11,11 +11,15 @@ enum {
     JI_GILT_BIG, JI_BOMB_PICKUP, JI_ARROW1, JI_ARROW5, JI_ARROW10,
     JI_GRAIL, JI_HEALING_PETAL, JI_BASE_COUNT,
     JI_LEGACY_BASE = JI_BASE_COUNT, JI_LEGACY_END = JI_LEGACY_BASE + 118,
-    JI_GOLD_FLOW = JI_LEGACY_END, JI_GOLD_LEFT, JI_GOLD_MIDDLE, JI_GOLD_RIGHT, JI_COUNT
+    JI_GOLD_FLOW = JI_LEGACY_END, JI_GOLD_LEFT, JI_GOLD_MIDDLE, JI_GOLD_RIGHT,
+    JI_CREAM_MAP, JI_CREAM_ASTROLABE, JI_COUNT
 };
 #define JOURNAL_BASE_ENEMY_COUNT 9
 #define JOURNAL_ENEMY_COUNT 84
-#define JOURNAL_ITEM_BYTES 20u
+/* The first 160 IDs precede the creature bits on disk. Extra discoveries
+   use the reserved tail of the same record, keeping old offsets intact. */
+#define JOURNAL_BASE_ITEM_BYTES 20u
+#define JOURNAL_ITEM_BYTES (JI_COUNT <= 8 * JOURNAL_BASE_ITEM_BYTES ? JOURNAL_BASE_ITEM_BYTES : (JI_COUNT + 7u) / 8u)
 #define JOURNAL_ENEMY_BYTES 12u
 #define JOURNAL_SRAM_OFFSET 0x7E40u
 #define JOURNAL_SLOT_BYTES 64u
@@ -58,6 +62,10 @@ int journal_enemies_found(void);
 int journal_list_count(int page);
 int journal_list_id(int page,int index);
 int journal_list_found(int page);
+/* Query visible item IDs returned by journal_list_id(0, index). A grouped
+   page can be seen even when its representative raw ID is still unseen. */
+bool8 journal_page_seen(int id);
+bool8 journal_page_entry(int id, JournalEntry* out);
 /* Caller-owned metadata remains valid while other entries are queried.
    Page0=items, page1=enemies; this also describes undiscovered entries, so
    presentation must separately check journal_*_seen before displaying it. */

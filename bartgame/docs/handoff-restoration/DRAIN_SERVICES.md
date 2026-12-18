@@ -32,7 +32,8 @@ at the counter to trade a matching card. Speak to the Wizard for the three
 Forest trials. Press A at the Trophy Case to see discoveries and use Start
 there for optional challenge mode or run difficulty.
 
-Starting gifts still appear during a new run. Each region handles its own
+Bloom starts with a sword, a shield and the Drain Cap. After the directions
+close, the player has control immediately. Each region handles its own
 traders, quests and seals. Continue grants a pending reward from an older
 paid stay directly. The old service coordinates are ordinary room terrain.
 

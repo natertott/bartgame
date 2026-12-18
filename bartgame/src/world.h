@@ -41,7 +41,7 @@ enum { MP_MOUTH, MP_NPC, MP_CHEST, MP_RELIC, MP_SHRINE, MP_COUNT };
 typedef struct {
     u8 gate[4];
     u8 opened;   /* bit per side: a lock, crack or web that is open now */
-    u8 role, role_arg;
+    u8 role, role_arg; /* ROLE_NPC_TORCH uses one lit bit per Gardener censer. */
     u8 stage;
     u8 arch;
     u8 density;

@@ -1,5 +1,6 @@
 /* BARTGAME: the game state machine, areas, room transitions, chests,
    spawning a room's monsters. */
+#include "area_tools.h"
 #include "gba.h"
 #include "video.h"
 #include "util.h"
@@ -55,7 +56,6 @@ extern u16 items_sheet_tile(void);
 #endif
 
 GameState gGame;
-u8 gStartingDraft; /* opening choices are new-run state, never a Continue fixture */
 u32 gSeedOverride; /* probes set this before pressing Start */
 #if BART_FOREST_VARIANT >= 31
 u8 gForestReviewEnabled;
@@ -92,25 +92,17 @@ static const char* const sKeyItemText[4] = {
 /* --------------------------------------------------------- darkness -- */
 /* The gardener's rooms are dark: a window of light around the hero that
    grows with every censer lit and flares while the lamp swings. */
-static u8 sDark,sDimActive;
+static u8 sDark;
 
 static void dark_off(void) {
     sDark = 0;
-    sDimActive=0;
     REG_DISPCNT &= ~(DCNT_WIN0 | DCNT_OBJWIN);
     REG_BLDCNT = 0;
     REG_BLDY = 0;
 }
 
 static void dark_update(void) {
-    if (!sDark) {
-        int dim=handoff_visual_dim();
-        if(dim) {
-            sDimActive=1;REG_DISPCNT=(REG_DISPCNT&~DCNT_WIN0)|DCNT_OBJWIN;
-            REG_WINOUT=0x1f3f;REG_BLDCNT=0x00c0|0x0016;REG_BLDY=dim;
-        } else if(sDimActive){sDimActive=0;REG_DISPCNT&=~DCNT_OBJWIN;REG_BLDCNT=REG_BLDY=0;}
-        return;
-    }
+    if (!sDark) return;
     int unlit = room_torches_unlit();
     if (unlit == 0) {
         dark_off();
@@ -432,14 +424,12 @@ static void give_chest(Cell* c) {
                     textbox_open("You found the " INK_HIGH "Thorn Bow" INK_BASE "!|Twenty arrows with it. Loose one with its button. The dead drop more; the Peddler sells them.");
                     break;
                 case CHEST_MAP:
-                    gPl.items2 |= ITEM2_MAP;
-                    player_item_get(0, F_ICON32_MAP);
-                    textbox_open("You found the " INK_HIGH "Map of the Wood" INK_BASE "!|Every chamber is drawn on it now. Look at it from the pause menu.");
+                    if (!area_tool_collect(AREA_FOREST, AREA_TOOL_MAP))
+                        textbox_open("The Forest Map is already in your Pack.");
                     break;
                 case CHEST_ASTROLABE:
-                    gPl.items2 |= ITEM2_ASTROLABE;
-                    player_item_get(0, F_ICON32_ASTROLABE);
-                    textbox_open("You found the " INK_HIGH "Astrolabe" INK_BASE "!|Brass that remembers. The map shows chests, the Heart and what bars the ways.");
+                    if (!area_tool_collect(AREA_FOREST, AREA_TOOL_ASTROLABE))
+                        textbox_open("The Forest Astrolabe is already in your Pack.");
                     break;
                 case CHEST_HEART_CONTAINER:
                     gPl.hp_max += 8;
@@ -571,7 +561,7 @@ static void check_exits(void) {
 }
 
 /* ------------------------------------------------------------ title -- */
-static u8 sTitlePhase;
+static u8 sTitlePhase, sReplacePrompt;
 static u32 sTitleSeed;
 static u8 sDiedFlag;
 
@@ -582,7 +572,7 @@ static Canvas sOptionsHeader, sOptionsStyle, sOptionsColors, sOptionsPreview, sO
 /* Bitmap modes reserve OBJ tiles 0..511 for framebuffer space. The title
    borrows the HUD's high tiles for one 64x32 transparent text sprite. */
 #define TITLE_TEXT_TILE OBJ_TILE_HUD_ICONS
-static u32 sTitleTextPixels[8 * 4 * 8] ALIGN4;
+static u32 sTitleTextPixels[8 * 4 * 8] EWRAM_BSS ALIGN4;
 
 static void title_line(int row, const char* text) {
     Canvas* canvas = &sTitleMenu;
@@ -618,9 +608,15 @@ static void title_text_draw(int y) {
 static void title_menu(void) {
     int row = 0;
     vwf_clear(&sTitleMenu, 0);
-    if (sTitleHasSave) title_line(row++, "Continue");
-    title_line(row++, "New Game");
-    title_line(row, "Options");
+    if (sReplacePrompt) {
+        title_line(0, "Overwrite?");
+        title_line(1, "Cancel");
+        title_line(2, "New game");
+    } else {
+        if (sTitleHasSave) title_line(row++, "Continue");
+        title_line(row++, "New Game");
+        title_line(row, "Options");
+    }
     vwf_flush(&sTitleMenu, FALSE);
 }
 
@@ -639,6 +635,7 @@ static void title_show(void) {
     oam_clear();
     bg0_clear();
     sTitleHasSave = save_exists();
+    sReplacePrompt = 0;
     sTitleCursor = 0;
     gTitleOptions = 0;
     vwf_canvas_obj(&sTitleMenu, sTitleTextPixels, TITLE_TEXT_TILE, 8, 4);
@@ -767,8 +764,7 @@ static void start_run(u32 seed) {
     gGame.kills = 0;
     world_generate_tuned(seed, &world_profiles[WORLD_FOCUSED]);
     player_new_game();
-    legacy_items_new_run();legacy_items_seed_owned();handoff_new_run(seed);cream_runtime_new_run(seed);regional_content_new_run();handoff_resume_regional(FALSE);run_profile_write();
-    gStartingDraft=1;
+    legacy_items_new_run();handoff_new_run(seed);cream_runtime_new_run(seed);regional_content_new_run();handoff_resume_regional(FALSE);run_profile_write();
     title_restore_world();
     gAnimTiles = 1;
     bg0_clear();
@@ -777,7 +773,6 @@ static void start_run(u32 seed) {
     /* Review-only ROM: ordinary generated forest, isolated test encounters.
        This branch is absent from the normal game and its random roster. */
     load_forest(gWorld.entry, SIDE_S);
-    gStartingDraft=0;
     gPl.items=ITEM_SWORD|ITEM_BOMBS|ITEM_LAMP|ITEM_CLOAK|ITEM_GAUNTLET|ITEM_SHIELD;
     gPl.items2=ITEM2_BOW|ITEM2_MAP;
     gPl.bombs=20;gPl.arrows=50;
@@ -799,7 +794,6 @@ static void start_run(u32 seed) {
 
 /* a saved run wakes in the drain with everything it had */
 static void continue_run(void) {
-    gStartingDraft=0;
     if (!save_load()) {
         start_run(sTitleSeed >> 4);
         return;
@@ -813,12 +807,17 @@ static void continue_run(void) {
     fade_start(0, 1);
     video_show(DCNT_BG0 | DCNT_BG1 | DCNT_BG2 | DCNT_OBJ);
     bgm_play(BGM_SEWER);
-    if (handoff_claim_inn_reward()) {
-        save_write();
+    bool8 recovered = save_recovered();
+    bool8 reward = handoff_claim_inn_reward();
+    if (reward) save_write();
+    if (recovered)
+        textbox_open("Damaged save recovered. Check your gear and progress before leaving the Drain.");
+    else if (gWorld.cells[gWorld.goal].flags & CF_CLEARED)
+        textbox_open("The Heart is still. Return to its clearing and take the Grail.");
+    else if (reward)
         textbox_open("You wake in the drain again. The wood remembers what you opened.|Your pending reward is in your satchel.");
-    } else {
+    else
         textbox_open("You wake in the drain again. The wood remembers what you opened, and so do you.");
-    }
 }
 
 static void update_title(void) {
@@ -828,6 +827,25 @@ static void update_title(void) {
         return;
     }
     sTitleSeed = sTitleSeed * 1103515245u + 12345u + gFrame;
+    if (sReplacePrompt) {
+        title_text_draw(118);
+        if (gKeysDown & (KEY_B | KEY_START | KEY_A)) {
+            bool8 confirmed = !(gKeysDown & KEY_B) && sTitleCursor == 2;
+            sReplacePrompt = 0;
+            sTitleCursor = 1;
+            title_menu();
+            if (confirmed) {
+                sTitlePhase = 1;
+                fade_start(16, 2);
+            }
+            sfx_play(SFX_MENU);
+        } else if (gKeysDown & (KEY_UP | KEY_DOWN)) {
+            sTitleCursor = 3 - sTitleCursor;
+            title_menu();
+            sfx_play(SFX_MENU);
+        }
+        return;
+    }
     if (sTitlePhase == 0 && (gKeysDown & (KEY_UP | KEY_DOWN))) {
         sTitleCursor = (sTitleCursor + ((gKeysDown & KEY_DOWN) ? 1 : choices - 1)) % choices;
         title_menu();
@@ -835,6 +853,12 @@ static void update_title(void) {
     }
     title_text_draw(118);
     if (sTitlePhase == 0 && (gKeysDown & (KEY_START | KEY_A))) {
+        if (sTitleHasSave && sTitleCursor == 1) {
+            sReplacePrompt = 1;
+            title_menu();
+            sfx_play(SFX_MENU);
+            return;
+        }
         if (sTitleCursor == choices - 1) {
             options_open();
             sfx_play(SFX_MENU);
@@ -957,6 +981,56 @@ static void route_cue(int world_x,int world_y,int facing) {
     if(facing==FACE_N&&gOamCount>before)gOam[gOamCount-1].attr1|=ATTR1_VFLIP;
 }
 
+/* Guide one flame at a time, including when the entire row is beyond
+   the camera. The nearest unfinished bowl is also the next useful hint. */
+static void draw_objective_hud(void) {
+    int count = 0, lit = 0, nearest = 0x7fff, goal_x = 0, goal_y = 0;
+    if (gGame.area == AREA_FOREST && gWorld.cells[gGame.cell].role == ROLE_NPC_TORCH &&
+        !(gWorld.cells[gGame.cell].flags & CF_QUEST_DONE))
+        count = gSpots.torch_count;
+    else if (gGame.area == AREA_MYST && myst_kind() == MK_TORCHES && !myst_done())
+        count = 3;
+    else if (gGame.area == AREA_HANDOFF && handoff_current_kind() == HS_TORCHES)
+        count = 3;
+    for (int i = 0; i < count; i++) {
+        int x, y;
+        bool8 cold;
+        if (gGame.area == AREA_HANDOFF) {
+            cold = handoff_censer_cold(i, &x, &y);
+        } else {
+            if (gGame.area == AREA_MYST)
+                myst_censer_pos(i, &x, &y);
+            else {
+                x = gSpots.torches[i].x;
+                y = gSpots.torches[i].y;
+            }
+            cold = room_type(x, y) == TT_TORCH;
+        }
+        if (!cold) {
+            lit++;
+            continue;
+        }
+        x = x * 16 + 8;
+        y = y * 16 + 8;
+        int distance = ABS(x - PX(gPlayer->x)) + ABS(y - PX(gPlayer->y));
+        if (distance < nearest) {
+            nearest = distance;
+            goal_x = x;
+            goal_y = y - 14;
+        }
+    }
+    hud_draw(lit, count);
+    if (!count || gGame.state != GS_PLAY || textbox_active()) return;
+    if (lit == count && gGame.area == AREA_FOREST) {
+        /* Keep the turn-in visible even after leaving and coming back. */
+        goal_x = gSpots.npc.x * 16 + 8;
+        goal_y = gSpots.npc.y * 16 - 18;
+    } else if (lit == count) {
+        return;
+    }
+    route_cue(goal_x, goal_y - ((gFrame >> 4) & 1), FACE_S);
+}
+
 static void draw_route_cues(void) {
     if(gGame.state!=GS_PLAY||!sRouteCueFrames||textbox_active())return;
     if(gGame.area==AREA_FOREST) {
@@ -1010,12 +1084,12 @@ static void draw_world(void) {
     if (!gForestReviewEnabled) {
 #endif
         PERF_CALL(PF_HUD,textbox_draw()); /* UI first in OAM: between sprites the order rules */
-        PERF_CALL(PF_HUD,hud_draw());
+        PERF_CALL(PF_HUD,draw_objective_hud());
         PERF_CALL(PF_HUD,draw_route_cues());
 #if BART_FOREST_VARIANT >= 31
     }
 #endif
-    if (sDark||sDimActive)
+    if (sDark)
         dark_spare(gOamCount);
     PERF_CALL(PF_GLITTER_FRONT,ambient_draw(TRUE));
     PERF_CALL(PF_FOLK_FRONT,npcs_draw_front());
@@ -1082,10 +1156,7 @@ static void update_play(void) {
         draw_world();
         return;
     }
-    if(gStartingDraft) {
-        if(gHandoffState.draft_state==HDRAFT_DONE)gStartingDraft=0;
-        else if(handoff_starting_draft())return;
-    }
+    if (handoff_show_reward()) { draw_world(); return; }
     if ((gKeysDown & KEY_SELECT) && gPlayer->state == PS_NORMAL && card_traders_try_open()) return;
     /* Facing an actual Forest quest giver wins over a nearby annex's broad
        A radius. The annex is still available at its mouth. */
@@ -1253,7 +1324,7 @@ void game_update(void) {
             break;
         case GS_ARCADE:
             arcade_update();
-            if (gGame.state==GS_PLAY) {
+            if (gGame.state==GS_PLAY && !handoff_menu_active()) {
                 oam_clear();
                 draw_world();
             }

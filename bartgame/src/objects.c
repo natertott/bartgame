@@ -211,6 +211,7 @@ static void proj_update(Actor* a) {
             }
             a->dir = facing_to_dir(gPlayer->facing);
             a->speed = Q8(3.0);
+            a->damage = handoff_outgoing_damage(a->damage);
             a->v[0] = 1;
             a->timer = 0;
         } else if (actors_combat_overlap(a, gPlayer, COMBAT_CONTACT_DEPTH) && player_is_vulnerable()) {
@@ -506,7 +507,7 @@ Actor* thrown_spawn(int kind, int px, int py, int facing) {
     a->speed = Q8(2.5);
     a->z = Q16(24);
     a->zvel = Q16(0.5);
-    a->damage = (kind == CARRY_ROCK || kind == CARRY_BOULDER) ? 4 : 2;
+    a->damage = handoff_outgoing_damage((kind == CARRY_ROCK || kind == CARRY_BOULDER) ? 4 : 2);
     a->hitbox = HB_SMALL;
     a->flags = AF_FLYING;
     a->prio = 1;
@@ -557,11 +558,12 @@ static void thrown_update(Actor* a) {
     }
 }
 
-/* The blast: a 40x40 box. Hurts enemies for 8, the player for 4, and
-   opens cracked walls whose tile touches the box. */
+/* Bloom's 40x40 blast affects terrain and enemies only. Hostile
+   explosions still call player_hurt through the enemy contact code. */
 void objects_blast(int px,int py) {
     Actor origin={0};origin.x=Q16(px);origin.y=Q16(py);
     int x0 = px - 20, y0 = py - 24, x1 = px + 20, y1 = py + 16;
+    int damage = handoff_outgoing_damage(8);
     int i, tx, ty;
     Actor* fx = fx_spawn(FX_BLAST, px, py - 8);
     (void)fx;
@@ -570,12 +572,10 @@ void objects_blast(int px,int py) {
         Actor* e = &gActors[i];
         if (e->kind != AK_ENEMY)
             continue;
-        bool8 parts=legacy_enemy_owns(e->type)&&legacy_enemy_hit_parts(e,x0,y0,x1,y1,LE_HIT_BOMB,8,actor_dir_to(&origin,e));
+        bool8 parts=legacy_enemy_owns(e->type)&&legacy_enemy_hit_parts(e,x0,y0,x1,y1,LE_HIT_BOMB,damage,actor_dir_to(&origin,e));
         if (!parts && actor_box_overlap(e, x0, y0, x1, y1))
-            legacy_item_hit(e,LE_HIT_BOMB,8,actor_dir_to(&origin,e),Q8(2.0));
+            legacy_item_hit(e,LE_HIT_BOMB,damage,actor_dir_to(&origin,e),Q8(2.0));
     }
-    if (actor_box_overlap(gPlayer, x0, y0, x1, y1))
-        player_hurt(4, actor_dir_to(&origin,gPlayer));
     for (ty = (y0 >> 4); ty <= (y1 >> 4); ty++)
         for (tx = (x0 >> 4); tx <= (x1 >> 4); tx++) {
             if (room_type(tx, ty) == TT_CRACK)

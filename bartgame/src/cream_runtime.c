@@ -1,5 +1,6 @@
 /* The Curdled Cream has its own directed graph, geometry and persistence.
    The Forest World and its three mandatory trials are never repurposed. */
+#include "area_tools.h"
 #include "cream_runtime.h"
 #include "cream_room.h"
 #include "game.h"
@@ -65,6 +66,17 @@ void cream_runtime_new_run(u32 seed) {
     gCreamProgress.node=gCreamNode=gCreamWorld.entry_node;
     cream_room_reset_progress();
 }
+/* Only the local Astrolabe reveals treasures and progression markers.
+   A chart alone gives terrain. Residents and springs still need a visit. */
+u8 cream_map_content(int node) {
+    int flags=gCreamWorld.content[node];
+    if (!(gCreamProgress.visited & (1u<<cream_cell(node))))
+        flags &= ~(CC_CONTENT_NPC|CC_CONTENT_HEAL|CC_CONTENT_ENEMIES);
+    if (!area_tool_owned(AREA_CREAM, AREA_TOOL_ASTROLABE))
+        flags &= ~(CC_CONTENT_BOSS|CC_CONTENT_MISSION|CC_CONTENT_CHEST|CC_CONTENT_CACHE);
+    return flags;
+}
+
 u8 cream_runtime_tokens(void) {
     return world_tokens_cream_mask();
 }
@@ -143,7 +155,7 @@ void cream_runtime_claim_trial(int site) {
         legacy_item_grant(LI_ROCS_CAPE,1);
         player_auto_equip(EQ_CLOAK);
         legacy_item_grant(LI_PACCI_CANE,1);
-        textbox_open("The Petal Cloak crosses gaps.|Use the Pacci Cane on the peak beast's head. Climb its back and strike the core.");
+        textbox_open("The Petal Cloak crosses gaps.|Face the peak beast. Hit its head with the Pacci Cane, climb its back and strike the core.|When it rises, dodge its fire. Turn it over again with the cane.");
     }
 }
 
@@ -372,6 +384,13 @@ bool8 cream_runtime_interact(void) {
         }
     }
     if((p->content&CC_CONTENT_CHEST)&&!bit_get(gCreamProgress.chests,node)&&near_spot(p->chest,28)) {
+        for (int kind=0;kind<AREA_TOOL_COUNT;kind++) if (node==gCreamToolNodes[kind]) {
+            if (!area_tool_collect(AREA_CREAM,kind)) return FALSE;
+            bit_set(gCreamProgress.chests,node);
+            cream_room_set_chest_open(node,TRUE);
+            sfx_play(SFX_CHEST);
+            return TRUE;
+        }
         int choices[]={LI_BOOMERANG,LI_GUST_JAR,LI_MOLE_MITTS,LI_PEGASUS_BOOTS,LI_FLIPPERS,LI_POWER_BRACELETS,LI_BOW,LI_HEART_PIECE};
         int item=choices[hash32(gCreamProgress.seed,node*19)%8];
         bit_set(gCreamProgress.chests,node);cream_room_set_chest_open(node,TRUE);legacy_item_grant(item,1);

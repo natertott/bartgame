@@ -117,8 +117,6 @@ bool8 legacy_enemy_owns(int type) {return type>=LEGACY_ENEMY_BASE && type<LEGACY
 static int family(const Actor* e) {return gLegacyEnemyDefs[e->type-LEGACY_ENEMY_BASE].family;}
 static void pose(Actor* e,int p) {e->frame=p*4+e->facing;e->hflip=0;}
 static void begin(Actor* e,int state,int ticks,int p) {
-    if((gLegacyEnemyDefs[e->type-LEGACY_ENEMY_BASE].roles&LE_ROLE_RANGED)&&
-       (state==ST_ROAM||state==ST_RECOVER))ticks=handoff_enemy_fire_delay(ticks);
     e->state=state;e->timer=ticks;pose(e,p);
 }
 static bool8 elapsed(Actor* e) {if(e->timer) --e->timer;return !e->timer;}
@@ -431,21 +429,25 @@ static void knight_strike(Actor* e,int f) {
 
 static void knight_ai(Actor* e,int f) {
     int form=legacy_enemy_def(e->type)->form;
+    bool8 armored=f==LF_DARKNUT;
     if(e->state==ST_TELL) {
         pose(e,LP_TELL);
-        if(elapsed(e)) begin(e,ST_ATTACK,f==LF_DARKNUT?14:18,LP_ATTACK);
+        if(elapsed(e)) begin(e,ST_ATTACK,armored?14:18,LP_ATTACK);
     } else if(e->state==ST_ATTACK) {
-        pose(e,LP_ATTACK);move(e,f==LF_DARKNUT?96:192,facing_to_dir(e->facing));
+        /* The short south blade needs a real step into the committed lane.
+           Keep the same painted edge for contact, even while lunging. */
+        pose(e,LP_ATTACK);move(e,armored?352:192,facing_to_dir(e->facing));
         knight_strike(e,f);
-        if(elapsed(e)) begin(e,ST_RECOVER,form>=2?24:40,LP_RECOVER);
+        if(elapsed(e)) begin(e,ST_RECOVER,form>=2?24:armored?48:40,LP_RECOVER);
     } else if(e->state==ST_RECOVER) {
         pose(e,LP_RECOVER);if(elapsed(e)) {aim(e);begin(e,ST_ROAM,40,LP_IDLE);}
     } else {
         if((e->timer&15)==0) aim(e);
         if(!move(e,e->speed,e->dir)) e->dir=(e->dir+8)&31;
         walk_pose(e);elapsed(e);
-        if(actor_dist2(e,gPlayer)<(f==LF_SPEAR_MOBLIN?42*42:34*34)) {
-            e->dir=cardinal(e);face_dir(e);begin(e,ST_TELL,f==LF_DARKNUT?18-form*2:32,LP_TELL);
+        int dx=ABS(PX(gPlayer->x)-PX(e->x)),dy=ABS(PX(gPlayer->y)-PX(e->y));
+        if(armored ? MAX(dx,dy)<=32 && MIN(dx,dy)<=6 : actor_dist2(e,gPlayer)<42*42) {
+            e->dir=cardinal(e);face_dir(e);begin(e,ST_TELL,armored?24-form*2:32,LP_TELL);
         } else if(f==LF_DARKNUT && form>=2 && gPl.sword_active && actor_dist2(e,gPlayer)<60*60) {
             move(e,256,(toward(e)+8)&31);pose(e,LP_TELL);
         }
@@ -770,19 +772,40 @@ int legacy_enemy_platform_height(int px,int py) {
     else if(dx < -11 || dx > 11)return -1;
     return 16;
 }
+enum { WYRM_OPEN_TICKS=210, WYRM_OPEN_DAMAGE=12, WYRM_COUNTER_TICKS=42 };
 static void gleerok_ai(Actor* e) {
     if(e->state==ST_EXPOSED) {
         /* Support is queried by player physics BEFORE gravity and sword
            bounds. The AI must never change displayed z after hit testing. */
-        pose(e,LP_RECOVER);
-        if(elapsed(e)) {e->v[0]=0;begin(e,ST_RECOVER,60,LP_IDLE);}
-    } else if(e->state==ST_TELL) {
-        pose(e,LP_TELL);if(elapsed(e)) {begin(e,ST_ATTACK,36,LP_ATTACK);gleerok_breath(e,e->dir,320);gleerok_breath(e,(e->dir+2)&31,288);gleerok_breath(e,(e->dir-2)&31,288);}
+        pose(e,e->timer<=24 && (e->timer&4)?LP_HURT:LP_RECOVER);
+        if(elapsed(e)) {
+            /* The raised neck points down the counter's lane. Keep contact
+               harmless until Bloom has had time to dismount and step aside. */
+            e->v[0]=0;
+            pose(e,LP_IDLE);
+            gleerok_aim(e);
+            begin(e,ST_RECOVER,WYRM_COUNTER_TICKS,LP_TELL);
+        }
+    } else if(e->state==ST_TELL || e->state==ST_RECOVER) {
+        pose(e,LP_TELL);
+        if(elapsed(e)) {
+            e->flags|=AF_HURTS;
+            begin(e,ST_ATTACK,36,LP_ATTACK);
+            gleerok_breath(e,e->dir,320);
+            gleerok_breath(e,(e->dir+2)&31,288);
+            gleerok_breath(e,(e->dir-2)&31,288);
+        }
     } else if(e->state==ST_ATTACK) {pose(e,LP_ATTACK);if(elapsed(e)) begin(e,ST_ROAM,90,LP_IDLE);}
-    else if(e->state==ST_RECOVER) {pose(e,LP_IDLE);if(elapsed(e)) {e->flags|=AF_HURTS;begin(e,ST_ROAM,90,LP_IDLE);}}
     else {
         if((e->timer&31)==0) gleerok_aim(e);
-        move(e,96,e->dir);walk_pose(e);if(elapsed(e)) {gleerok_aim(e);begin(e,ST_TELL,32,LP_TELL);}
+        move(e,96,e->dir);
+        /* Keep a casting lane above the head and space to stand on the
+           back, inside the summit floor at tiles (4,2)..(28,11). */
+        if(gGame.area==AREA_CREAM) {
+            e->x=CLAMP(e->x,Q16(96),Q16(432));
+            e->y=CLAMP(e->y,Q16(112),Q16(176));
+        }
+        walk_pose(e);if(elapsed(e)) {gleerok_aim(e);begin(e,ST_TELL,32,LP_TELL);}
     }
 }
 
@@ -949,8 +972,10 @@ bool8 legacy_enemy_accept_hit(Actor* e,int kind,int* damage,int from_dir) {
         if(front && kind!=LE_HIT_BOMB && e->state!=ST_RECOVER) return blocked(e);
         break;
     case LF_DARKNUT:
-        if(front && kind!=LE_HIT_BOMB && e->state!=ST_RECOVER) {
-            if(kind==LE_HIT_PACCI) {begin(e,ST_RECOVER,24,LP_RECOVER);return FALSE;}
+        /* A missed cut leaves the sides open, but the breastplate stays
+           forward. A deliberate Pacci stun still drops that protection. */
+        if(front && kind!=LE_HIT_BOMB && !e->v[1]) {
+            if(kind==LE_HIT_PACCI) {e->v[1]=24;begin(e,ST_RECOVER,24,LP_RECOVER);return FALSE;}
             return blocked(e);
         }
         if(kind==LE_HIT_BOOMERANG) {if(!front) e->v[1]=30;return FALSE;}
@@ -1074,6 +1099,7 @@ bool8 legacy_enemy_accept_hit(Actor* e,int kind,int* damage,int from_dir) {
 bool8 legacy_enemy_contact(Actor* e) {
     int f=family(e),ticks=0;
     if(e->v[1] || e->state==ST_CARRY || e->state==ST_CURL) return TRUE;
+    if(f==LF_DARKNUT && e->state==ST_RECOVER) return TRUE;
     if(e->state==ST_RECOVER || e->state==ST_EXPOSED) return FALSE;
     if(f==LF_BEETLE && e->state!=ST_CAPTURE) {
         legacy_player_status_apply(LPS_SLOW,180);e->flags&=~AF_HURTS;begin(e,ST_CAPTURE,180,LP_ATTACK);sfx_play(SFX_BUMP);return TRUE;
@@ -1152,7 +1178,13 @@ static void part_hurt(Actor* e,int damage,int from_dir) {
     e->hp-=damage;e->iframes=18;e->kb_timer=0;
     fx_spawn(FX_SPARK,PX(e->x),PX(e->y)-8);sfx_play(e->flags&AF_BOSS?SFX_BOSS_HIT:SFX_HIT);
     if(e->hp<=0) enemy_kill(e);
-    else {begin(e,ST_RAGE,120,LP_ATTACK);e->dir=(from_dir+8)&31;}
+    else if(family(e)==LF_GLEEROK) {
+        /* A hit spends the flip's remaining budget. Never replace the
+           original exposure deadline with the segmented enemies' rage. */
+        e->v[2]+=damage;
+        if(e->v[2]>=WYRM_OPEN_DAMAGE)e->timer=MIN(e->timer,12);
+        pose(e,LP_HURT);
+    } else {begin(e,ST_RAGE,120,LP_ATTACK);e->dir=(from_dir+8)&31;}
 }
 static bool8 hit_parts(Actor* e,const PartStrike* strike,int kind,int damage,int from_dir) {
     int f=family(e),x,y,r,i,n;
@@ -1176,7 +1208,9 @@ static bool8 hit_parts(Actor* e,const PartStrike* strike,int kind,int damage,int
     if(f==LF_GLEEROK && e->state!=ST_EXPOSED) {
         gleerok_head(e,&x,&y);
         if(part_overlap(strike,x,y,8,10)) {
-            if(kind==LE_HIT_PACCI && front_hit(e,from_dir)) {expose(e,210);sfx_play(SFX_SECRET);}
+            if(kind==LE_HIT_PACCI && e->state!=ST_RECOVER && front_hit(e,from_dir)) {
+                e->v[2]=0;expose(e,WYRM_OPEN_TICKS);sfx_play(SFX_SECRET);
+            }
             else blocked(e);
             return TRUE;
         }
@@ -1187,8 +1221,7 @@ static bool8 hit_parts(Actor* e,const PartStrike* strike,int kind,int damage,int
         if(part_overlap(strike,x,y,7,8)) {
             const Actor* source=strike->sword_source?strike->sword_source:gPlayer;
             if((kind==LE_HIT_SWORD&&PX(source->z)>=12)||kind==LE_HIT_ARROW||kind==LE_HIT_BEAM||kind==LE_HIT_BOMB) {
-                int hp=e->hp;part_hurt(e,damage,from_dir);
-                if(e->kind==AK_ENEMY) {e->state=ST_EXPOSED;e->timer=MIN(210,e->timer+30);if(hp!=e->hp) pose(e,LP_HURT);}
+                part_hurt(e,MIN(damage,WYRM_OPEN_DAMAGE-e->v[2]),from_dir);
             } else blocked(e);
             return TRUE;
         }
@@ -1334,6 +1367,7 @@ bool8 legacy_projectile_update(Actor* p) {
         bool8 shield=contact && gPl.shield_up && front_hit(gPlayer,p->dir);
         if((type==LPR_STONE||type==LPR_BONE) && (shield||player_sword_hits_actor(p))) {
             p->dir=facing_to_dir(gPlayer->facing);p->speed=768;p->v[0]=1;p->timer=90;
+            p->damage=handoff_outgoing_damage(p->damage);
             fx_spawn(FX_CLANG,px,py-PX(p->z)-6);sfx_play(SFX_BUMP);return TRUE;
         }
         if(shield && type!=LPR_WIND) {fx_spawn(FX_CLANG,px,py-6);actor_free(p);return TRUE;}

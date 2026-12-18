@@ -4,6 +4,8 @@
 Explicit fixtures choose the title seed and position Bloom at routes, drops,
 and live trade or combat approaches. Isolated regional cases request the
 normal room-load path. Drop rarity coverage uses a logged PRNG fixture.
+The isolated bridge case restores health once after earning its 15 defeats
+so the deliberate pre-trade fall cannot end the run before crossing.
 Collection, trade, damage, rewards and checkpoint outcomes come from the ROM.
 """
 
@@ -415,6 +417,9 @@ class CardReview(Review):
             self.shot(c, 'peddler-wrong-offer')
         self.choose_card(c, requested)
         self.press(c, 'A', 2, 10)
+        # The menu closes before room_render() returns and commits the sale.
+        # Wait for the transaction flag, never issue a second confirm.
+        self.seen_frames(c, 60, lambda: self.progress(c)['completed'] & (1 << trader))
         after = self.progress(c)
         expected = before['counts'].copy()
         expected[requested] -= 1
@@ -463,8 +468,13 @@ class CardReview(Review):
                 if not self.actor_byte(c, enemy['index'], 'iframes'):
                     self.shot(c, 'golden-encounter')
                     photographed = True
+            # Clear escorts inside the next sword approach. Repeatedly
+            # targeting only the Rope leaves Bloom exposed on the flank.
+            escorts = [foe for foe in self.actors(c, 2)
+                       if foe['index'] != enemy['index'] and foe['hp'] > 0
+                       and abs(foe['x'] - enemy['x']) + abs(foe['y'] - enemy['y']) <= 72]
             final_attack_wallet = self.wallet(c)
-            self.ordinary_attack(c, enemy, turn)
+            self.ordinary_attack(c, escorts[0] if escorts else enemy, turn)
         self.check('the marked golden encounter is visible on the native battlefield', photographed)
         self.check('the golden foe uses high native movement speed', max(speeds, default=0) >= 320,
                    dict(speed_q8_8=sorted(speeds)))
@@ -482,12 +492,37 @@ class CardReview(Review):
         P.run(c, 45)
         self.check('a defeated golden encounter never respawns on revisit', not marked())
 
+    def prize_state(self, c):
+        return dict(inventory=self.raw(c, P.sym('gLegacyInventory'), self.abi.size('LegacyInventory')).hex(),
+                    gold=P.r8(c, self.address('HandoffState', 'gold_owned')),
+                    food=P.r32(c, self.address('HandoffState', 'food_mask')),
+                    wallet=self.wallet(c), hearts=self.hearts(c))
+
+    def enter_field_door(self, c):
+        self.normal(c)
+        x, y = self.spot(c, 'door')
+        self.nav(c, x, y + 10)
+        self.press(c, 'A', 2, 11)
+        self.settle(c, 4)
+
+    def leave_field_door(self, c, area):
+        self.settle(c)
+        self.normal(c)
+        self.nav(c, 264, 351, 2)
+        self.press(c, 'DOWN', 11, 5)
+        self.settle(c, area)
+
     def run_red_bridge(self):
         c = self.start('red-bridge', seed=self.args.seed)
         red = next(plan for plan in self.plans(c) if plan['fusion_color'] == 2)
         self.loot_card(c, TRADER_REQUESTS[3], loot_roll(TRADER_REQUESTS[3]), {self.forest_boss(c)})
         self.forest_kills(c, 15, {self.forest_boss(c)})
         self.plan_room(c, red)
+        hp = self.address('PlayerState', 'hp')
+        max_hp = P.r16(c, self.address('PlayerState', 'hp_max'))
+        self.fixtures.append(dict(kind='start the bridge test at full health',
+                                  before=P.r16(c, hp), after=max_hp))
+        P.w16(c, hp, max_hp)
         spots = P.sym('gRegionalSpots')
         x, y, width, height = self.raw(c, spots + self.spot_fields['mechanism_rect'], 4)
         self.check('the Rind Collector shares a live room with a physical red island',
@@ -510,10 +545,18 @@ class CardReview(Review):
                     if actor['type'] == 22 and (actor['x'], actor['y']) == reward_position]
 
         def cross_bridge():
-            self.normal(c)
-            self.nav(c, bridge_x, bank_y)
-            P.hold(c, 'UP', 22)
-            P.run(c, 4)
+            # Only retry a fall on an open bridge. Walking into the gap
+            # before the trade costs real health.
+            for attempt in range(3 if P.r8(c, flags) & 4 else 1):
+                if attempt:
+                    P.run(c, 30)
+                self.normal(c)
+                self.nav(c, bridge_x, bank_y)
+                P.hold(c, 'UP', 22)
+                P.run(c, 4)
+                assert C.area(c) == red['area'] and P.r16(c, hp) > 0, self.state(c)
+                if P.actor(c, 0)['state'] != 4 or P.player_pos(c)[1] // 16 == y + 2:
+                    break
             return P.player_pos(c)
 
         locked = bridge_tile()
@@ -527,23 +570,41 @@ class CardReview(Review):
                    dict(before=locked, after=bridge_tile()))
         self.shot(c, 'red-bridge-after-trade')
 
+        unpaid = self.prize_state(c)
+        cards = sum(self.progress(c)['counts'])
         after = cross_bridge()
-        prize = rewards()
-        self.check('walking across the bridge spawns one real island reward',
-                   after[1] // 16 == y + 2 and island_claimed() and len(prize) == 1,
-                   dict(position=after, rewards=prize))
+        prize = self.prize_state(c)
+        self.check('walking onto the island credits the prize without a trip to the distant cache',
+                   after[1] // 16 == y + 2 and island_claimed() and not rewards() and unpaid != prize,
+                   dict(position=after, before=unpaid, after=prize))
+        self.check('the crossing awards one event card', sum(self.progress(c)['counts']) == cards + 1)
+        if self.args.seed == 4:
+            receipt = boundary.text_message(c)
+            level = P.r8(c, self.address('LegacyInventory', 'sword_level'))
+            self.check('the crossing receipt matches the Red Sword upgrade',
+                       'Red Sword' in receipt and level == 2 and unpaid['inventory'] != prize['inventory'],
+                       dict(receipt=receipt, sword_level=level))
+            P.run(c, 70)
         self.shot(c, 'red-island-reward')
-        self.normal(c)
-        self.nav(c, *reward_position)
-        self.check('Bloom collects the real island reward', self.seen_frames(c, 60, lambda: not rewards()))
         self.settle(c)
 
+        if self.args.seed == 4:
+            self.enter_field_door(c)
+            self.leave_field_door(c, red['area'])
+            self.check('the local censer door preserves the credited prize',
+                       self.prize_state(c) == prize and island_claimed(), prize)
         self.load_room(c, 0, 0)
+        saved = self.trophy_save(c)
+        c = self.start('cold-red-bridge', saved)
+        self.check('the crossing prize and flag survive cold Continue',
+                   self.prize_state(c) == prize and island_claimed(), self.prize_state(c))
         self.plan_room(c, red)
         self.check('the spent card keeps the bridge open on revisit', P.r8(c, flags) & 4 and bridge_tile() != locked)
         again = cross_bridge()
-        self.check('a second island crossing cannot spawn another reward',
-                   again[1] // 16 == y + 2 and island_claimed() and not rewards(), again)
+        self.check('a second island crossing cannot pay another reward or card',
+                   again[1] // 16 == y + 2 and island_claimed() and not rewards()
+                   and self.prize_state(c) == prize and sum(self.progress(c)['counts']) == cards + 1,
+                   dict(position=again, prize=self.prize_state(c), cards=self.progress(c)['counts']))
 
     def run_cards(self):
         c = self.start('card-run', seed=self.args.seed)
@@ -638,10 +699,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--seed', type=lambda value: int(value, 0), default=0xb4a7)
+    parser.add_argument('--seed', type=lambda value: int(value, 0),
+                        help='Default 4 for the optional bridge or 0xb4a7 for the card survey.')
     parser.add_argument('--red-bridge', action='store_true',
                         help='Verify the Rind Collector bridge and reward for a seed with a field island.')
     args = parser.parse_args()
+    if args.seed is None:
+        args.seed = 4 if args.red_bridge else 0xb4a7
     review = CardReview(args)
     error = None
     try:

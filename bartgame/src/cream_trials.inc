@@ -3,7 +3,7 @@
 enum {
  CREAM_TRIAL_LEFT=8, CREAM_TRIAL_RIGHT=23, CREAM_TRIAL_GATE_Y=13,
  CREAM_TRIAL_PLATE_Y=16, CREAM_TRIAL_CLUE_Y=19, CREAM_TRIAL_WAVES=3,
- CREAM_TRIAL_SIGILS=4
+ CREAM_TRIAL_SIGNAL_Y=16, CREAM_TRIAL_SIGILS=4
 };
 static const u8 sCreamTrialOrder[][CREAM_TRIAL_SIGILS]={
  {0,2,1,3},{1,3,0,2},{2,0,3,1},{3,1,2,0},
@@ -22,8 +22,8 @@ static int cream_trial_index(void) {
 static void cream_trial_hint(void) {
  static const char*const clues[CREAM_TRIAL_COUNT]={
   "The tablet shows four seals. Read it left to right. Step on the matching floor plates.|Gold holds your place. A wrong seal resets the row.",
-  "Three wicks track three fights. A flicker marks the active wave. Defeat every foe to light it and open the shutter.",
-  "The guard plants his feet before he swings. Bait the cut, step aside, then strike his back while he recovers.",
+  "Three battles. Watch the sword banners. Each victory earns a gold check. Win all three to open the shutter.",
+  "His breastplate turns your blade. When he plants his feet, sidestep the lunge. Cut his flank while he recovers.",
  };
  int trial=cream_trial_index();
  const char* message=finished()?
@@ -35,7 +35,7 @@ static void cream_trial_signal(int completed) {
  for(int i=0;i<CREAM_TRIAL_WAVES;i++) {
   int mark=i<completed?MT_MYST_CREAM_SIGNAL_LIT:
            i==completed?MT_MYST_CREAM_SIGNAL_ACTIVE:MT_MYST_CREAM_SIGNAL_OFF;
-  room_change_overlay(12+i*4,14,mark);
+  room_change_overlay(12+i*4,CREAM_TRIAL_SIGNAL_Y,mark);
  }
 }
 
@@ -73,13 +73,13 @@ static void cream_trial_build(void) {
   room_set_overlay(16,CREAM_TRIAL_CLUE_Y,MT_MYST_CREAM_TABLET);
   if(trial==1) {
    for(int i=0;i<CREAM_TRIAL_WAVES;i++)
-    room_set_overlay(12+i*4,14,complete?MT_MYST_CREAM_SIGNAL_LIT:i?MT_MYST_CREAM_SIGNAL_OFF:MT_MYST_CREAM_SIGNAL_ACTIVE);
+    room_set_overlay(12+i*4,CREAM_TRIAL_SIGNAL_Y,complete?MT_MYST_CREAM_SIGNAL_LIT:i?MT_MYST_CREAM_SIGNAL_OFF:MT_MYST_CREAM_SIGNAL_ACTIVE);
    if(!complete)gHandoffState.wave[s.site]=1;
   } else {
    /* Two wide turns around the columns leave room to bait the guard's cut. */
    room_set(10,17,MT_CAVE_WALL);
    room_set(22,17,MT_CAVE_WALL);
-   room_set_overlay(16,14,complete?MT_MYST_CREAM_SIGNAL_LIT:MT_MYST_CREAM_SIGNAL_ACTIVE);
+   room_set_overlay(16,CREAM_TRIAL_SIGNAL_Y,complete?MT_MYST_CREAM_SIGNAL_LIT:MT_MYST_CREAM_SIGNAL_ACTIVE);
   }
  }
 }
@@ -140,7 +140,7 @@ static void cream_trial_encounter(int trial) {
  }
  if(s.clean!=needed || gHandoffState.remaining[s.site] || enemies_alive())return;
  if(trial==2) {
-  room_change_overlay(16,14,MT_MYST_CREAM_SIGNAL_LIT);
+  room_change_overlay(16,CREAM_TRIAL_SIGNAL_Y,MT_MYST_CREAM_SIGNAL_LIT);
   cream_trial_complete();
   return;
  }

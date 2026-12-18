@@ -2,7 +2,7 @@
 """Keep the original Drain wizard, frog shop and cabinet accessible in mGBA.
 
 Fresh private SRAM and the deterministic title seed are the only fixtures.
-Opening gifts, walking across the existing bridge, facing, A/B interactions,
+Walking across the existing bridge, facing, A/B interactions,
 shop dismissal and cabinet tabs use actual inputs. No player position, health,
 inventory, camera, actors, terrain, completion, menus or pixels are assigned.
 """
@@ -42,7 +42,7 @@ def main():
         route += [(248,270),(248,142),(x,142),(x,y)]
         return all(walk(*point) for point in route)
     def stat(name,obj):return P.r8(r.c,B.static(name,obj))
-    check('real three-round opening completed',r.snapshot()['draft']['state']==r.abi['enum_draft_done'])
+    check('ordinary Drain ready for interaction',r.opening_ready(r.snapshot()))
     ok=front(72,116);r.tap('A',20)
     check('original frog market has a natural dry approach',ok,r.snapshot())
     check('original Peddler shop opens independently of new Exchange',stat('sShopActive','text.o')==1 and stat('sDlgState','npc.o')==2 and not r.snapshot()['service_menu']['active'],r.snapshot())

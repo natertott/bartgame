@@ -5,6 +5,7 @@
 #include "game.h"
 #include "handoff_events.h"
 #include "journal.h"
+#include "legacy_items.h"
 #include "room.h"
 #include "sound.h"
 #include "text.h"
@@ -72,8 +73,10 @@ static Exhibit exhibit(int id) {
         result = (Exhibit){card->name, card->description, NO_ENTRY, id, card->rarity, 0, 0, TRUE};
     } else {
         JournalEntry entry;
-        bool8 found = gArcadePage == TAB_ITEMS ? journal_item_seen(id) : journal_enemy_seen(id);
-        if (found && journal_entry(gArcadePage - TAB_ITEMS, id, &entry))
+        bool8 found = gArcadePage == TAB_ITEMS
+                    ? journal_page_seen(id) && journal_page_entry(id, &entry)
+                    : journal_enemy_seen(id) && journal_entry(1, id, &entry);
+        if (found)
             result = (Exhibit){entry.name, entry.description, entry.sheet, entry.frame,
                                entry.palette, entry.hp, entry.damage, TRUE};
     }
@@ -299,8 +302,15 @@ static const char* next_note_line(const char* text, int* length) {
 
 static void draw_notes(const Exhibit* selected) {
     Canvas note, plaque;
+    bool8 set = gArcadePage == TAB_ITEMS && selected->found &&
+                (gArcadeEntry == JI_GOLD_FLOW || gArcadeEntry == JI_LEGACY_BASE + LI_EARTH_ELEMENT);
     bg0_canvas(&plaque, 2, 12, 8, 3);
     centered(&plaque, 0, 5, 64, status(selected), GOLD);
+    if (set) {
+        char count[] = "0 of 4";
+        for (int i=0;i<4;i++) count[0] += journal_item_seen(gArcadeEntry+i);
+        centered(&plaque, 0, 14, 64, count, IVORY);
+    }
     if (gArcadePage == TAB_CARDS && selected->found) {
         char value[12];
         vwf_num(value, trading_card_count(gArcadeEntry), 0);
@@ -314,6 +324,18 @@ static void draw_notes(const Exhibit* selected) {
     vwf_block(&note, 2, 3, TEXT_WIDTH, NOTE_PITCH, selected->name ? selected->name : "Sealed exhibit", IVORY, 2);
     const char* words = selected->notes;
     int y = 31;
+    if (set) {
+        static const char* const labels[2][4] = {
+            {"Earth", "Fire", "Water", "Wind"}, {"Flow", "Left", "Middle", "Right"}
+        };
+        for (int i=0;i<4;i++) {
+            int x = 3 + (i%2)*66, row = 20 + (i/2)*11;
+            bool8 seen = journal_item_seen(gArcadeEntry+i);
+            vwf_text(&note, x, row, seen ? "+" : "-", seen ? GOLD : MUTED);
+            vwf_text(&note, x+10, row, labels[gArcadeEntry==JI_GOLD_FLOW][i], seen ? IVORY : MUTED);
+        }
+        y = 46;
+    }
     if (gArcadePage == TAB_CREATURES && selected->found) {
         if (selected->hp == 255) vwf_text(&note, 2, y, "Special defenses", GOLD);
         else {

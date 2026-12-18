@@ -236,16 +236,51 @@ def gate(kind='crack',phase=0):
 
 
 def censer(lit=False,phase=0):
+    # Lifted handles, a hollow spark and an ivory rim are the fire puzzle's
+    # silhouette. Keep the same geometry in both sprite and tile palettes.
+    cold = (
+        '.......ff.......',
+        '......f11f......',
+        '.....f1..1f.....',
+        '.f....f11f....f.',
+        '1f1....ff....1f1',
+        '1ea1111111111ae1',
+        '1efe1aa11aa1efe1',
+    )
+    flame = (
+        '......e.........' if phase & 1 else '........e.......',
+        '.....eefee.e....' if phase & 1 else '.....e.efe......',
+        '....eefffee.....' if phase & 1 else '......effee.e...',
+        '.f...eefffee..f.',
+        '1f1.eefffffee1f1',
+        '1ea1efffffffeae1',
+        '1efeeeffffeeefe1',
+    )
+    bowl = (
+        '.1feffeeeefefe1.',
+        '..1ecaaeaaace1..',
+        '...1ee1ff1ee1...',
+        '....1aeffea1....',
+        '.....11ee11.....',
+        '....1afeeea1....',
+        '...1feeeecca1...',
+        '...1aaaaaaaa1...',
+        '....11111111....',
+    )
+    im,_=canvas()
+    im.putdata([int(c,16) for row in ((flame if lit else cold)+bowl) for c in row.replace('.','0')])
+    return im
+
+
+def decorative_lamp(phase):
     im,d=canvas()
     d.ellipse((2,13,13,15),fill=1);d.line([(7,8),(7,13)],fill=5,width=3)
     d.rectangle((4,13,11,14),fill=12)
     d.polygon([(1,5),(14,5),(12,9),(9,11),(5,10),(2,8)],fill=1)
     d.line([(2,5),(13,5)],fill=15);d.line([(3,7),(5,9),(11,9),(13,7)],fill=12)
-    if lit:
-        d.polygon([(5,4),(6,2),(7,3),(8,0),(9,2),(11,3),(10,4)],fill=14)
-        d.line([(7,4),(8,2),(9,4)],fill=15)
-        if phase%2:d.point((6,1),fill=15)
-    else:d.line([(6,4),(7,3),(9,4)],fill=5)
+    d.polygon([(5,4),(6,2),(7,3),(8,0),(9,2),(11,3),(10,4)],fill=14)
+    d.line([(7,4),(8,2),(9,4)],fill=15)
+    if phase%2:d.point((6,1),fill=15)
     return im
 
 
@@ -534,7 +569,7 @@ def sw_art(name,phase=0):
         for x in (4,8,12):d.line([(x,1),(x,14)],fill=3)
         return im,'drain'
     if suffix in ('torch_lit','candles','lantern'):
-        im=censer(True,phase)
+        im=decorative_lamp(phase)
         return im,'stone'
     if suffix in ('banner_teal','banner_red'):
         im,d=canvas();d.rectangle((2,0,13,13),fill=9 if suffix.endswith('teal') else 12);d.polygon([(2,13),(7,15),(13,13)],fill=9 if suffix.endswith('teal') else 12);d.line([(2,0),(13,0)],fill=14);d.line([(7,3),(7,10)],fill=15)

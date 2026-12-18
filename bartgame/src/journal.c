@@ -31,7 +31,7 @@ typedef struct {
     u32 magic;
     u16 version, size;
     u32 generation;
-    u8 items[JOURNAL_ITEM_BYTES], enemies[JOURNAL_ENEMY_BYTES];
+    u8 items[JOURNAL_BASE_ITEM_BYTES], enemies[JOURNAL_ENEMY_BYTES];
     u8 reserved[16];
     u32 sum;
 } JournalRecord;
@@ -46,36 +46,46 @@ typedef char JournalRecordIs64[(sizeof(JournalRecord)==JOURNAL_SLOT_BYTES)?1:-1]
 typedef char JournalRecordV1Is32[(sizeof(JournalRecordV1)==JOURNAL_V1_SLOT_BYTES)?1:-1];
 typedef char JournalBeforeV1[(JOURNAL_SRAM_END<=JOURNAL_V1_SRAM_OFFSET)?1:-1];
 typedef char JournalBeforePreferences[(JOURNAL_V1_SRAM_OFFSET+2*JOURNAL_V1_SLOT_BYTES<=APPEARANCE_SRAM_OFFSET)?1:-1];
-typedef char JournalItemsFit[(JI_COUNT<=8*JOURNAL_ITEM_BYTES && JI_LEGACY_BASE+LI_COUNT==JI_LEGACY_END)?1:-1];
+enum { EXTRA_ITEM_BYTES = JOURNAL_ITEM_BYTES - JOURNAL_BASE_ITEM_BYTES };
+_Static_assert(EXTRA_ITEM_BYTES <= sizeof(((JournalRecord*)0)->reserved), "Out of journal space");
+_Static_assert(JI_LEGACY_BASE+LI_COUNT==JI_LEGACY_END, "Legacy journal IDs must match inventory");
 typedef char JournalEnemiesMatchBuild[(EN_COUNT==JOURNAL_ENEMY_COUNT && EN_EXISTING_COUNT==JOURNAL_BASE_ENEMY_COUNT && EN_COUNT<=8*JOURNAL_ENEMY_BYTES)?1:-1];
 
 #define ENTRY(n,d,s,f,p) { n,d,s,f,p,0,0 }
 static const JournalEntry sItems[JI_BASE_COUNT] = {
-    [JI_SWORD] = ENTRY("Sword", "A hopeful little blade. Deals 2 HP per hit. Cuts bushes and bats seeds back.", SHEET_ICON32,F_ICON32_SWORD,PAL_OBJ_IRON),
+    [JI_SWORD] = ENTRY("Sword", "Cut bushes and bat seeds back. Red and Blue upgrades raise spin damage to 6 and 8 HP.", SHEET_ICON32,F_ICON32_SWORD,PAL_OBJ_IRON),
     [JI_SHIELD] = ENTRY("Bark Shield", "Hold it toward a threat. Blocks frontal bites and seeds. Your back stays exposed.", SHEET_ICON32,F_ICON32_SHIELD,PAL_OBJ_GEAR),
-    [JI_SHIELD_UPGRADED] = ENTRY("Gilded Shield", "Green wood and gold trim. Uses the same frontal guard as the Bark Shield.", SHEET_ICON32,F_ICON32_SHIELD_UPGRADED,PAL_OBJ_GEAR),
-    [JI_BOMBS] = ENTRY("Blightseeds", "Hold then release to throw; a tap drops. Bursts on ground impact, opens cracked walls and deals 8 HP.", SHEET_ICON32,F_ICON32_BOMBS,PAL_OBJ_BLIGHT),
+    [JI_SHIELD_UPGRADED] = ENTRY("Mirror Shield", "The polished shield reflects hostile shots and beams.", SHEET_ICON32,F_ICON32_SHIELD_UPGRADED,PAL_OBJ_GEAR),
+    [JI_BOMBS] = ENTRY("Blightseeds", "Tap to drop. Hold two seconds to throw four tiles. Cracks walls. Deals 8 HP to foes and spares you.", SHEET_ICON32,F_ICON32_BOMBS,PAL_OBJ_BLIGHT),
     [JI_LAMP] = ENTRY("Grail Lamp", "Burns webs and thorns; lights censers. Fire strips mummy wrappings and harms susceptible creatures.", SHEET_ICON32,F_ICON32_LAMP,PAL_OBJ_GEAR),
     [JI_CLOAK] = ENTRY("Petal Cloak", "Use while moving to leap a gap. Land on safe ground beyond the hole.", SHEET_ICON32,F_ICON32_CLOAK,PAL_OBJ_BUGS),
-    [JI_GAUNTLET] = ENTRY("Root Gauntlet", "Worn, not equipped. Press R beside a boulder to lift it; throw it for 4 HP.", SHEET_ICON32,F_ICON32_GAUNTLET,PAL_OBJ_GEAR),
+    [JI_GAUNTLET] = ENTRY("Root Gauntlet", "Press R to lift boulders or pull heavy levers. Push heavy blocks without a copy.", SHEET_ICON32,F_ICON32_GAUNTLET,PAL_OBJ_GEAR),
     [JI_BOW] = ENTRY("Thorn Bow", "Fires along your facing. Each arrow costs one shot and deals 2 enemy HP.", SHEET_ICON32,F_ICON32_BOW,PAL_OBJ_GEAR),
     [JI_HUBCAP] = ENTRY("Drain Cap", "Equip and use it to return to the Drain. The way home waits beneath your feet.", SHEET_ICON32,F_ICON32_HUBCAP,PAL_OBJ_IRON),
-    [JI_MAP] = ENTRY("Map of the Wood", "Reveals every room's shape on the map. Discover features to learn their marks.", SHEET_ICON32,F_ICON32_MAP,PAL_OBJ_GEAR),
-    [JI_ASTROLABE] = ENTRY("Astrolabe", "Adds chests, the Heart and barriers to the map. Brass remembers the hidden ways.", SHEET_ICON32,F_ICON32_ASTROLABE,PAL_OBJ_GEAR),
+    [JI_MAP] = ENTRY("Forest Map", "Reveals every room of the Blighted Forest. Look for its Astrolabe to see treasures.", SHEET_ICON32,F_ICON32_MAP,PAL_OBJ_GEAR),
+    [JI_ASTROLABE] = ENTRY("Forest Astrolabe", "Marks chests, the Heart and barriers in known rooms of the Blighted Forest.", SHEET_ICON32,F_ICON32_ASTROLABE,PAL_OBJ_GEAR),
     [JI_RELIC] = ENTRY("The Relic", "A precious thing from another chamber. Return it to the Weeping Nun.", SHEET_ICON32,F_ICON32_RELIC,PAL_OBJ_GEAR),
     [JI_HEART_PIECE] = ENTRY("Piece of Heart", "Four quarters grow one whole heart. A little life is still worth finding.", SHEET_ICON32,F_ICON32_HEART_PIECE,PAL_OBJ_HERO),
     [JI_HEART_CONTAINER] = ENTRY("Heart Container", "Adds one heart to maximum health. One whole player heart holds 8 HP.", SHEET_ICON32,F_ICON32_HEART_CONTAINER,PAL_OBJ_HERO),
     [JI_KEY] = ENTRY("Small Key", "Walk into a locked door to spend one key. A large keyhole shows its purpose.", SHEET_ICON32,F_ICON32_KEY,PAL_OBJ_GEAR),
     [JI_HEART] = ENTRY("Heart", "A loose heart restores 8 HP: one whole player heart. Gather it by touch or sword.", SHEET_PICK32,F_PICK32_HEART,PAL_OBJ_HERO),
-    [JI_GILT] = ENTRY("Gilt", "A little glimmer worth one gilt. Spend it at the frog's market in the Drain.", SHEET_PICK32,F_PICK32_GILT,PAL_OBJ_GEAR),
+    [JI_GILT] = ENTRY("Gilt", "Find 1, 10, 20, 50, 100 or 200 gilt. Carry up to 999. Spend it at the frog's market.", SHEET_PICK32,F_PICK32_GILT,PAL_OBJ_GEAR),
     [JI_GILT_BIG] = ENTRY("Purse of Gilt", "A dropped purse holds 10 gilt. Larger chest rewards may hold more. Carry up to 999.", SHEET_ICON32,F_ICON32_GILT_BIG,PAL_OBJ_GEAR),
-    [JI_BOMB_PICKUP] = ENTRY("Blightseed Refill", "A dropped refill adds three seeds if you own blightseeds. A larger bag holds more.", SHEET_PICK32,F_PICK32_BOMB_PICKUP,PAL_OBJ_BLIGHT),
-    [JI_ARROW1] = ENTRY("Arrow", "Adds one shot for the Thorn Bow. Walls stop arrows. Upgrade the quiver to carry more.", SHEET_PICK32,F_PICK32_ARROW1,PAL_OBJ_IRON),
-    [JI_ARROW5] = ENTRY("Five Arrows", "A small tied bundle adds five shots. A larger quiver holds more.", SHEET_PICK32,F_PICK32_ARROW5,PAL_OBJ_IRON),
-    [JI_ARROW10] = ENTRY("Ten Arrows", "A full bundle adds ten shots. The frog sells these once you have a bow.", SHEET_PICK32,F_PICK32_ARROW10,PAL_OBJ_IRON),
+    [JI_BOMB_PICKUP] = ENTRY("Blightseed Refill", "Drops refill 3 seeds. The Peddler sells 5 for 25 gilt. You need a seed bag.", SHEET_PICK32,F_PICK32_BOMB_PICKUP,PAL_OBJ_BLIGHT),
+    [JI_ARROW1] = ENTRY("Arrow", "Collect 1, 5 or 10 shots for the Thorn Bow. Upgrade your quiver to carry more.", SHEET_PICK32,F_PICK32_ARROW1,PAL_OBJ_IRON),
+    [JI_ARROW5] = ENTRY("5 Arrows", "A small tied bundle adds five shots. A larger quiver holds more.", SHEET_PICK32,F_PICK32_ARROW5,PAL_OBJ_IRON),
+    [JI_ARROW10] = ENTRY("10 Arrows", "A full bundle adds ten shots. The frog sells these once you have a bow.", SHEET_PICK32,F_PICK32_ARROW10,PAL_OBJ_IRON),
     [JI_GRAIL] = ENTRY("The Grail", "The Heart releases this when it falls. Claim the Grail to finish the journey.", SHEET_PICK32,F_PICK32_GRAIL,PAL_OBJ_GEAR),
     [JI_HEALING_PETAL] = ENTRY("Healing Petal", "The frog's preserved snack restores two hearts.", SHEET_ITEMS,F_ITEMS_HEART,PAL_OBJ_HERO),
 };
+/* Additional explorable regions append a Map and an Astrolabe together.
+   Their order matches the saved region bits and the pairs in area_tools.h. */
+static const JournalEntry sRegionalItems[] = {
+    ENTRY("Cream Map", "Reveals every terrace in Curdled Cream. Its Astrolabe marks treasures and trials.", SHEET_ICON32,F_ICON32_MAP,PAL_OBJ_GEAR),
+    ENTRY("Cream Astrolabe", "Marks chests, trials and the summit on known terraces of Curdled Cream.", SHEET_ICON32,F_ICON32_ASTROLABE,PAL_OBJ_GEAR),
+};
+_Static_assert(sizeof(sRegionalItems)/sizeof(sRegionalItems[0]) == JI_COUNT-JI_CREAM_MAP,
+               "Every regional tool needs a journal description");
 #undef ENTRY
 
 /* Entries follow stable production enemy IDs, including the retained boss. */
@@ -124,10 +134,11 @@ static bool8 tail_zero(const u8* bits,int count,int bytes) {
 static bool8 valid_slot(const JournalRecord* r) {
     int i;
     if (r->magic!=JOURNAL_MAGIC || r->version!=JOURNAL_VERSION ||
-        r->size!=sizeof(*r) || !tail_zero(r->items,JI_COUNT,JOURNAL_ITEM_BYTES) ||
+        r->size!=sizeof(*r) || !tail_zero(r->items,JI_COUNT,JOURNAL_BASE_ITEM_BYTES) ||
+        (EXTRA_ITEM_BYTES && !tail_zero(r->reserved,JI_COUNT-8*(int)JOURNAL_BASE_ITEM_BYTES,EXTRA_ITEM_BYTES)) ||
         !tail_zero(r->enemies,JOURNAL_ENEMY_COUNT,JOURNAL_ENEMY_BYTES) ||
         r->sum!=journal_checksum(r)) return FALSE;
-    for (i=0;i<(int)sizeof(r->reserved);i++) if (r->reserved[i]) return FALSE;
+    for (i=EXTRA_ITEM_BYTES;i<(int)sizeof(r->reserved);i++) if (r->reserved[i]) return FALSE;
     return TRUE;
 }
 static bool8 valid_v1(const JournalRecordV1* r) {
@@ -137,6 +148,34 @@ static bool8 valid_v1(const JournalRecordV1* r) {
            !r->reserved2[0] && !r->reserved2[1] &&
            r->sum==checksum_bytes(r,sizeof(*r));
 }
+/* Save each discovery separately. A page can be earned through any of
+   its sources, including sources present only in an old journal. Zero is
+   the identity mapping, 255 is retired, all other values are page ID + 1. */
+_Static_assert(JI_COUNT < 255, "Journal page links must fit a byte");
+static const u8 sItemPage[JI_COUNT] = {
+#define MERGE_ITEM(source, target) [source] = (target) + 1,
+#define RETIRE_ITEM(source) [source] = 255,
+#include "item_catalog.inc"
+#undef RETIRE_ITEM
+#undef MERGE_ITEM
+};
+static u8 sPageBits[JOURNAL_ITEM_BYTES];
+
+static bool8 item_listed(int raw) {
+    if ((unsigned)raw >= JI_COUNT || sItemPage[raw]) return FALSE;
+    if (raw < JI_LEGACY_BASE || raw >= JI_LEGACY_END) return TRUE;
+    return !(gLegacyItemDefs[raw-JI_LEGACY_BASE].flags & (LIF_HIDDEN | LIF_ARCHIVE));
+}
+
+static void mark_page(int raw) {
+    int id = sItemPage[raw] ? sItemPage[raw] - 1 : raw;
+    if (item_listed(id)) sPageBits[id>>3] |= 1u << (id&7);
+}
+
+bool8 journal_page_seen(int id) {
+    return (unsigned)id < JI_COUNT && (sPageBits[id>>3] & (1u << (id&7))) != 0;
+}
+
 static void sync_low_masks(void) {
     gJournalItems=(u32)gJournalItemBits[0] | (u32)gJournalItemBits[1]<<8 |
                   (u32)gJournalItemBits[2]<<16 | (u32)gJournalItemBits[3]<<24;
@@ -150,9 +189,10 @@ static void journal_store(void) {
     int i,slot=sCurrentSlot^1;
     r.magic=JOURNAL_MAGIC;r.version=JOURNAL_VERSION;r.size=sizeof(r);
     r.generation=sGeneration+1;
-    for (i=0;i<(int)JOURNAL_ITEM_BYTES;i++) r.items[i]=gJournalItemBits[i];
+    for (i=0;i<(int)JOURNAL_BASE_ITEM_BYTES;i++) r.items[i]=gJournalItemBits[i];
     for (i=0;i<(int)JOURNAL_ENEMY_BYTES;i++) r.enemies[i]=gJournalEnemyBits[i];
-    for (i=0;i<(int)sizeof(r.reserved);i++) r.reserved[i]=0;
+    for (i=0;i<EXTRA_ITEM_BYTES;i++) r.reserved[i]=gJournalItemBits[JOURNAL_BASE_ITEM_BYTES+i];
+    for (i=EXTRA_ITEM_BYTES;i<(int)sizeof(r.reserved);i++) r.reserved[i]=0;
     r.sum=journal_checksum(&r);
     target=JOURNAL_SRAM+slot*JOURNAL_SLOT_BYTES;
     /* The alternate complete generation and both original v1 generations
@@ -176,7 +216,8 @@ void journal_init(void) {
         if (bv && (!av || (s32)(b.generation-a.generation)>0)) {
             chosen=&b;sCurrentSlot=1;
         } else {chosen=&a;sCurrentSlot=0;}
-        for (i=0;i<(int)JOURNAL_ITEM_BYTES;i++) gJournalItemBits[i]=chosen->items[i];
+        for (i=0;i<(int)JOURNAL_BASE_ITEM_BYTES;i++) gJournalItemBits[i]=chosen->items[i];
+        for (i=0;i<EXTRA_ITEM_BYTES;i++) gJournalItemBits[JOURNAL_BASE_ITEM_BYTES+i]=chosen->reserved[i];
         for (i=0;i<(int)JOURNAL_ENEMY_BYTES;i++) gJournalEnemyBits[i]=chosen->enemies[i];
         sGeneration=chosen->generation;
     } else {
@@ -193,6 +234,8 @@ void journal_init(void) {
             journal_store();
         }
     }
+    for (i=0;i<(int)JOURNAL_ITEM_BYTES;i++) sPageBits[i]=0;
+    for (i=0;i<JI_COUNT;i++) if (journal_item_seen(i)) mark_page(i);
     sync_low_masks();gJournalRevision++;
 }
 void journal_note_item(int item) {
@@ -201,6 +244,7 @@ void journal_note_item(int item) {
     bit=(u8)(1u<<(item&7));
     if (gJournalItemBits[item>>3]&bit) return;
     gJournalItemBits[item>>3]|=bit;
+    mark_page(item);
     sync_low_masks();gJournalRevision++;journal_store();
 }
 void journal_note_legacy_item(int legacy_id) {
@@ -228,6 +272,8 @@ void journal_note_owned(void) {
     if (gPl.items2&ITEM2_HUBCAP) journal_note_item(JI_HUBCAP);
     if (gPl.items2&ITEM2_MAP) journal_note_item(JI_MAP);
     if (gPl.items2&ITEM2_ASTROLABE) journal_note_item(JI_ASTROLABE);
+    for (i=0;i<JI_COUNT-JI_CREAM_MAP;i++)
+        if (gLegacyInventory.region_tools[i%2] & (1u<<(i/2))) journal_note_item(JI_CREAM_MAP+i);
     if (gPl.items2&ITEM2_SHIELD_UPGRADE) journal_note_item(JI_SHIELD_UPGRADED);
     if (gPl.keys) journal_note_item(JI_KEY);
     if (gPl.gilt) journal_note_item(JI_GILT);
@@ -240,7 +286,7 @@ void journal_note_owned(void) {
         if (legacy_item_seen(i) || legacy_item_owned(i)) journal_note_legacy_item(i);
     for (i=0;i<4;i++) {
         int contents = gLegacyInventory.bottles[i];
-        if (contents >= LI_BOTTLE_BUTTER && contents <= LI_CHARM_DIN)
+        if (contents >= LI_BOTTLE_MILK && contents <= LI_CHARM_DIN && contents != LI_BOTTLE_BLUE_POTION)
             journal_note_legacy_item(contents);
     }
     for(i=0;i<4;i++)if(gHandoffState.gold_owned&(1u<<i))journal_note_gold_half(i);
@@ -252,8 +298,10 @@ void journal_note_pickup(int pickup) {
 }
 
 void journal_note_icon(int icon) {
+    /* Map icons are shared between regions. Only actual ownership can
+       establish which item was earned, via journal_note_owned. */
     static const s8 ids[]={-1,JI_BOMBS,JI_LAMP,JI_CLOAK,JI_KEY,JI_HEART_PIECE,JI_HEART_CONTAINER,
-                          JI_GILT_BIG,JI_RELIC,JI_GAUNTLET,JI_BOW,JI_HUBCAP,JI_MAP,JI_ASTROLABE,
+                          JI_GILT_BIG,JI_RELIC,JI_GAUNTLET,JI_BOW,JI_HUBCAP,-1,-1,
                           JI_SWORD,JI_SHIELD,JI_SHIELD_UPGRADED};
     if (icon>=0 && icon<(int)(sizeof(ids)/sizeof(ids[0])) && ids[icon]>=0) journal_note_item(ids[icon]);
 }
@@ -282,15 +330,6 @@ static int bits_found(const u8* bits,int bytes) {
 }
 int journal_items_found(void) {return bits_found(gJournalItemBits,JOURNAL_ITEM_BYTES);}
 int journal_enemies_found(void) {return bits_found(gJournalEnemyBits,JOURNAL_ENEMY_BYTES);}
-static bool8 item_listed(int raw) {
-    if ((unsigned)raw >= JI_COUNT) return FALSE;
-    if (raw < JI_LEGACY_BASE || raw >= JI_LEGACY_END) return TRUE;
-    int flags = gLegacyItemDefs[raw-JI_LEGACY_BASE].flags;
-    if (flags & LIF_HIDDEN) return FALSE;
-    /* Honour retired discoveries on an old profile without giving a new
-       collector empty shelves for rewards no longer dealt by the game. */
-    return !(flags & LIF_ARCHIVE) || journal_item_seen(raw);
-}
 int journal_list_count(int page) {
     int raw,n=0;
     if(page==1)return JOURNAL_ENEMY_COUNT;
@@ -307,11 +346,9 @@ int journal_list_id(int page,int index) {
     return -1;
 }
 int journal_list_found(int page) {
-    int raw,n=0;
     if(page==1)return journal_enemies_found();
     if(page!=0)return 0;
-    for(raw=0;raw<JI_COUNT;raw++)if(item_listed(raw)&&journal_item_seen(raw))n++;
-    return n;
+    return bits_found(sPageBits, JOURNAL_ITEM_BYTES);
 }
 const JournalEntry* journal_item_entry(int item) {
     return item>=0 && item<JI_BASE_COUNT?&sItems[item]:NULL;
@@ -325,6 +362,7 @@ bool8 journal_entry(int page,int id,JournalEntry* out) {
         const LegacyItemDef* d;
         if (id>=JI_COUNT) return FALSE;
         if (id<JI_BASE_COUNT) {*out=sItems[id];return TRUE;}
+        if (id>=JI_CREAM_MAP) {*out=sRegionalItems[id-JI_CREAM_MAP];return TRUE;}
         if (id>=JI_GOLD_FLOW) {*out=sGoldHalves[id-JI_GOLD_FLOW];return TRUE;}
         d=&gLegacyItemDefs[id-JI_LEGACY_BASE];
         out->name=d->name;out->description=d->description;
@@ -343,5 +381,27 @@ bool8 journal_entry(int page,int id,JournalEntry* out) {
         out->hp=d->family==LF_MADDERPILLAR?32:d->family==LF_BIG_OCTOROK?15:d->base.hp;
         out->damage=d->base.damage;
     }
+    return TRUE;
+}
+
+
+/* Each of these two sets has four consecutive saved IDs. A partial set
+   previews its first discovered piece, never an unearned final seal. */
+static const char* const sItemGroups[2][2] = {
+    {"Four Seals","Earn all four proofs to finish the Four-Seal contract."},
+    {"Golden Fusion","Use Flow at a gate. Bring the other three pieces to the statue seal."}
+};
+
+bool8 journal_page_entry(int id, JournalEntry* out) {
+    if (!item_listed(id)) return FALSE;
+    if (id != JI_LEGACY_BASE + LI_EARTH_ELEMENT && id != JI_GOLD_FLOW)
+        return journal_entry(0, id, out);
+    int group = id == JI_GOLD_FLOW;
+    int piece = id;
+    if (journal_page_seen(id))
+        while (piece < id + 3 && !journal_item_seen(piece)) piece++;
+    if (!journal_entry(0, piece, out)) return FALSE;
+    out->name = sItemGroups[group][0];
+    out->description = sItemGroups[group][1];
     return TRUE;
 }

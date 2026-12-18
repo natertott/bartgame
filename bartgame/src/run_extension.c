@@ -1,5 +1,6 @@
 /* Versioned records outside the Forest checkpoint. Two
    checksummed slots keep interruption during an SRAM write recoverable. */
+#include "area_tools.h"
 #include "run_extension.h"
 #include "legacy_items.h"
 #include "handoff_events.h"
@@ -224,6 +225,16 @@ void run_extension_write(u32 base_sum) {
     (void)base_sum;
 #endif
 }
+/* Only call after both base records have committed. Until then the other
+   slot is the extension for the last complete checkpoint. */
+void run_extension_mirror(void) {
+#if !BART_ENEMY_LAB
+    write_record(&sExtra,EX_BASE+(sSlot^1)*EX_SLOT_BYTES,sizeof(sExtra));
+#endif
+}
+bool8 run_extension_matches(u32 base_sum,u32 seed) {
+    return find_extra(base_sum) && sExtra.cream.seed==hash32(seed,0x43524541u);
+}
 bool8 run_extension_finished(u32 base_sum) {return find_extra(base_sum)&&sExtra.cream.boss_dead;}
 static void recover_checkpoint_profile(const TradingCardProgress* cards) {
     /* A complete checkpoint can also restore a lost cross-run profile.
@@ -237,12 +248,14 @@ static void recover_checkpoint_profile(const TradingCardProgress* cards) {
 }
 void run_extension_recover_trophies(u32 base_sum,u32 seed) {
     /* Salvage proven discoveries before the player can choose New Game. */
-    if (find_extra(base_sum) && sExtra.version>=EX_CARD_VERSION &&
-        sExtra.cream.seed==hash32(seed,0x43524541u))
+    if (run_extension_matches(base_sum,seed) && sExtra.version>=EX_CARD_VERSION)
         recover_checkpoint_profile(&sExtra.cards);
 }
 static void seed_extension(u32 seed) {
+    u16 runs = gHandoffState.runs;
     legacy_items_new_run();legacy_items_seed_owned();handoff_new_run(seed);cream_runtime_new_run(seed);
+    /* Rebuilding optional data on Continue is not a new expedition. */
+    if (sProfileLoaded) gHandoffState.runs = runs;
     regional_content_new_run();
     handoff_resume_regional(FALSE);
 }
@@ -281,7 +294,7 @@ static void migrate_map_progress(void) {
 }
 bool8 run_extension_load(u32 base_sum,u32 seed) {
     u8 meta[META_BYTES];
-    if (!find_extra(base_sum) || sExtra.cream.seed!=hash32(seed,0x43524541u)) {
+    if (!run_extension_matches(base_sum,seed)) {
         seed_extension(seed);return FALSE;
     }
     /* Run state may predate the latest death, difficulty or entitlement
@@ -299,6 +312,12 @@ bool8 run_extension_load(u32 base_sum,u32 seed) {
         gCreamNode=gCreamProgress.node;
         memcpy(gRegionalDiscovery,sExtra.discovery,sizeof(sExtra.discovery));
         gRegionalQuestArea=sExtra.quest_area;
+    }
+    /* An older save can have looted an ordinary chest or cache here.
+       Reopen only the local tool chest. It never issues a second card. */
+    for (int kind=0;kind<AREA_TOOL_COUNT;kind++) {
+        int n=gCreamToolNodes[kind];
+        if (!area_tool_owned(AREA_CREAM,kind)) gCreamProgress.chests[n>>5]&=~(1u<<(n&31));
     }
     recover_checkpoint_profile(&gTradingCardProgress);
     handoff_resume_regional(FALSE);

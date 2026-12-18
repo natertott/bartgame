@@ -51,17 +51,18 @@ capabilities exist. Optional item-gated content may still be seen early.
 The mineral-water check uses actual bottle contents, not a stale inventory
 history bit. Small outdoor variants have their own capability predicate.
 
-## Outdoor mechanisms and red fusion
+## Outdoor mechanisms and the Rind Collector
 
 The four compact field families are a pressure-cache, a frozen-flower/web
 cache, a thirsty root and a Pacci-flipped pot. Their reward mark responds to
 actual object state. Standing on a pressure plate and leaving it does not
 substitute for retained weight.
 
-A red fuser's five-by-five feature contains a three-by-three pool, a dry
-center island and a missing southern approach. The matching fusion writes the
-walkable bridge. Its reward requires Bloom's feet on the island tile, not just
-interaction range from the bank. The outer dry ring preserves the room's old
+Where the terrain permits, the Rind Collector's room holds a three-by-three
+pool with a dry center island. Trading the Blight Heart card raises the
+southern bridge. Stepping onto the island credits the rolled prize immediately
+and sets the crossing flag in that same update. No trip to the distant
+field cache is required. The outer dry ring preserves the room's old
 connections. The original island floor is retained, including its regional
 material and blight stage.
 
@@ -122,7 +123,8 @@ sets across the seeded 4×4 regions. Its report discloses navigation, loadout
 and player-protection fixtures. All completion, fusion, terrain, enemy state
 and displayed pixels come from the ROM. The card-era island check verifies
 that reaching it early pays no reward. The physical trade and post-trade bridge
-are exercised by `tools/trading_cards_native.py --red-bridge`.
+are exercised by `tools/trading_cards_native.py --red-bridge`. This mode
+defaults to seed 4, which places the bridge beside a censer-room entrance.
 
 The final C4 native qualification has 167 passing checks across five groups
 (114 main, 20 field, 5 lily-ferry, 5 lava-ferry and 23 Cream-field checks).

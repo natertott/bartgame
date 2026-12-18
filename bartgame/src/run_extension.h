@@ -14,6 +14,8 @@
 #define RUN_PROFILE_VERSION 2u
 void run_extension_init(void);
 void run_extension_write(u32 base_sum);
+void run_extension_mirror(void);
+bool8 run_extension_matches(u32 base_sum,u32 seed);
 bool8 run_extension_load(u32 base_sum,u32 seed);
 bool8 run_extension_finished(u32 base_sum);
 void run_extension_recover_trophies(u32 base_sum,u32 seed);

@@ -176,6 +176,13 @@ bool8 room_door_unlock(int tx, int ty) {
 
 void room_torch_light(int tx, int ty) {
     room_change(tx, ty, gGame.area==AREA_CREAM?MT_CREAM_LAMP_LIT:MT_TORCH_LIT);
+    if (gGame.area == AREA_FOREST && gWorld.cells[gGame.cell].role == ROLE_NPC_TORCH) {
+        for (int i=0; i<gSpots.torch_count; i++)
+            if (tx == gSpots.torches[i].x && ty == gSpots.torches[i].y)
+                gWorld.cells[gGame.cell].role_arg |= 1u << i;
+    } else if (gGame.area == AREA_MYST && myst_kind() == MK_TORCHES) {
+        myst_tile_cleared(tx, ty);
+    }
     room_fire_feedback(tx * 16 + 8, ty * 16 + 5);
 }
 

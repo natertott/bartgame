@@ -45,6 +45,8 @@ typedef struct {
 } CreamWorld;
 
 extern CreamWorld gCreamWorld;
+/* Deterministic terrace IDs of the local Map and Astrolabe chests. */
+extern u8 gCreamToolNodes[2];
 static inline int cream_node(int room,int terrace) {return room*2+terrace;}
 static inline int cream_cell(int node) {return node/2;}
 static inline int cream_terrace(int node) {return node&1;}

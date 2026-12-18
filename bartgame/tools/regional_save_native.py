@@ -205,7 +205,8 @@ class Review:
         return self.raw(c,SRAM,32768)
     def new_save(self):
         self.configure(self.args.bundle);c=self.fresh('new-run')
-        self.check('opening draft has three real selections before exploration',P.r8(c,self.address('HandoffState','draft_round'))==3 and P.r8(c,self.address('HandoffState','draft_state'))==2)
+        rounds=3 if 'gStartingDraft' in P._syms else 0
+        self.check('ready for exploration after the introduction',P.r8(c,self.address('HandoffState','draft_round'))==rounds and P.r8(c,self.address('HandoffState','draft_state'))==2 and not self.mode(c))
         plan=self.begin_quest(c);self.map_roundtrip(c);self.return_drain(c)
         self.check('active quest survives ordinary room changes and hub return',self.quest(c)['state']==2,self.quest(c))
         saved=self.trophy_save(c);d=self.discovery(c);state=self.raw(c,P.sym('gHandoffState'),self.abi.size('HandoffState'));inv=self.raw(c,P.sym('gLegacyInventory'),self.abi.size('LegacyInventory'))
@@ -217,10 +218,10 @@ class Review:
         cold=self.fresh('new-cold',saved,seed=None)
         self.check('cold Continue preserves the exact regional map anchors',self.discovery(cold)==d)
         self.check('cold Continue preserves live quest and chain facts',self.raw(cold,P.sym('gHandoffState'),self.abi.size('HandoffState'))==state,dict(before=self.quest(c),after=self.quest(cold)))
-        self.check('cold Continue preserves actual earned draft inventory',self.raw(cold,P.sym('gLegacyInventory'),self.abi.size('LegacyInventory'))==inv)
+        self.check('cold Continue preserves the saved inventory',self.raw(cold,P.sym('gLegacyInventory'),self.abi.size('LegacyInventory'))==inv)
         if quest_area is not None:
             self.check('cold Continue preserves run-start quest region',P.r8(cold,P.sym('gRegionalQuestArea'))==quest_area and quest_area in (1,3),dict(before=quest_area,after=P.r8(cold,P.sym('gRegionalQuestArea'))))
-        self.check('cold Continue does not rerun opening draft',not P.r8(cold,P.sym('gStartingDraft')) and self.mode(cold)==0,self.state(cold))
+        self.check('cold Continue does not rerun opening draft',('gStartingDraft' not in P._syms or not P.r8(cold,P.sym('gStartingDraft'))) and self.mode(cold)==0,self.state(cold))
         self.shot(cold,'04-cold-continue')
     def old_save(self):
         self.configure(self.args.old_bundle)
@@ -258,7 +259,7 @@ class Review:
         self.check('published profile and preferences remain byte-identical',self.raw(cold,SRAM+0x7d00,256)==profile_bytes and self.raw(cold,SRAM+0x7f00,12)==pref)
         newbits=self.raw(cold,P.sym('gJournalItemBits'),20)+self.raw(cold,P.sym('gJournalEnemyBits'),12)
         self.check('all prior cabinet knowledge is retained',all((a&b)==a for a,b in zip(bits,newbits)))
-        self.check('migration Continue does not start a new draft',not P.r8(cold,P.sym('gStartingDraft')) and self.mode(cold)==0,self.state(cold))
+        self.check('migration Continue does not start a new draft',('gStartingDraft' not in P._syms or not P.r8(cold,P.sym('gStartingDraft'))) and self.mode(cold)==0,self.state(cold))
         self.shot(cold,'06-published-save-migrated')
     def run(self):
         error=None

@@ -95,7 +95,9 @@ bool8 legacy_item_seen(int id) {return id>0&&id<LI_COUNT&&known_seen[id];}
 ''')
     declarations.append(without_includes((GAME/'src/journal.h').read_text()))
     declarations.append('extern PlayerState gPl;')
-    declarations.append(without_includes((GAME/'src/journal.c').read_text()))
+    journal=(GAME/'src/journal.c').read_text()
+    catalogue=(GAME/'src/item_catalog.inc').read_text()
+    declarations.append(without_includes(journal.replace('#include "item_catalog.inc"', catalogue)))
     return '\n'.join(declarations)
 
 
@@ -134,7 +136,7 @@ int main(void) {
     JournalEntry a,b,saved;
     ram=mmap((void*)0x0E000000u,32768,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
     CHECK(ram!=(void*)-1);fresh();CHECK(!gJournalItems&&!gJournalEnemies);
-    CHECK(journal_item_count()==146&&journal_enemy_count()==84);
+    CHECK(journal_item_count()==148&&journal_enemy_count()==84);
     CHECK(sizeof(JournalRecord)==64&&sizeof(JournalRecordV1)==32);
     memcpy(snapshot,ram,32768);
     journal_note_item(-1);journal_note_item(JI_COUNT);journal_note_enemy(-1);journal_note_enemy(JOURNAL_ENEMY_COUNT);
@@ -222,7 +224,8 @@ int main(void) {
         for(j=0;j<6;j++)CHECK(journal_entry(1,j,&b));
         CHECK(memcmp(&a,&saved,sizeof(a))==0);
         if(i<JI_BASE_COUNT)CHECK(journal_item_entry(i)&&strcmp(journal_item_entry(i)->name,a.name)==0);
-        else CHECK(a.sheet==SHEET_HANDOFF_ITEMS&&a.frame==i-JI_LEGACY_BASE);
+        else if (i<JI_CREAM_MAP) CHECK(a.sheet==SHEET_HANDOFF_ITEMS&&a.frame==i-JI_LEGACY_BASE);
+        else CHECK(a.sheet==SHEET_ICON32 && a.frame==(i==JI_CREAM_MAP?F_ICON32_MAP:F_ICON32_ASTROLABE));
     }
     for(i=0;i<JOURNAL_ENEMY_COUNT;i++) {
         CHECK(journal_entry(1,i,&a)&&a.name&&a.name[0]&&a.description&&a.description[0]&&a.hp&&a.damage);
@@ -246,28 +249,58 @@ int main(void) {
     CHECK(journal_items_found()==18&&journal_item_seen(JI_LEGACY_BASE+LI_GUST_JAR)&&journal_item_seen(JI_LEGACY_BASE+LI_PACCI_CANE));
     CHECK(!journal_item_seen(JI_HEART_CONTAINER)&&!journal_item_seen(JI_ARROW5)&&!journal_item_seen(JI_BOMB_PICKUP));
     fresh();for(i=0;i<10;i++)journal_note_pickup(i);CHECK(journal_items_found()==10&&journal_item_seen(JI_GRAIL));
-    fresh();for(i=0;i<17;i++)journal_note_icon(i);CHECK(journal_items_found()==16&&!journal_item_seen(JI_HEART));
+    fresh();for(i=0;i<17;i++)journal_note_icon(i);CHECK(journal_items_found()==14&&!journal_item_seen(JI_HEART));
+    CHECK(!journal_item_seen(JI_MAP)&&!journal_item_seen(JI_ASTROLABE));
+    fresh();gLegacyInventory.region_tools[0]=1;journal_note_owned();
+    CHECK(journal_items_found()==1&&journal_item_seen(JI_CREAM_MAP));
+    gPl.items2=ITEM2_ASTROLABE;journal_note_owned();
+    CHECK(journal_list_found(0)==2&&journal_item_seen(JI_ASTROLABE));
+    CHECK(!journal_item_seen(JI_MAP)&&!journal_item_seen(JI_CREAM_ASTROLABE));
     fresh();journal_note_shop_icon(F_ITEMS_HEART);journal_note_shop_icon(F_ITEMS_BOMBS);journal_note_shop_icon(F_ITEMS_ARROW10);
     CHECK(journal_items_found()==3&&journal_item_seen(JI_HEALING_PETAL)&&journal_item_seen(JI_ARROW10));
-    /* Visible ordinals preserve original order and stable rawIDs, excluding
-       only source helpers; raw discovery counts remain backwards compatible. */
+    /* A raw source on its own unlocks exactly one shared page. Loading
+       an old journal never fabricates a second bit for the destination. */
+    CHECK(JI_COUNT==148 && !journal_page_seen(-1) && !journal_page_seen(JI_COUNT));
+    CHECK(!journal_page_entry(-1,&a)&&!journal_page_entry(JI_COUNT,&a));
+    {int merged=0, retired=0, hidden=0;
+     for(i=0;i<JI_COUNT;i++) {
+        fresh();write_v2(0,1,i,-1);journal_init();
+        CHECK(journal_items_found()==1 && journal_item_seen(i));
+        if(sItemPage[i]==255) {
+            retired++;CHECK(!journal_page_entry(i,&a)&&!journal_list_found(0));
+        } else if(sItemPage[i]) {
+            int target=sItemPage[i]-1;merged++;
+            CHECK(!journal_page_entry(i,&a) && journal_page_entry(target,&a));
+            CHECK(!journal_item_seen(target)&&journal_page_seen(target)&&journal_list_found(0)==1);
+            CHECK(!journal_page_seen(i));
+            journal_note_item(target);
+            CHECK(journal_items_found()==2&&journal_list_found(0)==1);
+        } else if (!item_listed(i)) {
+            hidden++;CHECK(!journal_list_found(0));
+        } else CHECK(journal_list_found(0)==1&&journal_page_seen(i)&&journal_page_entry(i,&a));
+     }
+     CHECK(merged==37 && retired==27 && hidden==4);
+    }
+    fresh();journal_note_gold_half(1);
+    CHECK(journal_page_entry(JI_GOLD_FLOW,&a)&&!strcmp(a.name,"Golden Fusion")&&a.frame==119);
+    CHECK(!journal_item_seen(JI_GOLD_FLOW)&&journal_list_found(0)==1);
+    journal_note_legacy_item(LI_WIND_ELEMENT);
+    CHECK(journal_page_entry(JI_LEGACY_BASE+LI_EARTH_ELEMENT,&a)&&!strcmp(a.name,"Four Seals")&&a.frame==LI_WIND_ELEMENT);
+    CHECK(!journal_item_seen(JI_LEGACY_BASE+LI_EARTH_ELEMENT)&&journal_list_found(0)==2);
     fresh();CHECK(journal_list_count(-1)==0&&journal_list_count(2)==0&&journal_list_found(2)==0);
     CHECK(journal_list_id(-1,0)==-1&&journal_list_id(0,-1)==-1&&journal_list_id(1,JOURNAL_ENEMY_COUNT)==-1);
     {int visible=journal_list_count(0),previous=-1;
-     CHECK(visible<JI_COUNT&&visible>JI_BASE_COUNT&&journal_list_count(1)==JOURNAL_ENEMY_COUNT);
+     CHECK(visible==80 && journal_list_count(1)==JOURNAL_ENEMY_COUNT);
      for(i=0;i<visible;i++) {
       int raw=journal_list_id(0,i);CHECK(raw>previous&&raw<JI_COUNT);previous=raw;
-      if(i<JI_BASE_COUNT)CHECK(raw==i);
-      if(raw>=JI_LEGACY_BASE&&raw<JI_LEGACY_END)CHECK(!(gLegacyItemDefs[raw-JI_LEGACY_BASE].flags&LIF_HIDDEN));
+      CHECK(!sItemPage[raw] && journal_page_entry(raw,&a));
+      if(raw>=JI_LEGACY_BASE&&raw<JI_LEGACY_END)CHECK(!(gLegacyItemDefs[raw-JI_LEGACY_BASE].flags&(LIF_HIDDEN|LIF_ARCHIVE)));
       journal_note_item(raw);
      }
-     CHECK(journal_list_id(0,visible)==-1&&previous==JI_GOLD_RIGHT);
+     CHECK(journal_list_id(0,visible)==-1&&previous==JI_CREAM_ASTROLABE);
      CHECK(journal_list_found(0)==visible&&journal_items_found()==visible);
-     int archive = 0;
-     for(i=0;i<LI_COUNT;i++) if(gLegacyItemDefs[i].flags & LIF_ARCHIVE) archive++;
-     CHECK(archive==12 && visible==127);
      for(i=0;i<JI_COUNT;i++)journal_note_item(i);
-     CHECK(journal_items_found()==JI_COUNT&&journal_list_found(0)==visible+archive);
+     CHECK(journal_items_found()==JI_COUNT&&journal_list_found(0)==visible&&journal_list_count(0)==visible);
      for(i=0;i<JOURNAL_ENEMY_COUNT;i++) {CHECK(journal_list_id(1,i)==i);journal_note_enemy(i);}
      CHECK(journal_list_found(1)==JOURNAL_ENEMY_COUNT);
     }
@@ -296,7 +329,7 @@ def main():
         result.check_returncode();counts=json.loads(result.stdout)
         row=dict(BART_ENEMY_LAB=lab,passed=True,command=command,**counts)
         results.append(row);print(row,flush=True)
-    inputs=['src/journal.c','src/journal.h','src/player.h','src/enemy.h','src/appearance.h',
+    inputs=['src/item_catalog.inc','src/journal.c','src/journal.h','src/player.h','src/enemy.h','src/appearance.h',
             'art/reboot_contracts.json','art/palettes.py','art/enemy_prototypes.py',
             'src/legacy_items.h','src/legacy_items_metadata.inc','src/legacy_enemies.h','src/legacy_enemies.c','src/handoff_events.h']
     report=dict(method=__doc__,passed=all(r['passed'] for r in results),results=results,

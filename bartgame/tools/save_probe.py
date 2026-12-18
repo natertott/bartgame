@@ -1,4 +1,4 @@
-"""Continue a legacy save in the actual ROM, then reload its v2 record.
+"""Continue a legacy save in the actual ROM, then reload its compact v3 record.
 
     python tools/save_probe.py [--legacy-rom OLD.gba --legacy-map OLD.map]
 
@@ -88,7 +88,7 @@ def main():
         P.w8(c,world+MYST+cell,0 if i==2 else 2|(1<<6))
         P.w8(c,world+MYST_FLAGS+cell,1|2)
         flags=world+4+cell*13+11
-        P.w8(c,flags,P.r8(c,flags)|(0x08|0x02 if i==1 else 0))
+        P.w8(c,flags,P.r8(c,flags)|(0x08|0x02 if i<2 else 0))
     unrelated=next(i for i in range(CELLS) if i not in w['key_cell'])
     P.w8(c,world+4+unrelated*13+4,0x11)
     version, raw=save_on_death(c)
@@ -99,42 +99,39 @@ def main():
         struct.pack_into('<H',data,4,1)
         struct.pack_into('<I',data,len(data)-4,checksum(data[:-4]))
         raw=bytes(data)
-    expected=bytearray(raw[8:8+WORLD_SIZE])
-    seed=struct.unpack_from('<I',expected)[0]
-    for i,cell in enumerate(w['key_cell']):
-        expected[MYST+cell]=(8,5,7)[i]|(1<<4)|(((seed+cell)%3)<<6)
-        flags=4+cell*13+11
-        if i==0:
-            expected[flags]|=0x08|0x02
-            expected[MYST_FLAGS+cell]|=1|4
-        else:
-            expected[flags]&=~(0x08|0x02)
-            expected[MYST_FLAGS+cell]=0
     P.MAP=current_map; P._syms=None
+    # Old 5x5 room numbers must not leak into the 4x4 map. Generate a
+    # separate seed-matched control and apply only the earned bomb milestone.
+    seed=struct.unpack_from('<I',raw,8)[0]
+    control=P.boot(rom=current_rom,seed=seed)
+    expected=bytearray(ram(control,P.sym('gWorld'),WORLD_SIZE))
+    keys=CP.world(control)['key_cell']
+    expected[4+keys[0]*13+11]|=0x08|0x02
+    expected[MYST_FLAGS+keys[0]]=1|4
     c=continue_record(raw,current_rom)
-    assert ram(c,P.sym('gWorld'),WORLD_SIZE)==bytes(expected), 'migration changed unrelated world data or failed task flags'
+    assert ram(c,P.sym('gWorld'),WORLD_SIZE)==bytes(expected), 'migration failed to rebuild the compact map and earned trial flags'
     for off,size in ((4,2),(6,1),(7,1),(8,1),(9,3),(30,1),(35,2)):
         saved=raw[8+WORLD_SIZE+off:8+WORLD_SIZE+off+size]
         assert ram(c,P.sym('gPl')+off,size)==saved, ('inventory preservation',off)
     version,migrated=record(c)
-    assert version==2, ('upgraded version',version)
+    assert version==3, ('upgraded version',version)
     assert migrated[8:8+WORLD_SIZE]==expected
-    print('PASS legacy inventory, gates, loot and unrelated state preserved')
+    print('PASS legacy inventory preserved and compact map regenerated')
     print('PASS owned reward retained; unrelated old mystery completion cannot consume missing items')
-    print('PASS migrated record written as v2 with valid checksum')
-    # A v2 record is loaded without running migration a second time.
+    print('PASS migrated record written as v3 with valid checksum')
+    # A compact record is loaded without running migration a second time.
     c=continue_record(migrated,current_rom)
-    assert ram(c,P.sym('gWorld'),WORLD_SIZE)==expected, 'v2 round trip'
+    assert ram(c,P.sym('gWorld'),WORLD_SIZE)==expected, 'v3 round trip'
     # Winning a trial and claiming its prize are distinct persistent states.
-    lamp=w['key_cell'][1]
+    lamp=keys[1]
     P.w8(c,P.sym('gWorld')+MYST_FLAGS+lamp,4)
     expected[MYST_FLAGS+lamp]=4
-    pocket=4+unrelated*13+4
+    pocket=4+next(i for i in range(CP.FOREST_CELLS) if i not in keys)*13+4
     P.w8(c,P.sym('gWorld')+pocket,expected[pocket]|0x20)
     expected[pocket]|=0x20
     version,roundtrip=save_on_death(c)
-    assert version==2 and roundtrip[8:8+WORLD_SIZE]==expected
-    print('PASS v2 continue/death/save round trip')
+    assert version==3 and roundtrip[8:8+WORLD_SIZE]==expected
+    print('PASS v3 continue/death/save round trip')
     c=continue_record(roundtrip,current_rom)
     assert ram(c,P.sym('gWorld'),WORLD_SIZE)==expected
     assert not (P.r8(c,P.sym('gPl')+8)&4), 'unclaimed candle granted during reload'

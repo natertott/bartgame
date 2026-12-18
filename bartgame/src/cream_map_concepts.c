@@ -1,5 +1,6 @@
 /* Selected Cream atlas and retained native studies. All views share actual/pure
    generated terrain; drawing and navigation never mutate the run. */
+#include "area_tools.h"
 #include "cream_map_concepts.h"
 #include "cream_topology.h"
 #include "cream_runtime.h"
@@ -118,9 +119,9 @@ void cm_icon(int x,int y,int kind,int ink){
     }
 }
 static bool8 has(const u32* bits,int node){return(bits[node>>5]>>(node&31))&1;}
-static bool8 known(int cell){return (gCreamProgress.visited>>cell)&1 || legacy_item_owned(LI_MAP) || (gPl.items2&ITEM2_MAP);}
+static bool8 known(int cell){return (gCreamProgress.visited>>cell)&1 || area_tool_owned(AREA_CREAM,AREA_TOOL_MAP);}
 static int event_bits(int cell){
-    int t,bits=0;for(t=0;t<2;t++){int node=cell*2+t,b=gCreamWorld.content[node];
+    int t,bits=0;for(t=0;t<2;t++){int node=cell*2+t,b=cream_map_content(node);
         if(has(gCreamProgress.chests,node))b&=~(CC_CONTENT_CHEST|CC_CONTENT_CACHE);
         if(has(gCreamProgress.healed,node))b&=~CC_CONTENT_HEAL;
         if(gCreamProgress.rewards&cream_reward_bit(node))b&=~CC_CONTENT_MISSION;
@@ -158,7 +159,7 @@ static void prepare_data(int cell,bool8 zoom,int concept){
     for(c=0;c<CC_ROOMS;c++){
         d->known[c]=known(c);d->visited[c]=(gCreamProgress.visited>>c)&1;
         if(!d->known[c])continue;
-        d->corruption[c]=gCreamWorld.corruption[c];d->summit[c]=cream_cell(gCreamWorld.goal_node)==c;
+        d->corruption[c]=gCreamWorld.corruption[c];d->summit[c]=area_tool_owned(AREA_CREAM,AREA_TOOL_ASTROLABE) && cream_cell(gCreamWorld.goal_node)==c;
         d->events[c]=event_bits(c);
         if(!(sHeightKnown&(1u<<c))){load_plan(c);height_summary(c,&sWork->topology);}
         d->low[c]=sHeightSummary[c][0];d->high[c]=sHeightSummary[c][1];d->levels[c]=sHeightSummary[c][2];
@@ -166,7 +167,7 @@ static void prepare_data(int cell,bool8 zoom,int concept){
     if(!d->known[d->selected]){memset(sWork->kind,CMT_WALL,768);memset(sWork->height,0,768);memset(sWork->owner,0,768);return;}
     load_plan(d->selected);expand(d->selected);
     for(t=0;t<2;t++){
-        int n=d->selected*2+t,b=gCreamWorld.content[n];CreamTerraceSpots* p=&sWork->info.terrace[t];
+        int n=d->selected*2+t,b=cream_map_content(n);CreamTerraceSpots* p=&sWork->info.terrace[t];
         if((b&CC_CONTENT_CHEST)&&!has(gCreamProgress.chests,n))mark(d,p->chest.x,p->chest.y,CMI_CHEST,0);
         if(b&CC_CONTENT_NPC)mark(d,p->npc.x,p->npc.y,CMI_FOLK,0);
         if((b&CC_CONTENT_HEAL)&&!has(gCreamProgress.healed,n))mark(d,p->heal.x,p->heal.y,CMI_HEAL,0);

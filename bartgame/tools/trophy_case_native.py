@@ -307,7 +307,7 @@ class TrophyReview(CardReview):
         sram = self.raw(c, SRAM, 32768)
         continued = self.start('cold-difficulty-continue', sram)
         self.check('a cold Continue retains the difficulty chosen from the case',
-                   P.r8(continued, difficulty) == 2 and not self.value(continued, 'gStartingDraft'),
+                   P.r8(continued, difficulty) == 2 and not self.mode(continued),
                    self.state(continued))
 
     def save_expedition(self):
@@ -335,10 +335,10 @@ class TrophyReview(CardReview):
                    bool(P.r8(cold, self.has_checkpoint)))
         self.press(cold, 'START', 2, 12)
         self.settle(cold, DRAIN)
-        self.check('Continue retains the exact expedition seed, chosen gear and gilt',
+        self.check('Continue retains the exact expedition seed, gear and gilt',
                    P.r32(cold, seed) == self.args.seed and self.raw(cold, owned, 16) == gear
                    and self.wallet(cold) == money and not P.r16(cold, deaths)
-                   and not self.value(cold, 'gStartingDraft'), self.state(cold))
+                   and not self.mode(cold), self.state(cold))
 
     def run_case(self):
         c = self.start('live-trophy-case', seed=self.args.seed)

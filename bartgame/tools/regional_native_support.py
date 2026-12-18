@@ -43,6 +43,22 @@ ABI = {
     'player_equip': 'offsetof(PlayerState,equip)',
     'player_carry': 'offsetof(PlayerState,carry)',
     'player_bombs': 'offsetof(PlayerState,bombs)',
+    'player_keys': 'offsetof(PlayerState,keys)',
+    'player_arrows': 'offsetof(PlayerState,arrows)',
+    'player_pieces': 'offsetof(PlayerState,hearts_pieces)',
+    'player_sword_damage': 'offsetof(PlayerState,sword_dmg)',
+    'starter_items': 'ITEM_SWORD | ITEM_SHIELD',
+    'starter_items2': 'ITEM2_HUBCAP',
+    'starter_a': 'EQ_NONE',
+    'starter_b': 'EQ_SWORD',
+    'starter_l': 'EQ_SHIELD',
+    'starter_owned': '(1u << LI_SMITH_SWORD) | (1u << LI_SHIELD)',
+    'journal_bytes': 'JOURNAL_ITEM_BYTES',
+    'journal_sword': 'JI_SWORD',
+    'journal_shield': 'JI_SHIELD',
+    'journal_cap': 'JI_HUBCAP',
+    'journal_legacy_sword': 'JI_LEGACY_BASE + LI_SMITH_SWORD',
+    'journal_legacy_shield': 'JI_LEGACY_BASE + LI_SHIELD',
     'handoff_size': 'sizeof(HandoffState)',
     'handoff_draft_round': 'offsetof(HandoffState,draft_round)',
     'handoff_draft_state': 'offsetof(HandoffState,draft_state)',
@@ -84,6 +100,7 @@ ABI = {
     'discovery_marks': 'offsetof(RegionalContentDiscovery,marks)',
     'inventory_size': 'sizeof(LegacyInventory)',
     'inventory_owned': 'offsetof(LegacyInventory,owned)',
+    'inventory_seen': 'offsetof(LegacyInventory,seen)',
     'inventory_skills': 'offsetof(LegacyInventory,skills)',
     'room_w': 'offsetof(Room,w)',
     'room_h': 'offsetof(Room,h)',
@@ -197,7 +214,7 @@ def compile_abi(bundle, out):
     if not menu or not modes:
         raise RuntimeError('frozen handoff menu declaration not found')
     unit = out / 'abi.c'
-    includes = ['stddef.h', 'game.h', 'player.h', 'handoff_events.h',
+    includes = ['stddef.h', 'game.h', 'player.h', 'journal.h', 'handoff_events.h',
                 'regional_content.h', 'legacy_items.h', 'room.h', 'world.h',
                 'cream_world.h', 'cream_runtime.h', 'gear_menu.h','menu_studies.h','hub_services.h']
     source = ''.join('#include <stddef.h>\n' if n == 'stddef.h' else '#include "' + n + '"\n'
@@ -384,8 +401,18 @@ class NativeRun:
                     world_tile_limit=self.abi['obj_tile_end'],
                     oam_count=self.u16('gOamCount'),world_oam=world)
 
+    def opening_ready(self, view):
+        """Current builds enter play directly. Archived gift builds must finish all rounds."""
+        if (view['state']!=self.abi['enum_play'] or view['area']!=self.abi['enum_sewer']
+                or view['text'] or view['service_menu']['active'] or view['starting_draft']):
+            return False
+        draft=view['draft']
+        if draft['state']!=self.abi['enum_draft_done']:return False
+        if view['starting_draft'] is not None:return draft['round']==3
+        return draft['round']==0 and not any(draft['options'])
+
     def finish_draft(self, choices=(0,1,2)):
-        """Choose by actual input; do not assign draft or inventory state."""
+        """Dismiss the introduction. Only archived ROMs need real gift inputs."""
         selected=[]
         for _ in range(200):
             self.dismiss()
@@ -393,6 +420,8 @@ class NativeRun:
             state, round_=view['draft']['state'],view['draft']['round']
             if state==self.abi['enum_draft_done']:
                 return selected
+            if view['starting_draft'] is None and state==self.abi['enum_draft_running']:
+                raise RuntimeError('unexpected gift selection in a direct-start build')
             if state!=self.abi['enum_draft_running']:
                 self.keys([],2)
                 continue

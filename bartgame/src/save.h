@@ -9,6 +9,7 @@
 void save_write(void);
 bool8 save_exists(void);
 bool8 save_load(void);
+bool8 save_recovered(void); /* Most recent Continue used a backup or lost extended data. */
 void save_erase(void);
 
 #endif

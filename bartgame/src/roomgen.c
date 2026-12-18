@@ -1724,7 +1724,9 @@ static bool8 quest_try_torch(const Cell* c,Spot t,bool8 second) {
         return FALSE;
     }
     old=room_get(t.x,t.y);
-    room_set(t.x,t.y,(c->flags&CF_QUEST_DONE) ? MT_TORCH_LIT : MT_TORCH);
+    /* The accepted placement order is deterministic on return. */
+    bool8 lit = (c->flags & CF_QUEST_DONE) || (c->role_arg & (1u << gSpots.torch_count));
+    room_set(t.x,t.y,lit ? MT_TORCH_LIT : MT_TORCH);
     quest_flood(c);
     okay=quest_torch_access(c,t,second);
     if(okay) {

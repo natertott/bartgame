@@ -133,10 +133,9 @@ typedef struct {
 } KnightBlade;
 
 /* World-space origin of the same native blade drawn over the Confessor. */
-static KnightBlade knight_blade_pose(const Actor* e) {
+static KnightBlade knight_blade_pose(const Actor* e, bool8 raised) {
     static const s8 hand[4][2]={{5,-17},{7,-16},{4,-13},{-8,-16}};
     int facing=e->facing;
-    bool8 raised=e->state==ES_WINDUP;
     bool8 vertical=raised || facing==FACE_N || facing==FACE_S;
     KnightBlade pose;
     pose.frame=vertical ? F_KSWORD_BLADE_S : F_KSWORD_BLADE_E;
@@ -150,9 +149,11 @@ static KnightBlade knight_blade_pose(const Actor* e) {
     return pose;
 }
 
-static bool8 knight_blade_hits(const Actor* e,const Actor* target) {
-    if (e->timer<3 || e->timer>10 || !actor_combat_near(e,target,COMBAT_CONTACT_DEPTH))return FALSE;
-    KnightBlade pose=knight_blade_pose(e);
+/* The windup predicts the very same lowered blade that checks a live hit.
+   The hand offset makes the reachable distance different in each direction. */
+static bool8 knight_blade_reaches(const Actor* e,const Actor* target) {
+    if (!actor_combat_near(e,target,COMBAT_CONTACT_DEPTH))return FALSE;
+    KnightBlade pose=knight_blade_pose(e,FALSE);
     /* The cutting part starts beyond the guard. Its maximum thickness gives
        the thin steel a predictable, forgiving contact lane. */
     bool8 vertical=pose.frame==F_KSWORD_BLADE_S;
@@ -310,6 +311,12 @@ int enemies_alive(void) {
 }
 
 void enemy_kill(Actor* e) {
+    /* The Heart retains its actor slot until it can pass it to the Grail. */
+    if (e->type == EN_BOSS) {
+        if (e->flags & AF_HITTABLE)
+            boss_defeated(e);
+        return;
+    }
 #if !BART_ENEMY_LAB
     if(e->type>=EN_PROTO_ROPE) stream_release(e);
 #endif
@@ -334,13 +341,11 @@ void enemy_kill(Actor* e) {
         handoff_on_enemy_killed(e->type, px, py);
     }
     if(legacy_enemy_owns(e->type)) legacy_enemy_on_death(e);
-    else if (e->flags & AF_BOSS)
-        boss_died(e);
     actor_free(e);
 }
 
 void enemy_hurt(Actor* e, int damage, int from_dir, int knockback) {
-    if (e->iframes)
+    if (e->iframes || (e->type == EN_BOSS && !(e->flags & AF_HITTABLE)))
         return;
     if(legacy_enemy_owns(e->type) && !legacy_enemy_accept_hit(e,gLegacyHitKind,&damage,from_dir))
         return;
@@ -355,13 +360,8 @@ void enemy_hurt(Actor* e, int damage, int from_dir, int knockback) {
         sfx_play(SFX_BOSS_HIT);
     else
         sfx_play(SFX_HIT);
-    if (e->hp <= 0) {
-        if ((e->flags & AF_BOSS) && !legacy_enemy_owns(e->type)) {
-            boss_defeated(e);
-            return;
-        }
+    if (e->hp <= 0)
         enemy_kill(e);
-    }
 }
 
 /* ------------------------------------------------------------ the AIs -- */
@@ -536,7 +536,7 @@ static void spitter_update(Actor* e) {
         case ES_IDLE:
             if (--e->timer == 0 && !spitter_try_shot(e)) {
                 e->state = ES_WALK;
-                e->timer = handoff_enemy_fire_delay(walk_dur[rand_range(4)]);
+                e->timer = walk_dur[rand_range(4)];
                 /* turn: toward the player half the time, else random */
                 e->dir = (rand_next() & 1) ? toward_player_4(e) : rand_range(4) * 8;
                 e->facing = dir_to_facing(e->dir);
@@ -553,7 +553,7 @@ static void spitter_update(Actor* e) {
                 break;
             if (!e->timer) {
                 e->state = ES_IDLE;
-                e->timer = handoff_enemy_fire_delay(24 + rand_range(57));
+                e->timer = 24 + rand_range(57);
             }
             break;
         case ES_SPIT:
@@ -570,7 +570,7 @@ static void spitter_update(Actor* e) {
             }
             if (e->timer == 0) {
                 e->state = ES_IDLE;
-                e->timer = handoff_enemy_fire_delay(24 + rand_range(57));
+                e->timer = 24 + rand_range(57);
             }
             break;
     }
@@ -639,7 +639,6 @@ static void slime_update(Actor* e) {
 }
 
 static void knight_update(Actor* e) {
-    int d2 = actor_dist2(e, gPlayer);
     switch (e->state) {
         case ES_IDLE:
             if (--e->timer == 0) {
@@ -661,16 +660,7 @@ static void knight_update(Actor* e) {
                 if (e->dir == e->facing * 8)
                     e->dir = (e->dir + 8) & 31;
             }
-            /* in reach and roughly in front: attack */
-            int dx = PX(gPlayer->x) - PX(e->x), dy = PX(gPlayer->y) - PX(e->y);
-            int inreach = 0;
-            switch (e->facing) {
-                case FACE_N: inreach = dy < 0 && dy > -28 && ABS(dx) < 14; break;
-                case FACE_S: inreach = dy > 0 && dy < 28 && ABS(dx) < 14; break;
-                case FACE_E: inreach = dx > 0 && dx < 28 && ABS(dy) < 16; break;
-                default: inreach = dx < 0 && dx > -28 && ABS(dy) < 16; break;
-            }
-            if (inreach && d2 < 32 * 32) {
+            if (actor_dist2(e, gPlayer) < 36 * 36 && knight_blade_reaches(e, gPlayer)) {
                 e->state = ES_WINDUP;
                 e->timer = 16;
             }
@@ -685,7 +675,7 @@ static void knight_update(Actor* e) {
             break;
         case ES_SWING:
             if(e->timer)e->timer--;
-            if (knight_blade_hits(e,gPlayer))
+            if (e->timer>=3 && e->timer<=10 && knight_blade_reaches(e,gPlayer))
                 player_hurt(4, facing_to_dir(e->facing));
             if (e->timer == 0) {
                 e->state = ES_RECOVER;
@@ -715,6 +705,8 @@ static void knight_update(Actor* e) {
 /* ------------------------------------------------------------ common -- */
 static void enemy_common(Actor* e) {
     if(legacy_enemy_owns(e->type)) { legacy_enemy_update(e); return; }
+    /* Even a boomerang stun must not suspend the Heart's attack clock. */
+    if (e->type == EN_BOSS) { boss_update(e); return; }
     /* knockback overrides the AI's movement */
     if (e->kb_timer) {
         e->kb_timer--;
@@ -741,7 +733,6 @@ static void enemy_common(Actor* e) {
         case EN_SPITTER: spitter_update(e); break;
         case EN_SLIME: slime_update(e); break;
         case EN_KNIGHT: knight_update(e); break;
-        case EN_BOSS: boss_update(e); break;
         case EN_PROTO_ROPE:
         case EN_PROTO_LEEVER:
         case EN_PROTO_HELMASAUR: enemy_prototypes_update(e); break;
@@ -793,7 +784,7 @@ static void knight_draw_sword(Actor* e) {
     if ((e->flags & AF_HIDDEN) || (e->iframes && (gFrame & 2)))
         return;
     if(gOamCount>=128)return;
-    KnightBlade pose=knight_blade_pose(e);
+    KnightBlade pose=knight_blade_pose(e,e->state==ES_WINDUP);
     int sx=pose.x-gCamX,sy=pose.y-gCamY;
     const SpriteSheet* sh=&sheets[SHEET_KSWORD];
     /* Cull the blade by its own canvas, independently of its owner's body:

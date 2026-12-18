@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Verify win-to-new-run lifecycle in the actual normal ROM under mGBA.
+"""Verify checkpoint recovery and win-to-new-run lifecycle under mGBA.
 
-The Heart keeps its real40HP, AI, flags and timers. After the sword fight,
+The Heart keeps its real 40 HP, AI, flags and timers. After the sword fight,
 the review exits and reenters the clearing before collecting the Grail.
 Disclosed fixtures position/heal/protect the player,
 use the existing room-transition request, seed generation and inject private
 serialized SRAM records for compatibility/profile cases. A separate death-save
 counterprobe sets player death state/timer, never an enemy's. Native PNGs are
-untouched framebuffers. No save file outside these private cores is opened.
+untouched framebuffers. Fault tests splice private checkpoint generations
+in publication order. No save file outside these private cores is opened.
 """
 import argparse
 import hashlib
@@ -54,10 +55,12 @@ class Review:
         self.fixtures=[
             'Independent in-memory32768-byte SRAM starts erased; valid journal/appearance records are explicit profile fixtures, not earned catalogue coverage.',
             'Ordinary death/save counterprobes set only player PS_DEAD/dead_timer; normal save serialization and title/Continue run in the ROM.',
-            'Compatibility inputs alter serialized version/checksum and goal or non-goal cleared flags; no enemy or terrain is edited.',
+            'Compatibility inputs alter serialized version/checksum and cleared flags. Faults flip private SRAM bits or combine partial writes in publication order.',
+            'Cabinet checks put Bloom in front of the Trophy Case. Menu choices, saving and difficulty use controller inputs.',
             'The real fight bypasses maze travel with the existing transition request, supplies player health/invulnerability and positions only the player. Enemy original40HP, AI, state, flags and timers remain live.',
             'Actual B sword inputs kill the Heart. Player-only positioning at the generated door precedes real D-pad crossings out and back. Touching the restored Grail triggers GS_WIN. Native captures remain untouched.',
-            'New-run starting inventory is observed before the first opening gift; three default gifts are then selected by actual A inputs. Draft data is read using ARM ABI offsets compiled from the pinned source headers.'
+            'A branch during the Heart death animation crosses the north door. Only its SRAM transfers to the cold core. The resumed run uses the normal goal-room load request.',
+            'New runs use actual title and introduction inputs. Archived ROMs with opening gifts also record the initial loadout before selecting the first offer of each round.'
         ]
 
     def check(self,name,ok,detail=None):
@@ -82,6 +85,12 @@ class Review:
         return c
 
     def has_continue(self,c):return P.r8(c,B.static_symbol('sTitleHasSave'))!=0
+
+    def fork(self,c):
+        branch=self.fresh()
+        assert branch.load_raw_state(c.save_raw_state())
+        write(branch,SRAM,read(c,SRAM,32768))
+        return branch
 
     def begin(self,c,seed):
         w32(c,P.sym('gSeedOverride'),seed);self.press(c,'START',2,4)
@@ -121,16 +130,16 @@ class Review:
         self.check(label+' returns to ordinary Drain',C.area(c)==0 and C.gstate(c)==1)
         self.check(label+' Heart is alive and all gates/loot reset',all(P.r8(c,w+4+i*13+4)==0 and P.r8(c,w+4+i*13+11)&0xfe==0 for i in range(25)),world['goal'])
         inventory=self.begin_base if self.opening_pending else self.inventory(c)
-        self.check(label+' restores starting inventory before opening gifts',inventory==dict(hp=24,max_hp=24,gilt=0,keys=0,bombs=0,items=65,arrows=0,items2=2),dict(pre_gift=inventory,after_real_gifts=self.inventory(c)))
+        self.check(label+' restores the original sword, shield and cap',inventory==dict(hp=24,max_hp=24,gilt=0,keys=0,bombs=0,items=65,arrows=0,items2=2),dict(start=inventory,at_control=self.inventory(c)))
         if self.opening_pending:
             h=P.sym('gHandoffState');a=self.abi
             self.check(label+' finishes all three new opening rounds through actual inputs',P.r8(c,h+a['handoff_draft_round'])==3 and P.r8(c,h+a['handoff_draft_state'])==a['enum_draft_done'] and not P.r8(c,self.opening_pending))
         self.check(label+' resets run counters',P.r16(c,P.sym('gGame')+12)==0 and P.r16(c,P.sym('gGame')+14)==0)
 
-    def fixture_record(self,raw,version=2,clear_goal=False,clear_other=False):
+    def fixture_record(self,raw,version=3,clear_goal=False,clear_other=False):
         data=bytearray(raw);struct.pack_into('<H',data,4,version);goal=data[8+GOAL]
         if clear_goal:data[8+4+goal*13+11]|=0x20
-        if clear_other:data[8+4+((goal+1)%25)*13+11]|=0x20
+        if clear_other:data[8+4+((goal+1)%C.FOREST_CELLS)*13+11]|=0x20
         struct.pack_into('<I',data,len(data)-4,S.checksum(data[:-4]))
         return bytes(data)
 
@@ -139,9 +148,10 @@ class Review:
         c=self.fresh(initial);self.begin(c,0xb4a7)
         pl=P.sym('gPl');P.w16(c,pl+4,37);P.w8(c,pl+6,2);P.w8(c,pl+7,5);P.w8(c,pl+8,67)
         base=self.death_record(c);self.base=base;self.profile_after_save=read(c,SRAM+PROFILE,76)
-        self.check('ordinary unfinished death produces valid version2 record',struct.unpack_from('<H',base,4)[0]==2)
-        (self.out/'unfinished-v2.bin').write_bytes(base)
-        for version in (1,2):
+        self.check('ordinary death produces valid compact v3 record',struct.unpack_from('<H',base,4)[0]==3)
+        self.checkpoint=read(c,SRAM,32768)
+        (self.out/'unfinished-v3.bin').write_bytes(base)
+        for version in (1,2,3):
             for finished in (False,True):
                 raw=self.fixture_record(base,version,clear_goal=finished)
                 fresh=self.fresh({0:raw,PROFILE:self.profile_after_save})
@@ -156,19 +166,98 @@ class Review:
         non_goal=self.fixture_record(base,clear_other=True)
         c=self.fresh({0:non_goal,PROFILE:self.profile_after_save});self.check('cleared non-goal cell does not retire active run',self.has_continue(c))
         self.begin(c,0xfade)
-        goal=C.world(c)['goal'];self.check('non-goal cleared marker survives ordinary Continue',P.r32(c,P.sym('gWorld'))==0xb4a7 and P.r8(c,P.sym('gWorld')+4+((goal+1)%25)*13+11)&0x20)
+        goal=C.world(c)['goal'];self.check('non-goal cleared marker survives ordinary Continue',P.r32(c,P.sym('gWorld'))==0xb4a7 and P.r8(c,P.sym('gWorld')+4+((goal+1)%C.FOREST_CELLS)*13+11)&0x20)
         # The title cached an active checkpoint. Replacing only its private
         # serialized input proves save_load also defends the Continue path.
         c=self.fresh({0:base,PROFILE:self.profile_after_save});assert self.has_continue(c)
         write(c,SRAM,self.fixture_record(base,clear_goal=True));self.begin(c,0xbeef)
         self.check('Continue rechecks a checkpoint retired after title draw',P.r32(c,P.sym('gWorld'))!=0xb4a7 and not P.r8(c,P.sym('gWorld')+4+C.world(c)['goal']*13+11)&0x20 and (self.begin_base['gilt']==0 if self.opening_pending else P.r16(c,pl+4)==0))
-        # Separate live completed-state serialization counterprobe: no combat
-        # claim here. Death must not recreate a resumable spent world.
-        c=self.fresh({0:base,PROFILE:self.profile_after_save});self.begin(c,0)
-        at=P.sym('gWorld')+4+C.world(c)['goal']*13+11;P.w8(c,at,P.r8(c,at)|0x20)
-        before=read(c,SRAM+PROFILE,76);P.w8(c,P.sym('gActors')+2,7);P.w8(c,pl+24,121);self.run(c,8)
-        self.check('death cannot serialize a cleared-goal checkpoint',P.r32(c,SRAM)!=S.MAGIC)
-        self.check('completed-state death guard preserves profile/settings',read(c,SRAM+PROFILE,76)==before)
+        invalid=self.fixture_record(base,version=4)
+        self.check('v4 without a defeated Heart rejected',not self.has_continue(self.fresh({0:invalid})))
+
+    def recovery(self):
+        old=self.checkpoint
+        c=self.fresh({0:old})
+        for key in ('DOWN','START'):
+            self.press(c,key)
+        prompt=B.static_symbol('sReplacePrompt')
+        self.check('choosing New Game requests confirmation',P.r8(c,prompt))
+        self.press(c,'A')
+        self.check('default cancel keeps checkpoint on title',C.gstate(c)==0 and read(c,SRAM,len(self.base))==self.base)
+        for key in ('A','DOWN','B','UP'):
+            self.press(c,key)
+        self.begin(c,0xface)
+        self.check('B cancels replacement and preserves Continue',P.r32(c,P.sym('gWorld'))==0xb4a7)
+        replacement=self.fresh({0:old})
+        for key in ('DOWN','A','DOWN'):
+            self.press(replacement,key)
+        self.begin(replacement,0xface)
+        self.check('explicit confirmation permits starting a different run',
+                   P.r32(replacement,P.sym('gWorld'))==0xface)
+        gear=read(c,P.sym('gLegacyInventory'),16)
+        self.death_record(c)
+        new=read(c,SRAM,32768)
+        n=len(self.base)
+        size=struct.unpack_from('<H',new,0x4000+14)[0]
+        self.check('both bases and both extensions match after publication',
+                   new[:n]==new[0x1000:0x1000+n] and new[0x4000:0x4000+size]==new[0x5000:0x5000+size])
+
+        def resume(image,label,deaths):
+            cold=self.fresh({0:image})
+            if not self.check(label+' offers Continue',self.has_continue(cold)):return
+            self.begin(cold,0xdead)
+            self.check(label+' keeps the expected generation and gear',
+                       P.r32(cold,P.sym('gWorld'))==0xb4a7 and P.r16(cold,P.sym('gGame')+12)==deaths
+                       and read(cold,P.sym('gLegacyInventory'),16)==gear)
+
+        for offset in (100,0x4010,0x5010):
+            damaged=bytearray(new)
+            damaged[offset]^=1
+            resume(damaged,'one damaged byte at '+hex(offset),2)
+        damaged=bytearray(new)
+        damaged[0x4010]^=1
+        damaged[0x5010]^=1
+        cold=self.fresh({0:damaged})
+        runs=P.r16(cold,P.sym('gHandoffState')+8)
+        self.begin(cold,0xdead)
+        self.check('loss of both extensions alerts the player without adding a run',
+                   P.r8(cold,B.static_symbol('sRecovered')) and
+                   P.r16(cold,P.sym('gHandoffState')+8)==runs)
+        # Continue selects slot zero on an equal-generation tie. Publish the
+        # next extension in slot one, then backup base, primary and mirror.
+        # These are deliberate partial writes. The profile is independent.
+        partial=bytearray(old)
+        for offset,length,deaths in ((0x5000,size,1),(0x1000,n,1),(0,n,2),(0x4000,size,2)):
+            partial[offset:offset+4]=bytes(4)
+            cuts=(256,320,610,n-4,n-1) if offset==0 else (length//2,)
+            for cut in cuts:
+                partial[offset+4:offset+cut]=new[offset+4:offset+cut]
+                resume(partial,f'interruption in {offset:#x} at {cut}',deaths)
+            partial[offset:offset+length]=new[offset:offset+length]
+
+    def pending_options(self,checkpoint):
+        c=self.fresh({0:checkpoint})
+        self.begin(c,0xdead)
+        x=P.r16(c,P.sym('gCabinetX'))
+        y=P.r16(c,P.sym('gCabinetY'))+22
+        for label,keys in [('manual save',('DOWN','DOWN','A')),
+                           ('difficulty 2',('DOWN','A','DOWN','DOWN','A'))]:
+            C.teleport(c,x,y)
+            before=S.record(c)[1]
+            for key in ('UP','A','START')+keys:
+                self.press(c,key,3,12)
+            self.run(c,90)
+            version,after=S.record(c)
+            self.check(label+' wrote a fresh pending record',before!=after and version==4)
+            C.dismiss(c)
+            self.run(c,20)
+        cold=self.fresh({0:read(c,SRAM,32768)})
+        self.check('pending run survives saving at the case',self.has_continue(cold))
+        self.begin(cold,0xdead)
+        self.check('difficulty persisted with the pending prize',P.r8(cold,P.sym('gHandoffState')+10)==2)
+        self.warp_goal(cold)
+        self.check('the saved prize appears on return after the settings change',
+                   C.find_actor(cold,4,6) and not C.find_actor(cold,2,5))
 
     def warp_goal(self,c):
         goal=C.world(c)['goal']
@@ -180,7 +269,7 @@ class Review:
         else:raise AssertionError('goal transition did not settle')
         self.run(c,30,heal=True)
 
-    def cross_forest_door(self,c,side):
+    def cross_forest_door(self,c,side,during_death=False):
         origin=C.cell(c)
         x,y,key=C.door_inside(side)
         C.teleport(c,x,y)
@@ -191,13 +280,34 @@ class Review:
             self.press(c,'B',2,25,heal=True)
         for _ in range(160):
             self.run(c,1,(key,),heal=True)
-            if C.cell(c)!=origin:break
+            if C.cell(c)!=origin or (during_death and C.gstate(c)==2):break
+        if during_death:
+            # Inspect the old room at the start of the transition.
+            heart=C.find_actor(c,2,5)
+            self.check('north exit begins while the Heart is dying and before the Grail drops',
+                       C.gstate(c)==2 and heart and heart['hp']==0 and heart['state']==6
+                       and not C.find_actor(c,4,6),heart)
         C.wait_play(c,1)
         return C.cell(c)
 
+    def early_exit(self,c):
+        goal=C.world(c)['goal']
+        destination=self.cross_forest_door(c,0,during_death=True)
+        self.check('D-pad north reaches the adjoining Forest room',
+                   destination==goal-C.FOREST_WIDTH and C.area(c)==1 and C.gstate(c)==1,destination)
+        cold=self.fresh({0:read(c,SRAM,32768)})
+        self.check('early exit offers Continue on cold boot',self.has_continue(cold))
+        self.begin(cold,0xdead)
+        self.warp_goal(cold)
+        self.check('early exit preserved the Grail without reviving the Heart or awarding victory',
+                   P.r32(cold,P.sym('gWorld'))==0xb4a7 and C.cell(cold)==goal and
+                   C.find_actor(cold,4,6) and not C.find_actor(cold,2,5) and
+                   P.r16(cold,P.sym('gHandoffState')+4)==0)
+
     def actual_victory(self):
-        c=self.fresh({0:self.base,PROFILE:self.profile_after_save});self.check('real victory begins from a resumable checkpoint',self.has_continue(c));self.begin(c,0)
+        c=self.fresh({0:self.checkpoint});self.check('real victory begins from a resumable checkpoint',self.has_continue(c));self.begin(c,0)
         self.warp_goal(c);hero=P.sym('gActors');pl=P.sym('gPl')
+        dying=None
         for attempt in range(80):
             e=C.find_actor(c,2,5)
             if not e:break
@@ -210,15 +320,34 @@ class Review:
                 P.w16(c,pl+14,e['x']);P.w16(c,pl+16,e['y']+24)
                 P.w8(c,hero+7,0);P.w8(c,hero+6,0)
                 self.press(c,'B',2,28,heal=True)
-            else:self.run(c,10,heal=True)
+            else:
+                if dying is None:dying=self.fork(c)
+                # Stay clear of the prize while the death animation runs.
+                C.teleport(c,256,280)
+                self.run(c,10,heal=True)
         self.run(c,150,heal=True)
         self.check('original40HP Heart dies to actual sword inputs',bool(self.history) and self.history[0]['hp']==40 and C.find_actor(c,2,5) is None,self.history)
         grail=C.find_actor(c,4,6);self.check('real boss death spawns unclaimed Grail',grail is not None and C.gstate(c)==1)
         world=C.world(c);goal,previous=world['path'][-1],world['path'][-2]
         self.check('goal cleared by real boss death',P.r8(c,P.sym('gWorld')+4+goal*13+11)&0x20)
+        self.check('Heart defeat checkpoints the unclaimed Grail',S.record(c)[0]==4)
+        if self.check('captured a live branch during the Heart death animation',dying is not None):
+            self.early_exit(dying)
+        self.pending_options(read(c,SRAM,32768))
         side=C.side_between(goal,previous)
         exited=self.cross_forest_door(c,side)
         self.check('D-pad exit leaves the Grail unclaimed',exited==previous and C.area(c)==1 and C.gstate(c)==1,exited)
+        # Separate death branch. The controller-input victory below still
+        # comes from the live fight and re-entry without a reset.
+        branch=self.fork(c)
+        self.death_record(branch)
+        pending=self.fresh({0:read(branch,SRAM,32768)})
+        self.check('death before pickup still offers Continue',self.has_continue(pending))
+        self.begin(pending,0xdead)
+        self.warp_goal(pending)
+        self.check('cold Continue restored a physical prize without a boss or premature win',
+                   C.find_actor(pending,4,6) and not C.find_actor(pending,2,5) and
+                   P.r16(pending,P.sym('gHandoffState')+4)==0)
         returned=self.cross_forest_door(c,(side+2)&3) if exited==previous else None
         self.check('D-pad return reaches the same clearing',returned==goal and C.area(c)==1 and C.gstate(c)==1,returned)
         grail=C.find_actor(c,4,6)
@@ -232,7 +361,8 @@ class Review:
             if C.gstate(c)==6:break
         self.check('touching actual Grail wins',C.gstate(c)==6)
         victory_stats=[P.r16(c,pl+4),P.r16(c,P.sym('gGame')+12),P.r16(c,P.sym('gGame')+14)]
-        self.check('win immediately retires prior checkpoint',P.r32(c,SRAM)!=S.MAGIC)
+        self.check('win immediately retires both bases and both extensions',
+                   all(P.r32(c,SRAM+off)==0 for off in (0,0x1000,0x4000,0x5000)))
         self.check('win learns real Heart and Grail discoveries',self.masks(c)[0]&(1<<22) and self.masks(c)[1]&(1<<5),self.masks(c))
         self.check('win preserves appearance preference values',P.r8(c,P.sym('gAppearanceStyle'))==2 and P.r8(c,P.sym('gAppearancePalette'))==1)
         won_sram=read(c,SRAM,32768);won_masks=self.masks(c);tail=won_sram[PROFILE:PREFS+12]
@@ -253,7 +383,7 @@ class Review:
 
     def all(self):
         error=None
-        try:self.compatibility();self.actual_victory()
+        try:self.compatibility();self.recovery();self.actual_victory()
         except Exception:
             error=traceback.format_exc();print(error,flush=True);self.check('review completes',False,error)
         report=dict(method=__doc__,source_commit=(self.bundle/'source-commit.txt').read_text().strip(),rom_sha256=SHA((self.bundle/'bartgame.gba').read_bytes()),tool_sha256=SHA(Path(__file__).read_bytes()),

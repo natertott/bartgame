@@ -2,6 +2,7 @@
 #include "gba.h"
 #include "video.h"
 #include "room.h"
+#include "chambers.h"
 #include "room_shapes.h"
 #include "interactive.h"
 #include "game.h"
@@ -263,6 +264,12 @@ static u16 forest_decor_picture(int x,int y,u16 mt) {
 #endif
 
 static void map_write(int sb_base, int mx, int my, u16 mt) {
+    if (sTs==&tilesets[TS_MYST]) {
+        if (sb_base==SB_GROUND)mt=chamber_picture(mx,my,mt);
+        /* The brass edge is woven into the new floor. Keep the old aisle
+           reservations in the logical room for placement and movement. */
+        else if (mt==MT_MYST_AISLE_WEST || mt==MT_MYST_AISLE_EAST)mt=MT_NONE;
+    }
 #if BART_FOREST_VARIANT == 32
     /* Litter and ferns are placed as props over the underlying grass. */
     if (sb_base == SB_GROUND || mt == MT_LEAF_LITTER || mt == MT_FERN_PATCH)
@@ -614,6 +621,7 @@ bool8 room_recoil_fringe_front(int px,int py) {
    every body and shadow. The room mutation revision also changes through
    temporary previews; the first subsequent live query reads the restored
    logical room and its current visual overlay, never a preview snapshot. */
+static bool8 floor_mark(u16 mt);
 static u32 sDepthPropRows[ROOM_MAX_H];
 #if BART_FOREST_VARIANT >= 6
 static u32 sDepthOverheadRows[ROOM_MAX_H];
@@ -637,7 +645,7 @@ static void depth_index_refresh(void) {
             u32 bit=1u<<x;
             /* Chest readiness, overlay ownership and legacy-tree exclusion
                can only remove these candidates in the original query. */
-            if(ov==MT_MYST_SWITCH || ov==MT_MYST_SWITCH_DOWN ||
+            if(floor_mark(ov) ||
                ov==MT_MYST_CHEST || ov==MT_MYST_CHEST_OPEN ||
                (mt!=MT_NONE && (metatile_prop[mt] || barrier_material(mt)
                                || mt==MT_CHEST || mt==MT_CHEST_OPEN
@@ -763,7 +771,11 @@ bool8 room_canopy_overlaps_body(int px,int py,int z,int width,int height) {
    touching the sprite's upper bounding box is not a tree in front of it.
    Explicit UI, flying-effect and background-shadow priorities stay intact. */
 static bool8 floor_mark(u16 mt) {
-    return mt==MT_MYST_SWITCH || mt==MT_MYST_SWITCH_DOWN;
+    return mt==MT_MYST_SWITCH || mt==MT_MYST_SWITCH_DOWN || mt==MT_MYST_SPRING ||
+           (mt>=MT_MYST_CREAM_RUNE_SUN && mt<=MT_MYST_CREAM_SIGNAL_LIT) ||
+           mt==MT_MYST_CREAM_THRESHOLD || mt==MT_MYST_CREAM_TABLET ||
+           mt==MT_MYST_LECTERN || mt==MT_MYST_REWARD_DAIS ||
+           (mt>=MT_MYST_PROGRESS_DARK && mt<=MT_MYST_PROGRESS_LIT);
 }
 
 int IWRAM_CODE room_prop_priority(int px,int py,int z,int width,int height,int priority) {
@@ -833,6 +845,14 @@ void room_render(void) {
     /* clear both 64x64 maps */
     dma3_fill32(0, SCREENBLOCK(SB_OVERLAY), 0x2000);
     dma3_fill32(0, SCREENBLOCK(SB_GROUND), 0x2000);
+    /* Small shrines fit fully on screen. The camera looks into the
+       surrounding rock via the wrapping BG, leaving collision untouched. */
+    if (gGame.area==AREA_MYST && gRoom.w<15) {
+        for (y=-1; y<=gRoom.h; y++)
+            for (x=-2; x<gRoom.w+2; x++)
+                if (x<0 || y<0 || x>=gRoom.w || y>=gRoom.h)
+                    map_write(SB_GROUND,x&31,y&31,MT_CAVE_WALL);
+    }
     for (y = 0; y < gRoom.h; y++) {
         for (x = 0; x < gRoom.w; x++) {
             render_cell(x,y);
@@ -961,12 +981,8 @@ void camera_update(int tx, int ty, bool8 snap) {
     int cy = ty - 88;
     int maxx = room_px_w() - 240;
     int maxy = room_px_h() - 160;
-    if (maxx < 0)
-        maxx = 0;
-    if (maxy < 0)
-        maxy = 0;
-    cx = CLAMP(cx, 0, maxx);
-    cy = CLAMP(cy, 0, maxy);
+    cx = maxx<0 ? (gGame.area==AREA_MYST ? maxx/2 : 0) : CLAMP(cx, 0, maxx);
+    cy = maxy<0 ? (gGame.area==AREA_MYST ? maxy/2 : 0) : CLAMP(cy, 0, maxy);
     if (snap) {
         gCamX = cx;
         gCamY = cy;

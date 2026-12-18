@@ -1,11 +1,13 @@
 /* Original additive challenge annex and handoff systems. No existing event,
    region, player art or default loadout is replaced. */
 #include "handoff_events.h"
+#include "area_tools.h"
 #include "arcade.h"
 #include "legacy_items.h"
 #include "legacy_enemies.h"
 #include "player.h"
 #include "room.h"
+#include "chambers.h"
 #include "world.h"
 #include "react.h"
 #include "game.h"
@@ -63,6 +65,8 @@ static struct {
     u16 queue[768],pause,tile,door_tile,icons[32];
     Spot points[12],giver,receiver;
     RegionalContentRect board_rect;
+    u32 warning[ROOM_MAX_H],watch_revision;
+    u8 watch_turn,watch_grace;
 } r __attribute__((section(".ewram_bss.regional_events")));
 static void quest_fail(void);
 static void contract_next(void);
@@ -71,6 +75,7 @@ static void regional_enter(int area,int cell);
 static void regional_tick(void);
 static bool8 regional_interact(void);
 static void regional_draw(void);
+static void field_prop(int frame,int x,int y,int priority);
 static void regional_enemy_killed(int type,int px,int py);
 static void regional_tool(int kind,int x0,int y0,int x1,int y1);
 static void regional_tile(int tx,int ty);
@@ -80,17 +85,29 @@ static bool8 regional_door_solid(int x0,int y0,int x1,int y1);
 static void materialize_goal(void);
 static void refresh_rank(void){u32 score=gHandoffState.score;gHandoffState.rank=score>=2000?4:score>=800?3:score>=250?2:score>=50?1:0;}
 static const s8 sDX[4]={0,1,0,-1},sDY[4]={-1,0,1,0};
-static const s16 sDesk[8][2]={{7,8},{12,8},{17,8},{22,8},{7,14},{12,14},{17,14},{22,14}};
+static const s16 sDesk[][2]={{12,8},{17,8},{22,8},{7,14},{12,14},{17,14},{22,14}};
 static const char* const sSiteNames[HS_COUNT]={
  "Annex","Item Cache","Champion","Stranger","Three Waves","Hidden Pot","Fairy Well",
  "Memory: Learn","Memory: Recall","Floor Plates","Block Template","Block Maze","Censers","Clean-up",
  "Survival","Endless Arena","Pot Quest","Hunt Quest","Scavenger Quest","Stealth Quest","Carry Quest",
  "Courier Quest","Block Quest","Portal Trial","Secret Pocket","Boss Trial","Golden Fusion","Traversal Course","Object Workshop"};
-static const u8 sFoodItems[20]={LI_BRIOCHE,LI_CROISSANT,LI_CAKE,LI_PIE,LI_QST_DOGFOOD,LI_QST_MUSHROOM,
- LI_QST_BOOK1,LI_QST_BOOK2,LI_QST_BOOK3,LI_QST_TINGLE_TROPHY,LI_JABBERNUT,LI_QST_CARLOV_MEDAL,
- LI_QST_BROKEN_SWORD,LI_SHELLS30,LI_ORB_GREEN,LI_ORB_BLUE,LI_ORB_RED,LI_QST_SWORD,LI_UNUSED_SWORD,LI_GREEN_SWORD};
+/* Indices are saved food_mask bits. Holes reserve the withdrawn effects.
+   Fleet is granted by the arena, independently of inventory items. */
+static const u8 sFoodItems[HF_FLEET]={
+ [HF_SWORD_KNOCKBACK]=LI_BRIOCHE, [HF_WALK_SPEED]=LI_CROISSANT, [HF_STEADFAST]=LI_CAKE,
+ [HF_IMMUNE_FIRE]=LI_QST_BOOK1, [HF_IMMUNE_ICE]=LI_QST_BOOK2, [HF_IMMUNE_SHOCK]=LI_QST_BOOK3,
+ [HF_DROP_GILT]=LI_QST_TINGLE_TROPHY, [HF_DROP_KINSTONES]=LI_JABBERNUT,
+ [HF_DROP_HEARTS]=LI_QST_CARLOV_MEDAL, [HF_CHEAP_SHOP]=LI_QST_BROKEN_SWORD,
+ [HF_SWORD_EDGE]=LI_QST_SWORD, [HF_BEAM_ANY]=LI_GREEN_SWORD
+};
 static int sx(int tx){return tx*16+8;}
 static int sy(int ty){return ty*16+14;}
+#define CENSER_X(i) (8+(i)*8)
+#define CENSER_Y 10
+bool8 handoff_censer_cold(int i,int* tx,int* ty) {
+ *tx=CENSER_X(i);*ty=CENSER_Y;
+ return (s.clean&(1u<<i))!=0;
+}
 static bool8 near(int x,int y,int radius){return gPlayer&&ABS(PX(gPlayer->x)-x)<=radius&&ABS(PX(gPlayer->y)-y)<=radius;}
 static bool8 finished(void){return HBIT(gHandoffState.completed,s.site);}
 static void say(const char* message){textbox_open(message);}
@@ -109,13 +126,41 @@ static const char* item_name(int item){
  if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT)return gold[item-HANDOFF_GOLD_FLOW];
  d=legacy_item_def(item);return d?d->name:"Fifty gilt";
 }
+/* Grants are committed at the point of victory. Only the receipts wait for
+   other dialogue to finish, e.g. when a courier also awards a card. */
+static u16 sReceipts[4];
+static u8 sReceiptCount;
+static void award(int item) {
+ give(item);
+ if(sReceiptCount<ARRAY_COUNT(sReceipts))sReceipts[sReceiptCount++]=item;
+}
+bool8 handoff_show_reward(void) {
+ if(!sReceiptCount||!gPlayer||gPlayer->state==PS_DEAD||textbox_active())return FALSE;
+ int item=sReceipts[0];
+ --sReceiptCount;
+ for(int i=0;i<sReceiptCount;i++)sReceipts[i]=sReceipts[i+1];
+ char msg[256];
+ char* p=cat(msg,INK_HIGH);
+ p=cat(p,item_name(item));
+ p=cat(p,INK_BASE "\n");
+ const LegacyItemDef* d=legacy_item_def(item);
+ if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT)
+  cat(p,"Fit the Flow half and the three statue halves in the Golden Fusion room.");
+ else if(d)cat(p,d->description);
+ say(msg);
+ return TRUE;
+}
+static void cache_award(int item) {
+ award(item);
+ handoff_show_reward();
+}
 static bool8 bottle_empty(void){int i;for(i=0;i<4;i++)if(legacy_item_owned(LI_BOTTLE1+i)&&!gLegacyInventory.bottles[i])return TRUE;return FALSE;}
 static bool8 eligible(int item){
  const LegacyItemDef* d=legacy_item_def(item);int i;
- if(item>=HANDOFF_GOLD_FLOW)return !(gHandoffState.gold_owned&(1<<(item-HANDOFF_GOLD_FLOW)));
- if(!d)return FALSE;
+ if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT)return !(gHandoffState.gold_owned&(1<<(item-HANDOFF_GOLD_FLOW)));
+ if(!d||!legacy_item_active(item)||item==LI_MAP||item==LI_COMPASS)return FALSE;
  if(!handoff_item_unlocked(item))return FALSE;
- for(i=0;i<20;i++)if(sFoodItems[i]==item){if(FOOD(i))return FALSE;return item!=LI_GREEN_SWORD||legacy_item_owned(LI_SKILL_SWORD_BEAM);}
+ for(i=0;i<ARRAY_COUNT(sFoodItems);i++)if(sFoodItems[i]==item){if(FOOD(i))return FALSE;return item!=LI_GREEN_SWORD||legacy_item_owned(LI_SKILL_SWORD_BEAM);}
  if(!(d->flags&LIF_REPEAT)&&legacy_item_owned(item))return FALSE;
  if(item==LI_BOTTLE1){for(i=0;i<4;i++)if(!legacy_item_owned(LI_BOTTLE1+i))return TRUE;return FALSE;}
  if(item==LI_BOMBBAG)return legacy_item_owned(LI_BOMBS)&&gLegacyInventory.bomb_bag<3;
@@ -126,19 +171,18 @@ static bool8 eligible(int item){
  if(item==LI_BLUE_SWORD)return legacy_item_owned(LI_RED_SWORD);
  if(item==LI_FOURSWORD)return legacy_item_owned(LI_BLUE_SWORD);
  if(item==LI_SKILL_DOWN_THRUST)return legacy_item_owned(LI_ROCS_CAPE);
+ if(item==LI_SKILL_FAST_SPLIT)return legacy_item_owned(LI_FOURSWORD)&&legacy_item_owned(LI_SKILL_SPIN_ATTACK);
  if(item==LI_SKILL_GREAT_SPIN||item>=LI_SKILL_FAST_SPIN)return legacy_item_owned(LI_SKILL_SPIN_ATTACK);
  if(item==LI_GREEN_SWORD)return legacy_item_owned(LI_SKILL_SWORD_BEAM)&&!FOOD(HF_BEAM_ANY);
  if(item==LI_DIG_BUTTERFLY)return legacy_item_owned(LI_MOLE_MITTS);
  if(item==LI_SWIM_BUTTERFLY)return legacy_item_owned(LI_FLIPPERS);
- if(item>=LI_BOTTLE_BUTTER&&item<=LI_CHARM_DIN)return bottle_empty();
+ if(item>=LI_BOTTLE_MILK&&item<=LI_CHARM_DIN)return bottle_empty();
  return TRUE;
 }
 typedef struct{u16 item;u8 cat,tier,repeat;} Reward;
 static const Reward sRewards[]={
  {LI_RUPEE50,LCAT_REWARD,0,1},
  {LI_HEART_PIECE,LCAT_REWARD,0,1},
- {LI_BOTTLE_BLUE_POTION,LCAT_REWARD,0,1},
- {LI_BOTTLE_BUTTER,LCAT_REWARD,0,1},
  {LI_BOTTLE_MILK,LCAT_REWARD,0,1},
  {LI_BOTTLE_MINERAL_WATER,LCAT_REWARD,0,1},
  {LI_BOTTLE_PICOLYTE_RED,LCAT_REWARD|LCAT_CHARM,0,1},
@@ -177,8 +221,6 @@ static const Reward sRewards[]={
  {LI_SKILL_SPIN_ATTACK,LCAT_SKILL,0,0},
  {LI_SKILL_ROCK_BREAKER,LCAT_SKILL,0,0},
  {LI_SKILL_ROLL_ATTACK,LCAT_SKILL,0,0},
- {LI_SKILL_DASH_ATTACK,LCAT_SKILL,1,0},
- {LI_SKILL_PERIL_BEAM,LCAT_SKILL,1,0},
  {LI_SKILL_SWORD_BEAM,LCAT_SKILL,1,0},
  {LI_SKILL_DOWN_THRUST,LCAT_SKILL,2,0},
  {LI_SKILL_GREAT_SPIN,LCAT_SKILL,2,0},
@@ -194,9 +236,6 @@ static const Reward sRewards[]={
  {LI_BRIOCHE,LCAT_CHARM,1,0},
  {LI_CROISSANT,LCAT_CHARM,1,0},
  {LI_CAKE,LCAT_CHARM,1,0},
- {LI_PIE,LCAT_CHARM,1,0},
- {LI_QST_DOGFOOD,LCAT_CHARM,1,0},
- {LI_QST_MUSHROOM,LCAT_CHARM,1,0},
  {LI_QST_BOOK1,LCAT_CHARM,1,0},
  {LI_QST_BOOK2,LCAT_CHARM,1,0},
  {LI_QST_BOOK3,LCAT_CHARM,1,0},
@@ -204,21 +243,13 @@ static const Reward sRewards[]={
  {LI_JABBERNUT,LCAT_CHARM,1,0},
  {LI_QST_CARLOV_MEDAL,LCAT_CHARM,1,0},
  {LI_QST_BROKEN_SWORD,LCAT_CHARM,1,0},
- {LI_SHELLS30,LCAT_CHARM,1,0},
- {LI_ORB_GREEN,LCAT_CHARM,2,0},
- {LI_ORB_BLUE,LCAT_CHARM,2,0},
- {LI_ORB_RED,LCAT_CHARM,2,0},
  {LI_QST_SWORD,LCAT_CHARM,1,0},
- {LI_UNUSED_SWORD,LCAT_CHARM,1,0},
  {LI_GREEN_SWORD,LCAT_CHARM,1,0},
- {LI_MAP,LCAT_WEAPON,2,0},
- {LI_COMPASS,LCAT_WEAPON,2,0},
  {LI_PEGASUS_BOOTS,LCAT_KEY,1,0},
  {LI_ROCS_CAPE,LCAT_KEY,1,0},
  {LI_MOLE_MITTS,LCAT_KEY,1,0},
  {LI_FLIPPERS,LCAT_KEY,1,0},
  {LI_LANTERN_OFF,LCAT_KEY,1,0},
- {LI_OCARINA,LCAT_KEY,1,0},
  {LI_PACCI_CANE,LCAT_KEY,2,0},
  {LI_GRIP_RING,LCAT_KEY,2,0},
  {LI_POWER_BRACELETS,LCAT_KEY,2,0},
@@ -239,23 +270,8 @@ static int reward_pick(int cats,int tier,u32 roll){
  return LI_RUPEE50;
 }
 static int random_reward(int tier){
- if(tier<0){int r=rng_range(&s.rng,100);if(FOOD(HF_RARE_LUCK))r=MIN(99,r+10);tier=r<60?0:r<90?1:2;}
+ if(tier<0){int r=rng_range(&s.rng,100);tier=r<60?0:r<90?1:2;}
  return reward_pick(LCAT_KEY|LCAT_REWARD|LCAT_WEAPON|LCAT_SKILL|LCAT_STAT|LCAT_CHARM,tier,rng_next(&s.rng));
-}
-static void roll_draft(void){
- static const u8 fallback[]={LI_RUPEE50,LI_HEART_PIECE,LI_RUPEE20};
- int i,j,cats=gHandoffState.draft_round==0?LCAT_KEY:gHandoffState.draft_round==1?(LCAT_REWARD|LCAT_STAT):LCAT_SKILL;
- for(i=0;i<3;i++){
-  for(j=0;j<64;j++){
-   int item=reward_pick(cats,gHandoffState.draft_round==1?(j>24?1:j>12?0:2):(rng_range(&s.rng,10)<6?0:1),rng_next(&s.rng));
-   if((i>0&&item==gHandoffState.draft[0])||(i>1&&item==gHandoffState.draft[1]))continue;
-   gHandoffState.draft[i]=item;break;
-  }
-  if(j==64)for(j=0;j<3;j++){
-   int item=fallback[j];if((i>0&&item==gHandoffState.draft[0])||(i>1&&item==gHandoffState.draft[1]))continue;
-   gHandoffState.draft[i]=item;break;
-  }
- }
 }
 static void shop_roll(void){
  int i;
@@ -268,11 +284,14 @@ static void shop_roll(void){
  gHandoffState.stock[1]=LI_BOMBS5;gHandoffState.prices[1]=25;
  gHandoffState.stock[2]=LI_ARROWS10;gHandoffState.prices[2]=25;
 }
-void handoff_init(void){clear_bytes(&gHandoffState,sizeof(gHandoffState));clear_bytes(&s,sizeof(s));s.request=255;}
+void handoff_init(void){sReceiptCount=0;clear_bytes(&gHandoffState,sizeof(gHandoffState));clear_bytes(&s,sizeof(s));s.request=255;}
 void handoff_new_run(u32 seed){
+ sReceiptCount=0;
  u32 score=gHandoffState.score;u16 wins=gHandoffState.wins,deaths=gHandoffState.deaths,runs=gHandoffState.runs;
  u8 difficulty=gHandoffState.difficulty,highest=gHandoffState.highest_difficulty,mode=gHandoffState.entitlement_mode;
  clear_bytes(&gHandoffState,sizeof(gHandoffState));
+ /* No offers or bonus equipment. Older saves keep the items they earned. */
+ gHandoffState.draft_state=HDRAFT_DONE;
  trading_cards_new_run();
  gHandoffState.score=score;gHandoffState.wins=wins;gHandoffState.deaths=deaths;gHandoffState.runs=runs+1;
  gHandoffState.difficulty=MIN(12,difficulty);gHandoffState.highest_difficulty=highest;gHandoffState.entitlement_mode=mode;
@@ -288,33 +307,29 @@ void handoff_on_win(void){gHandoffState.wins++;gHandoffState.score+=100+25*gHand
 void handoff_on_death(void){quest_fail();gHandoffState.deaths++;if(gHandoffState.difficulty>1)gHandoffState.difficulty--;else gHandoffState.difficulty=1;}
 bool8 handoff_apply_item_effect(int item,int amount){
  int i;
- if(amount<=0)return FALSE;
+ if(item<=LI_NONE||amount<=0)return FALSE;
  if(item>=LI_BOTTLE_PICOLYTE_RED&&item<=LI_BOTTLE_PICOLYTE_WHITE){s.picolyte=item-LI_BOTTLE_PICOLYTE_RED+1;s.picolyte_ticks=1800;return TRUE;}
- if(item==LI_SHELLS){s.invulnerable=180;return FALSE;}
  if(item>=LI_CHARM_NAYRU&&item<=LI_CHARM_DIN){gHandoffState.charm_mask|=1<<(item-LI_CHARM_NAYRU);return TRUE;}
- for(i=0;i<20;i++)if(sFoodItems[i]==item){
+ for(i=0;i<ARRAY_COUNT(sFoodItems);i++)if(sFoodItems[i]==item){
   if(item==LI_GREEN_SWORD&&!legacy_item_owned(LI_SKILL_SWORD_BEAM))return FALSE;
   gHandoffState.food_mask|=1u<<i;
    return TRUE;
  }
  return FALSE;
 }
-int handoff_outgoing_damage(int d){if(d<=0)return 0;d+=FOOD(HF_SWORD_EDGE);d-=FOOD(HF_CURSE_BLUNT);d=MAX(1,d);if(gHandoffState.charm_mask&HC_FARORE)d=d*3/2;if(gHandoffState.charm_mask&HC_DIN)d*=2;return MAX(1,d);}
+int handoff_outgoing_damage(int d){if(d<=0)return 0;d+=FOOD(HF_SWORD_EDGE);if(gHandoffState.charm_mask&HC_FARORE)d=d*3/2;if(gHandoffState.charm_mask&HC_DIN)d*=2;return MAX(1,d);}
 int handoff_incoming_damage(int d){if(d<=0)return 0;if(s.invulnerable)return 0;if(gHandoffState.charm_mask&HC_NAYRU)d/=4;if(gHandoffState.charm_mask&HC_FARORE)d/=2;return MAX(1,d);}
 int handoff_walk_speed(int v){return FOOD(HF_WALK_SPEED)?v*3/2:v;}
-int handoff_enemy_speed(int v){return FOOD(HF_CURSE_ENEMY_SPEED)?v*3/2:v;}
-int handoff_enemy_fire_delay(int v){return FOOD(HF_CURSE_FIRE_RATE)?MAX(1,v*2/3):v;}
-int handoff_player_knockback(int v){if(FOOD(HF_STEADFAST))return 0;return FOOD(HF_CURSE_KNOCKBACK)?v*2:v;}
+int handoff_player_knockback(int v){return FOOD(HF_STEADFAST)?0:v;}
 int handoff_sword_knockback(int v){return FOOD(HF_SWORD_KNOCKBACK)?v*2:v;}
 int handoff_immunities(void){return (FOOD(HF_IMMUNE_FIRE)?1:0)|(FOOD(HF_IMMUNE_ICE)?2:0)|(FOOD(HF_IMMUNE_SHOCK)?4:0);}
 bool8 handoff_beam_any_health(void){return FOOD(HF_BEAM_ANY);}
 int handoff_shop_price(int p){return FOOD(HF_CHEAP_SHOP) && p > 0 ? CLAMP(p * 3 / 4, 1, 50) : p;}
 int handoff_drop_bias(int k){
- int base=k==0?FOOD(HF_DROP_GILT):k==1?FOOD(HF_DROP_KINSTONES):k==2?FOOD(HF_DROP_HEARTS):FOOD(HF_RARE_LUCK);
+ int base=k==0?FOOD(HF_DROP_GILT):k==1?FOOD(HF_DROP_KINSTONES):k==2?FOOD(HF_DROP_HEARTS):0;
  int p=s.picolyte_ticks?s.picolyte:0;
  return base||(p==4)||(k==0&&(p==2||p==3))||(k==1&&p==5)||(k==2&&(p==1||p==2))||(k==3&&p==6);
 }
-int handoff_visual_dim(void){return FOOD(HF_CURSE_DIM)?5:0;}
 /* Handoff difficulty table, including genuinely empty easy bands. */
 static const u8 sTierWeights[13][6]={
  {100,0,0,0,0,0},{75,25,0,0,0,0},{50,45,5,0,0,0},{25,40,26,6,2,1},
@@ -459,7 +474,8 @@ static void claim(void){
  if(s.site>=CREAM_TRIAL_FIRST&&s.site<CREAM_TRIAL_FIRST+CREAM_TRIAL_COUNT) {
   cream_runtime_claim_trial(s.site);sfx_play(SFX_CHEST);return;
  }
- item=gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&s.site==gHandoffState.contract_target?gHandoffState.contract_item:random_reward(s.kind==HS_BOSS?2:s.kind==HS_MINIBOSS?1:-1);give(item);sfx_play(SFX_CHEST);
+ item=gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&s.site==gHandoffState.contract_target?gHandoffState.contract_item:random_reward(s.kind==HS_BOSS?2:s.kind==HS_MINIBOSS?1:-1);
+ cache_award(item);sfx_play(SFX_CHEST);
 }
 typedef struct{u8 min_diff,weight,slots,percent,force;u8 role[5],share[5];} WaveShape;
 /* Source's ten ordinary shapes plus its later Elite Trio addition. */
@@ -534,15 +550,19 @@ static void wave_begin(void){
  refill(s.wave_target);
 }
 static void quest_fail(void){
- HandoffQuest* q=&gHandoffState.quest;u32 good=0;int i;
+ HandoffQuest* q=&gHandoffState.quest;
  if(q->state!=2)return;
  if(q->kind==HQ_CARRY&&q->cargo_held){q->cargo_held=0;gPl.carry=CARRY_NONE;}
  q->state=4;
  if(q->stake){int cost=q->stake==1?50:q->stake==2?100:200;gPl.gilt-=MIN(gPl.gilt,cost);}
  if(q->stake>=2&&gPl.hp>8)gPl.hp=MAX(1,gPl.hp/2);
- if(q->stake>=3){for(i=0;i<14;i++)if((i<3||i>=6)&&FOOD(i))good|=1u<<i;
-  if(good){for(i=0;i<14;i++)if(good&(1u<<i)){gHandoffState.food_mask&=~(1u<<i);break;}}
-  else gHandoffState.food_mask|=1u<<(HF_CURSE_KNOCKBACK+rng_range(&s.rng,3));
+ if(q->stake>=3){
+  /* Only the original food blessings can be staked. A player without a
+     blessing has already paid the full health and gilt penalty. */
+  for(int i=0;i<=HF_CHEAP_SHOP;i++)if(sFoodItems[i]&&FOOD(i)){
+   gHandoffState.food_mask&=~(1u<<i);
+   break;
+  }
  }
  say("The contract is lost. Its announced stake has been paid. You can retry or leave.");
 }
@@ -571,7 +591,7 @@ static void quest_guidance(const HandoffQuest* q,bool8 repeat){
    else p=cat(p,"Follow the moving glint and touch it before time runs out.");
    break;
   case HQ_STEALTH:
-   p=cat(p,"Reach the far gold seal. Keep to the watchers' sides or wait behind a wall until they turn.");
+   p=cat(p,"Reach the gold seal. Keep your feet off the red crosses. Hide behind a wall or wait for the watchers to turn.");
    break;
   case HQ_CARRY:
    p=cat(p,"Press A to lift the pot. Clear both ambushes, then press A at the receiver. Press R to throw the pot onto dry ground and free your hands.");
@@ -596,7 +616,7 @@ static void quest_guidance(const HandoffQuest* q,bool8 repeat){
  }
  if(!repeat){
   p=cat(p,"|Failure costs ");
-  p=cat(p,q->stake==0?"nothing":q->stake==1?"up to 50 gilt":q->stake==2?"up to 100 gilt and half health":"up to 200 gilt, half health and a good charm. No charm means a curse");
+  p=cat(p,q->stake==0?"nothing":q->stake==1?"up to 50 gilt":q->stake==2?"up to 100 gilt and half health":"up to 200 gilt, half health and one blessing if you have one");
   cat(p,".");
  }
  say(message);
@@ -626,12 +646,11 @@ static void quest_start(int kind){
 }
 /* The themed selection desk is a real transaction UI. It shares the approved
    menu frame/palette; no new global screen state or enlarged HUD is required. */
-enum { HM_NONE,HM_DRAFT,HM_INN,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT,HM_DIFFICULTY,HM_RUN_OPTIONS };
+/* Keep the surviving menu IDs stable for saves and native inspection. */
+enum { HM_NONE,HM_INN=2,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT,HM_DIFFICULTY,HM_RUN_OPTIONS };
 static struct{u16 display,bg3,blend,alpha,brightness; s16 x,y;u8 active,cursor,top,repeat,old_anim;} m __attribute__((section(".ewram_bss.handoff_menu")));
-static int menu_count(void){return m.active==HM_DRAFT?3:m.active==HM_INN?3:m.active==HM_SHOP?6:m.active==HM_FUSE?5:m.active==HM_TROPHY?3:m.active==HM_CHALLENGE?HS_COUNT+2:m.active==HM_CONTRACT?3:m.active==HM_DIFFICULTY?13:m.active==HM_RUN_OPTIONS?3:1;}
+static int menu_count(void){return m.active==HM_INN?3:m.active==HM_SHOP?6:m.active==HM_FUSE?5:m.active==HM_TROPHY?3:m.active==HM_CHALLENGE?HS_COUNT+2:m.active==HM_CONTRACT?3:m.active==HM_DIFFICULTY?13:m.active==HM_RUN_OPTIONS?3:1;}
 static const char* menu_title(void){
- static const char* const gift[]={"Gift 1 / Tool","Gift 2 / Supply","Gift 3 / Skill"};
- if(m.active==HM_DRAFT)return gift[MIN(gHandoffState.draft_round,2)];
  return m.active==HM_INN?"The Three Beds":m.active==HM_SHOP?"Peddler Exchange":m.active==HM_FUSE?"Card & Seal Broker":m.active==HM_TROPHY?"Trophy & Entitlements":m.active==HM_HINT?"A Quiet Hint":m.active==HM_CHALLENGE?"Optional Challenges":m.active==HM_DIFFICULTY?"Difficulty 0 to 12":m.active==HM_RUN_OPTIONS?"Run Options":"Four-step Contract";
 }
 static void menu_close(void){
@@ -704,7 +723,29 @@ static bool8 entitlement_would_strand_cream(void){
  if((q->state==1||q->state==2)&&(q->origin_area==AREA_CREAM||(q->kind==HQ_COURIER&&q->target_area==AREA_CREAM)))return TRUE;
  return gHandoffState.contract_state==1&&decode_site(gHandoffState.contract_target,&p)&&p.area==AREA_CREAM;
 }
+/* The old key pool included a second return tool. Keep the promised room
+   and step and replace just the withdrawn prize, without consuming RNG.
+   Gold puzzle pieces and Fleet live outside the legacy item ID space. */
+static bool8 withdrawn_reward(int item){
+ return item>LI_NONE&&item<HANDOFF_GOLD_FLOW&&
+        (!legacy_item_active(item)||item==LI_MAP||item==LI_COMPASS);
+}
+static void restore_rewards(void){
+ /* Earlier runs may have active curses or the Lucky Shells blessing.
+    Discard those effects while retaining all current buffs and Fleet. */
+ for(int i=0;i<ARRAY_COUNT(sFoodItems);i++)if(!sFoodItems[i])gHandoffState.food_mask&=~(1u<<i);
+ if(withdrawn_reward(gHandoffState.inn_reward))gHandoffState.inn_reward=LI_RUPEE50;
+ for(int i=0;i<ARRAY_COUNT(gHandoffState.stock);i++)if(withdrawn_reward(gHandoffState.stock[i])){
+  static const u8 supplies[]={LI_HEART_PIECE,LI_BOMBS5,LI_ARROWS10};
+  gHandoffState.stock[i]=i<3?supplies[i]:reward_pick(LCAT_REWARD|LCAT_WEAPON|LCAT_SKILL|LCAT_STAT,i<5?1:2,hash32(gGame.seed,i));
+ }
+ if(gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&withdrawn_reward(gHandoffState.contract_item)){
+  u32 roll=hash32(gGame.seed,0xC4A100u+gHandoffState.contract_step);
+  gHandoffState.contract_item=gHandoffState.contract_step==4?LI_EARTH_ELEMENT:reward_pick(LCAT_KEY,1,hash32(roll,17));
+ }
+}
 void handoff_resume_regional(bool8 legacy){
+ restore_rewards();
  if(legacy){gHandoffState.contract_step=0;gHandoffState.contract_state=0;gHandoffState.contract_target=0;if(gHandoffState.quest.origin_area==AREA_HANDOFF)clear_bytes(&gHandoffState.quest,sizeof(gHandoffState.quest));}
  if(gHandoffState.contract_state==2)return;
  if(!gHandoffState.contract_state||!handoff_chain_target_valid(gHandoffState.contract_target))contract_next();
@@ -750,7 +791,6 @@ static void regional_hint(char* out,int capacity){
 static void menu_row(int index,char* out){
  char* p=out;out[0]=0;
  switch(m.active){
- case HM_DRAFT:p=cat(p,item_name(gHandoffState.draft[index]));break;
  case HM_INN:p=cat(p,index==0?"Plain bed / 50 gilt":index==1?"Soft bed + common / 200 gilt":"Canopy bed + uncommon / 500 gilt");break;
  case HM_SHOP:{int cost=gHandoffState.prices[index]+(index==0?25*gHandoffState.heart_purchases:0);p=cat(p,gHandoffState.shop_bought&(1<<index)?"SOLD":item_name(gHandoffState.stock[index]));p=cat(p," / ");p=num(p,handoff_shop_price(MIN(999,cost)));break;}
  case HM_FUSE:{static const char*const names[]={"Locate Moss Archivist","Locate Brook Locksmith","Locate Rind Collector","Locate Flow gold seal","Locate three gold statues"};p=cat(p,names[index]);break;}
@@ -768,7 +808,6 @@ static void menu_row(int index,char* out){
  (void)p;
 }
 static const char* menu_note(void){
- if(m.active==HM_DRAFT){const LegacyItemDef*d=legacy_item_def(gHandoffState.draft[m.cursor]);return d?d->description:"A golden half opens an optional fusion gate.";}
  if(m.active==HM_INN)return m.cursor==0?"Restore 25% max health; at least one heart.":m.cursor==1?"Restore 50%; at least two hearts. Common chest.":"Restore all health. Uncommon chest; never rare.";
  if(m.active==HM_SHOP){const LegacyItemDef*d=legacy_item_def(gHandoffState.stock[m.cursor]);return d?d->description:"A practical supply.";}
  if(m.active==HM_FUSE)return "Find a trader and press Select when a card floats above their head.";
@@ -782,8 +821,7 @@ static const char* menu_note(void){
 }
 static void menu_paint(void){
  Canvas c;int row;char label[80],status[48];char*p;
- bool8 gift=m.active==HM_DRAFT;
- int list_height=gift?6:8,note_top=gift?13:15,note_width=gift?25:26;
+ const int list_height=8,note_top=15,note_width=26;
  bg0_clear();bg0_pool_reset_full();ui_backdrop_clear();ui_frame(gBg3,UI_BG3,0,0,30,20,FR_PANEL);
  bg0_canvas(&c,2,1,18,2);vwf_text(&c,2,3,menu_title(),UI_INK_HIGH);vwf_flush(&c,FALSE);
  ui_frame(gBg3,UI_BG3,2,4,26,list_height+2,FR_PANEL);bg0_canvas(&c,4,5,23,list_height);
@@ -795,7 +833,7 @@ static void menu_paint(void){
   vwf_text(&c,8,row*16+3,label,selected?UI_INK_HIGH:UI_INK_CREAM);
  }
  vwf_flush(&c,FALSE);bg0_canvas(&c,2,note_top,note_width,19-note_top);
- vwf_block(&c,0,0,note_width*8,10,menu_note(),UI_INK_CREAM,gift?3:2);
+ vwf_block(&c,0,0,note_width*8,10,menu_note(),UI_INK_CREAM,2);
  p=cat(status,"A Choose  B Back");
  if(m.active!=HM_RUN_OPTIONS&&m.active!=HM_DIFFICULTY){p=cat(p,"    Gilt ");num(p,gPl.gilt);}
  vwf_text(&c,0,143-note_top*8,status,UI_INK_GOLD);vwf_flush(&c,FALSE);gBg3Dirty=1;
@@ -811,24 +849,32 @@ bool8 handoff_open_run_options(void){
  if(gGame.area!=AREA_SEWER||m.active||textbox_active())return FALSE;
  menu_open(HM_RUN_OPTIONS);return TRUE;
 }
-static void open_draft(void){
- if(!gHandoffState.draft_state){gHandoffState.draft_state=HDRAFT_RUNNING;gHandoffState.draft_round=0;roll_draft();}
- menu_open(HM_DRAFT);
-}
-bool8 handoff_starting_draft(void){
- if(gGame.area!=AREA_SEWER||gHandoffState.draft_state==HDRAFT_DONE||textbox_active()||m.active)return FALSE;
- open_draft();return TRUE;
-}
 bool8 handoff_claim_inn_reward(void){
  int item=gHandoffState.inn_reward;if(!item)return FALSE;
- gHandoffState.inn_reward=0;give(item);sfx_play(SFX_CHEST);return TRUE;
+ gHandoffState.inn_reward=0;award(item);sfx_play(SFX_CHEST);return TRUE;
 }
 bool8 handoff_menu_active(void){return m.active!=0;}
-static void fuse(int index){
- if(index==3){if(!(gHandoffState.gold_owned&1)){say("The Flow seal needs its gold half.");return;}gHandoffState.gold_fused|=1;say("The golden Flow seal opens.");}
- else if(index==4){if((gHandoffState.gold_owned&14)!=14){say("Three statue halves are needed: left, middle and right.");return;}gHandoffState.gold_fused|=14;say("Three golden statues awaken. Their final cache opens.");}
- else return;
- sfx_play(SFX_SECRET);
+/* A seal owns one half of the gate. The last one reveals a normal
+   claimable chest, including when the statues were fitted first. */
+static void fuse_gold(bool8 flow){
+ int mask=flow?1:14, left=flow?11:16;
+ if((gHandoffState.gold_fused&mask)==mask){
+  say(finished()?(s.prize?"The chest awaits between the stands.":"The chest is empty."):"This seal is already fitted.");
+  return;
+ }
+ if((gHandoffState.gold_owned&mask)!=mask){
+  say(flow?"The Flow seal needs its gold half.":"Bring the left, middle and right statue halves.");
+  return;
+ }
+ gHandoffState.gold_fused|=mask;
+ for(int i=left;i<left+5;i++)room_change(i,8,MT_CAVE_FLOOR0);
+ if((gHandoffState.gold_fused&15)==15){
+  finish();
+  say("All four seals shine. Press A at the chest between the stands.");
+ }else{
+  sfx_play(SFX_SECRET);
+  say(flow?"The Flow seal opens. Fit the three statues on the right.":"Three statues awaken. Fit the Flow seal on the left.");
+ }
 }
 static void fusion_hint(int index){
  static char message[180] EWRAM_BSS;
@@ -868,10 +914,6 @@ void handoff_menu_update(void){
  if(move){int old=m.cursor;m.cursor=CLAMP((int)m.cursor+((move&KEY_UP)?-1:1),0,menu_count()-1);if(m.cursor<m.top)m.top=m.cursor;if(m.cursor>=m.top+4)m.top=m.cursor-3;dirty=old!=m.cursor;}
  if(gKeysDown&KEY_A){int mode=m.active,choice=m.cursor;menu_close();
   switch(mode){
-  case HM_DRAFT:
-   give(gHandoffState.draft[choice]);gHandoffState.draft_round++;
-   if(gHandoffState.draft_round>=3)gHandoffState.draft_state=HDRAFT_DONE;
-   else{roll_draft();menu_open(HM_DRAFT);}return;
   case HM_INN:{int price=handoff_shop_price(choice==0?50:choice==1?200:500);if(gPl.gilt<price){say("Not enough gilt for that bed.");return;}
    if(gHandoffState.inn_reward){say("Collect the chest beside your bed before buying another stay.");return;}
    gPl.gilt-=price;s.sleep_timer=150;s.sleep_choice=choice;gPlayer->state=PS_FROZEN;gPl.input_lock=1;fade_start(16,1);sfx_play(SFX_MENU);return;}
@@ -887,9 +929,12 @@ void handoff_menu_update(void){
   case HM_RUN_OPTIONS:
    if(choice==0)toggle_entitlement_mode();
    else if(choice==1)menu_open(HM_DIFFICULTY);
-   else if(gWorld.cells[gWorld.goal].flags & CF_CLEARED)
-    say("The Grail waits in the Heart's clearing. Claim it to record your victory.");
-   else{save_write();say("Expedition saved. Choose Continue at the title to wake here with your gear.");}
+   else{
+    save_write();
+    say(gWorld.cells[gWorld.goal].flags&CF_CLEARED?
+        "Expedition saved. The Grail awaits in the Heart's clearing.":
+        "Expedition saved. Choose Continue at the title to wake here with your gear.");
+   }
    return;
   case HM_DIFFICULTY:
    if(choice>handoff_difficulty_cap()){say("That optional difficulty is beyond this save's entitlement cap. Wins and score raise the cap; ordinary mode offers all twelve steps.");return;}
@@ -909,11 +954,11 @@ void handoff_menu_update(void){
  if(dirty){menu_paint();sfx_play(SFX_MENU);}
 }
 /* Small native props have a single vocabulary: dark contour, gold highlight,
-   and teal/wine axis marks. The original cave floor/wall art is reused. */
+   and teal/wine axis marks. The chamber supplies the local floor and wall art. */
 enum { HA_DESK,HA_FUSER,HA_GOLD,HA_PORTAL,HA_TOKEN,HA_BLOCK_FREE,HA_BLOCK_H,
  HA_BLOCK_V,HA_GOAL,HA_RESET,HA_WEB,HA_DUST,HA_TORCH_OFF,HA_TORCH_LIT,
  HA_WATCH_N,HA_WATCH_E,HA_WATCH_S,HA_WATCH_W,HA_PARCEL,HA_POT,HA_RECIPIENT,
- HA_GREEN_HALF,HA_GREEN_1,HA_GREEN_2,HA_BLUE_HALF,HA_BLUE_1,HA_BLUE_2,HA_RED_HALF,HA_RED_1,HA_RED_2,HA_LEAF,HA_COUNT };
+ HA_GREEN_HALF,HA_GREEN_1,HA_GREEN_2,HA_BLUE_HALF,HA_BLUE_1,HA_BLUE_2,HA_RED_HALF,HA_RED_1,HA_RED_2,HA_LEAF,HA_WARNING,HA_COUNT };
 static u16 sFieldTile __attribute__((section(".ewram_bss.handoff_field_tile")));
 static bool8 inside_hand(void){return gGame.area==AREA_HANDOFF;}
 #include "cream_trials.inc"
@@ -926,8 +971,22 @@ static void paint_border(void){
  room_set(15,22,MT_CAVE_EXIT);room_set(16,22,MT_CAVE_EXIT);
 }
 static void regional_theme(const RegionalContentPlan* p){
- int style=p->area==AREA_FOREST?hash32(gGame.seed,p->cell+0x5448454du)%3:0;
- if(!style)return;
+ int style=!p?MY_CAVE:p->area==AREA_FOREST?hash32(gGame.seed,p->cell+0x5448454du)%3:CH_CLOISTER;
+ int layout=CH_ALTAR;
+ switch(s.kind){
+ case HS_FAIRY:layout=CH_POOL;break;
+ case HS_POTS:case HS_QUEST_POT:layout=CH_POTS;break;
+ case HS_TORCHES:layout=CH_CENSERS;break;
+ case HS_GOLD_GATE:layout=CH_SEALS;break;
+ case HS_MEMORY_INPUT:case HS_MEMORY_SHOW:case HS_SWITCHES:layout=CH_MEMORY;break;
+ case HS_BLOCK_MAZE:case HS_BLOCK_TEMPLATE:case HS_QUEST_BLOCKS:layout=CH_BOARD;break;
+ case HS_WAVES:case HS_MINIBOSS:case HS_BOSS:case HS_SURVIVE:case HS_ARENA:layout=CH_ARENA;break;
+ case HS_TRAVERSAL:case HS_OBJECT_COURSE:layout=CH_WORKS;break;
+ default:break;
+ }
+ chamber_begin(style,layout,s.seed);
+ if(s.kind==HS_OBJECT_COURSE)handoff_objects_decorate();
+ if(style==MY_CAVE||style==CH_CLOISTER)return;
  /* Existing native cave/hollow/thicket families carry identical semantic
     members. A regional chamber therefore inherits its woodland material
     without altering any earlier asset or substituting an outdoor room. */
@@ -938,6 +997,7 @@ static void regional_theme(const RegionalContentPlan* p){
   if(mapped!=t)room_set(x,y,mapped);
  }
 }
+enum { MEMORY_BOOK_X=15, MEMORY_BOOK_Y=12 };
 static const char* chamber_clue(void) {
  switch(s.kind) {
  case HS_ITEM: return "Press A at the relic to collect it.";
@@ -948,13 +1008,14 @@ static const char* chamber_clue(void) {
   if(s.theme==1)return "Each plate flips its own light and the next light. Light all four.";
   if(s.theme==2)return "Step on the plates left to right before the lights fade. A wrong step resets the row.";
   return "Step on all four plates. The raised plates stay down after you touch them.";
- case HS_MEMORY_SHOW: return "Watch which of the four plates lights up, in sequence. It repeats. Enter that sequence at the Recall chamber.";
+ case HS_MEMORY_SHOW: return "Walk north to the book by the plates. Stay there for all four flashes. Press A by that book to replay.|Step on the plates in the same order in Recall.";
  case HS_MEMORY_INPUT: return gHandoffState.memory_known
-    ? "Step on plates in the order shown in the Learn chamber. A wrong plate resets your answer."
+    ? "Follow the flashes you saw in Learn. To repeat a plate, step off and back on. A wrong step resets the row."
     : "Find the Learn chamber and watch its four plates before you try this one.";
  case HS_BLOCK_TEMPLATE: return "Face a block and press A to push. Match all three marked squares. Select resets the board.";
  case HS_BLOCK_MAZE: return "Face a block and press A to push. Reach the goal mark. Select resets the board.";
- case HS_TORCHES: return "Equip the Grail Lamp or Fire Rod and light the three censers. The final flame reveals the chest.";
+ case HS_TORCHES: return finished()&&!s.prize?"All three burn. You already claimed the chest.":
+   "Go north to the three hollow sparks. One is in the center. Look west and east for the others.|Use the Grail Lamp up close or aim the Fire Rod. Light all three to reveal the chest.";
  case HS_CLEANUP:
   if(s.theme==1)return "Use the Gust Jar to draw away the dust from each marked pile.";
   return s.quota>6 ? "Use the Grail Lamp or Fire Rod on silk, then use the Gust Jar to clear the dust."
@@ -963,7 +1024,7 @@ static const char* chamber_clue(void) {
  case HS_SURVIVE: return "Stay alive until the siege ends. Roll past attackers and keep moving. The south stairs allow retreat.";
  case HS_MINIBOSS: return "Draw the guard's swing, step aside, and strike its back during recovery.";
  case HS_BOSS: return "Watch the guardian's attacks and strike its exposed face as it recovers.";
- case HS_GOLD_GATE: return "Bring four gold seals. Press A at each brass seal stand to fit them. The reward opens once all four are fused.";
+ case HS_GOLD_GATE: return "Bring four gold seals. Press A at each brass seal stand to fit them. Claim the chest between them when all four shine.";
  default: return NULL;
  }
 }
@@ -977,10 +1038,16 @@ void handoff_build(int site,int kind,u32 seed){
  if(site>=HANDOFF_CONTRACT_BASE&&site<HANDOFF_CONTRACT_BASE+4)kind=gHandoffState.contract_state==1?gHandoffState.contract_target:HS_ITEM;
  if(site>=HANDOFF_OBJECT_SITE1&&site<=HANDOFF_OBJECT_SITE3){kind=HS_OBJECT_COURSE;seed=(seed&~0x300u)|((site-HANDOFF_OBJECT_SITE1+1)<<8);}
  else if(kind==HS_OBJECT_COURSE)seed&=~0x300u;
- s.board_x=7;s.board_y=8;s.site=CLAMP(site,0,255);s.kind=CLAMP(kind,0,HS_COUNT-1);s.seed=seed;s.clock=0;s.phase=0;s.count=0;s.quota=0;s.timer=0;s.plate=255;s.last_plate=255;s.memory_input=0;s.memory_show=0;s.exit=0;s.request=255;s.clean=0;s.switch_mask=0;s.cast_count=0;s.goal_spawned=0;s.prize=HBIT(gHandoffState.won,s.site);s.recipient_x=s.recipient_y=-1;
+ s.board_x=7;s.board_y=8;s.site=CLAMP(site,0,255);s.kind=CLAMP(kind,0,HS_COUNT-1);s.seed=seed;s.clock=0;s.phase=0;s.count=0;s.quota=0;s.timer=0;s.plate=255;s.last_plate=255;s.memory_input=0;s.memory_show=255;s.exit=0;s.request=255;s.clean=0;s.switch_mask=0;s.cast_count=0;s.goal_spawned=0;s.prize=HBIT(gHandoffState.won,s.site);s.recipient_x=s.recipient_y=-1;
  rng_seed(&s.rng,hash32(seed,site+kind*257));
+ /* Previous builds saved a second, hidden chest under the Stranger.
+    Its heart piece was already credited when the player paid. */
+ if(s.kind==HS_NPC&&finished()){
+  gHandoffState.won[s.site>>3]&=~(1u<<(s.site&7));s.prize=0;
+ }
  tiles_load(TS_MYST);paint_border();
  if(cream_trial_index()>=0) {
+  chamber_begin(CH_CLOISTER,cream_trial_index()?CH_CREAM_BATTLE:CH_CREAM_PLATES,s.seed);
   cream_trial_build();
   HSET(gHandoffState.visited,s.site);room_build_solid();room_render();
   return;
@@ -1000,21 +1067,32 @@ void handoff_build(int site,int kind,u32 seed){
  if(s.kind==HS_SWITCHES||s.kind==HS_MEMORY_SHOW||s.kind==HS_MEMORY_INPUT){
   for(i=0;i<4;i++)room_set_overlay(9+i*4,10,MT_MYST_SWITCH);
   s.theme=rng_range(&s.rng,3);
+  if(s.kind==HS_MEMORY_SHOW)room_set_overlay(MEMORY_BOOK_X,MEMORY_BOOK_Y,MT_MYST_LECTERN);
  }
- if(s.kind==HS_TORCHES){s.quota=3;s.clean=7;}
+ if(s.kind==HS_TORCHES){
+  /* Each bit records an ignition. Older completed rooms have no mask. */
+  s.quota=3;s.clean=finished()?0:(7&~gHandoffState.remaining[s.site]);
+  if(finished()&&!s.prize)room_set_overlay(NODE_X,NODE_Y,MT_MYST_CHEST_OPEN);
+ }
  if(s.kind==HS_CLEANUP){bool8 fire=legacy_item_owned(LI_LANTERN_OFF)||legacy_item_owned(LI_FIRE_ROD);s.theme=fire?0:1;s.quota=fire&&legacy_item_owned(LI_GUST_JAR)?12:6;s.clean=(1u<<s.quota)-1;}
  if(s.kind==HS_QUEST_STEALTH){
   /* Authored cover creates safe waiting pockets, never a sealed route. */
   for(i=0;i<3;i++){int x=9+i*6;room_set(x,9,MT_CAVE_WALL);room_set(x,10,MT_CAVE_WALL);room_set(x,13,MT_CAVE_WALL);room_set(x,14,MT_CAVE_WALL);}
  }
- if(s.kind==HS_GOLD_GATE&&((gHandoffState.gold_fused&15)!=15))for(i=11;i<=20;i++)room_set(i,8,MT_CAVE_WALL);
+ if(s.kind==HS_GOLD_GATE){
+  for(i=11;i<=20;i++){
+   int mask=i<16?1:14;
+   if((gHandoffState.gold_fused&mask)!=mask)room_set(i,8,MT_CAVE_WALL);
+  }
+  if(finished()&&!s.prize)room_set_overlay(NODE_X,NODE_Y,MT_MYST_CHEST_OPEN);
+ }
  if(s.kind==HS_FAIRY)room_set_overlay(NODE_X,NODE_Y,MT_MYST_SPRING);
  if(s.kind==HS_HUB&&gHandoffState.inn_reward)room_set_overlay(12,10,MT_MYST_CHEST);
  if(s.prize)room_set_overlay(NODE_X,NODE_Y,MT_MYST_CHEST);
  if(s.kind==HS_TRAVERSAL){if(regional)handoff_mobility_build_regional(seed,rp.traversal_variant,site);else handoff_mobility_build(seed);}
  if(s.kind==HS_OBJECT_COURSE){if(regional)handoff_objects_build_regional(seed,rp.mechanism_variant);else handoff_objects_build(seed);}
  if(chamber_clue()&&!board_kind())room_set_overlay(16,18,MT_MYST_LECTERN);
- if(regional)regional_theme(&rp);
+ regional_theme(regional?&rp:NULL);
  HSET(gHandoffState.visited,s.site);room_build_solid();room_render();
 }
 void handoff_start_pos(int* x,int* y){
@@ -1028,11 +1106,14 @@ void handoff_enter(void){
  if(s.kind==HS_TRAVERSAL){s.tile=0;return;}
  s.tile=sprite_load_sheet(SHEET_HANDOFF);
  if(FOOD(HF_FLEET))s.invulnerable=MAX(s.invulnerable,120);
+ /* Older saves could have both seals fitted without a visible chest. */
+ if(s.kind==HS_GOLD_GATE&&(gHandoffState.gold_fused&15)==15&&!finished())finish();
  if(finished()){s.phase=9;materialize_goal();return;}
  if(cream_trial_index()>=0){cream_trial_hint();return;}
  if(board_kind()&&chamber_clue()){say(chamber_clue());return;}
  switch(s.kind){
  case HS_ITEM:case HS_NPC:s.phase=0;break;
+ case HS_TORCHES:if(s.clean==7)say(chamber_clue());break;
  case HS_FAIRY:legacy_item_spawn(LI_FAIRY,sx(14),sy(11));legacy_item_spawn(LI_FAIRY,sx(18),sy(11));break;
  case HS_WAVES:case HS_ARENA:case HS_SURVIVE:wave_begin();s.timer=s.kind==HS_SURVIVE?1200:0;break;
  case HS_MINIBOSS:s.phase=spawn_one(LE_DARK_NUT_0)?1:0;break;
@@ -1048,7 +1129,7 @@ void handoff_enter(void){
   else say("The violet arch leads to a sealed pocket. An escape tool is supplied before entry if needed.");
   break;
  case HS_POCKET:
-  if(!legacy_item_owned(LI_OCARINA)&&!legacy_item_owned(LI_ROCS_CAPE))give(LI_ROCS_CAPE);
+  if(!legacy_item_owned(LI_ROCS_CAPE))give(LI_ROCS_CAPE);
   wave_begin();s.phase=1;break;
  default:break;
  }
@@ -1079,7 +1160,7 @@ void handoff_room_enter(int area,int cell){
 }
 int handoff_map_mark(int area,int cell){
  RegionalContentPlan p;
- if(!legacy_item_owned(LI_COMPASS)||!regional_content_get(area,cell,&p))return 0;
+ if(!area_tool_owned(area,AREA_TOOL_ASTROLABE)||!regional_content_get(area,cell,&p))return 0;
  if(p.fusion_color!=RC_NONE&&!card_traders_completed(CARD_TRADER_GREEN+p.fusion_color))return 1;
  if(gHandoffState.quest.kind==HQ_COURIER&&gHandoffState.quest.state==2&&gHandoffState.quest.target_area==area&&gHandoffState.quest.target_cell==cell)return 2;
  return 0;
@@ -1123,7 +1204,11 @@ void handoff_on_enemy_killed(int type,int px,int py){
  HandoffQuest*q=&gHandoffState.quest;
  if(!inside_hand())regional_enemy_killed(type,px,py);
  if(inside_hand()){
-  if(gHandoffState.remaining[s.site])gHandoffState.remaining[s.site]--;
+  /* Only combat trials use a remaining-enemy count. Other rooms store
+     persistent flags in the same slot (vault caches, doors, censers). */
+  if((cream_trial_index()>=0||s.kind==HS_WAVES||s.kind==HS_ARENA||
+      s.kind==HS_SURVIVE||s.kind==HS_POCKET||s.kind==HS_PORTAL)&&
+     gHandoffState.remaining[s.site])gHandoffState.remaining[s.site]--;
   if(q->state==2&&q->kind==HQ_HUNT&&q->origin_cell==s.site){q->count++;if(q->count>=q->quota)quest_win();}
   if(s.kind==HS_BOSS&&type>=LE_GIANT_CHUCHU_GREEN)finish();
  }
@@ -1142,10 +1227,11 @@ void handoff_tool_box(int kind,int x0,int y0,int x1,int y1){
  if(!inside_hand()){regional_tool(kind,x0,y0,x1,y1);return;}
  if(s.kind==HS_OBJECT_COURSE){handoff_objects_tool_box(kind,x0,y0,x1,y1);return;}
  if(s.kind==HS_CLEANUP||s.kind==HS_TORCHES)for(i=0;i<s.quota;i++){
-  int x=sx(s.kind==HS_TORCHES?8+i*8:7+(i%4)*6),y=sy(s.kind==HS_TORCHES?10:7+(i/4)*5);
+  int x=sx(s.kind==HS_TORCHES?CENSER_X(i):7+(i%4)*6),y=sy(s.kind==HS_TORCHES?CENSER_Y:7+(i/4)*5);
   bool8 correct=s.kind==HS_TORCHES?(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE):(i<6&&s.theme!=1)?(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE):(kind==LE_HIT_GUST_SMALL||kind==LE_HIT_GUST_BIG);
   if((s.clean&(1u<<i))&&correct&&x>=x0-8&&x<=x1+8&&y>=y0&&y<=y1+14){
    s.clean&=~(1u<<i);
+   if(s.kind==HS_TORCHES)gHandoffState.remaining[s.site]|=1u<<i;
    if(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE)room_fire_feedback(x,y-8);
    else room_web_gust_feedback(x,y-6);
   }
@@ -1183,19 +1269,58 @@ static int plate_at(void){
  for(i=0;i<4;i++)if(near(sx(9+i*4),sy(10),9))return i;
  return 255;
 }
+static void memory_restart(void){
+ s.timer=0;s.memory_input=0;s.memory_show=255;
+}
+/* Each 16px plate must fit below the HUD and above the minimap. Check the
+   current camera and its destination because it eases after this update. */
+static bool8 memory_in_view(int camera_x,int camera_y){
+ int row=10*16-camera_y;
+ return camera_x<=9*16 && camera_x+240>=22*16 && row>=36 && row+16<=124;
+}
+static void memory_lesson(void){
+ enum { LEAD=24, BEAT=60, FLASH=40 };
+ int duration=LEAD+gHandoffState.memory_length*BEAT;
+ if(s.timer>=duration)return;
+ if(!gPlayer||textbox_active()||!memory_in_view(gCamX,gCamY)||
+    !memory_in_view(PX(gPlayer->x)-120,PX(gPlayer->y)-104)){
+  /* A partial lesson never counts. Return to the first note on re-entry. */
+  memory_restart();return;
+ }
+ int t=++s.timer-LEAD;
+ if(t<0)return;
+ if(s.timer==duration){
+  gHandoffState.memory_known=1;sfx_play(SFX_SECRET);return;
+ }
+ if(t%BEAT==0){
+  s.memory_show=gHandoffState.memory_code[t/BEAT];
+  s.memory_input=t/BEAT+1;
+  sfx_play(SFX_PLATE);
+ }else if(t%BEAT==FLASH)s.memory_show=255;
+}
 static void memory_tick(void){
+ if(s.kind==HS_MEMORY_SHOW){memory_lesson();return;}
+ if(finished()||!gHandoffState.memory_known)return;
  int plate=plate_at();
- if(s.kind==HS_MEMORY_SHOW){
-  int t=s.clock%((gHandoffState.memory_length+2)*60);
-  s.memory_show=t/60<gHandoffState.memory_length&&t%60<40?gHandoffState.memory_code[t/60]:255;
-  if(t==(int)gHandoffState.memory_length*60){gHandoffState.memory_known=1;sfx_play(SFX_SECRET);}
- }else if(s.kind==HS_MEMORY_INPUT&&!finished()&&gHandoffState.memory_known){
-  if(plate!=255&&plate!=s.last_plate){
-   if(plate==gHandoffState.memory_code[s.memory_input]){s.memory_input++;room_plate_press_feedback(sx(9+plate*4),sy(10)-6);if(s.memory_input>=gHandoffState.memory_length)finish();}
-   else{s.memory_input=0;sfx_play(SFX_BUMP);}
-  }
+ if(s.timer&&!--s.timer)s.memory_show=255;
+ if(plate!=255&&plate!=s.last_plate){
+  s.memory_show=plate;s.timer=30;
+  if(plate==gHandoffState.memory_code[s.memory_input]){
+   s.memory_input++;room_plate_press_feedback(sx(9+plate*4),sy(10)-6);
+   if(s.memory_input>=gHandoffState.memory_length){s.memory_show=255;finish();}
+  }else{s.memory_input=0;sfx_play(SFX_BUMP);}
  }
  s.last_plate=plate;
+}
+static void memory_draw(void){
+ bool8 lesson=s.kind==HS_MEMORY_SHOW;
+ if(lesson?!s.timer:(!gHandoffState.memory_known||finished()))return;
+ /* Count beats, not distinct plates. Consecutive repeats each fill a slot. */
+ int count=gHandoffState.memory_length;
+ for(int i=0;i<count;i++)
+  draw_prop(i<s.memory_input?HA_TOKEN:HA_GOAL,gCamX+120+(2*i+1-count)*8,gCamY+36,1);
+ if(s.memory_show<4)
+  draw_prop(s.memory_input?HA_TOKEN:HA_RESET,sx(9+s.memory_show*4),sy(10)-(lesson?2:24),1);
 }
 static void switch_tick(void){
  int p=plate_at();
@@ -1217,19 +1342,78 @@ static void switch_tick(void){
  }
  s.last_plate=p;
 }
-static bool8 watcher_sees(int wx,int wy,int face){
- int px=PX(gPlayer->x),py=PX(gPlayer->y),dx=px-wx,dy=py-wy,forward=dx*sDX[face]+dy*sDY[face],side=dx*sDY[face]-dy*sDX[face],n,i;
- if(forward<4||forward>76||ABS(side)>forward/2+6)return FALSE;
- n=MAX(ABS(dx),ABS(dy))/8+1;
- for(i=1;i<n;i++)if(room_solid_px(wx+dx*i/n,wy+dy*i/n))return FALSE;
+/* Both the alarm and the overlay use the same tiles. Project half-tile
+   samples to tile centres when the watchers turn or walls change. A short
+   grace period puts the new footprint on screen before it can catch Bloom. */
+static Spot watcher_position(int i){
+ return inside_hand()?(Spot){10+i*6,7+i%2*9}:r.points[i];
+}
+static int watcher_count(void){return inside_hand()?3:MIN(3,r.point_count);}
+static bool8 watcher_clear(Spot from,int x,int y,int depth){
+ /* Increment the ray in fixed steps. The remainder keeps the endpoint
+    exact without dividing on each sample on the ARM7. */
+ int dx=x-from.x,dy=y-from.y;
+ int px=sx(from.x),py=from.y*16+8,rx=0,ry=0;
+ int ix=dx*8/depth,iy=dy*8/depth;
+ int ax=ABS(dx*8-ix*depth),ay=ABS(dy*8-iy*depth);
+ for(int j=0;j<2*depth;j++){
+  px+=ix;py+=iy;rx+=ax;ry+=ay;
+  if(rx>=depth){rx-=depth;px+=dx>0?1:-1;}
+  if(ry>=depth){ry-=depth;py+=dy>0?1:-1;}
+  if(room_solid_px(px,py))return FALSE;
+ }
  return TRUE;
+}
+static bool8 watcher_alarm(int goal_x,int goal_y){
+ int turn=(s.clock/(inside_hand()?90:120))&3;
+ if(r.watch_turn!=turn+1||r.watch_revision!=gRoomRevision){
+  clear_bytes(r.warning,sizeof(r.warning));
+  if(r.watch_turn!=turn+1)r.watch_grace=12;
+  r.watch_turn=turn+1;r.watch_revision=gRoomRevision;
+  for(int i=0;i<watcher_count();i++){
+   Spot from=watcher_position(i);int face=(turn+i)&3;
+   for(int d=1;d<=5;d++)for(int side=-(d/2);side<=d/2;side++){
+    int x=from.x+sDX[face]*d+sDY[face]*side,y=from.y+sDY[face]*d-sDX[face]*side;
+    if(x<0||y<0||x>=gRoom.w||y>=gRoom.h)continue;
+    if(x==goal_x/16&&y==goal_y/16)continue;
+    if(!inside_hand()&&ABS(x-r.giver.x)<=2&&ABS(y-r.giver.y)<=2)continue;
+    if(watcher_clear(from,x,y,d))r.warning[y]|=1u<<x;
+   }
+  }
+ }
+ if(r.watch_grace){r.watch_grace--;return FALSE;}
+ if(!(inside_hand()?s.tile:r.icons[HA_WARNING]))return FALSE;
+ int x=PX(gPlayer->x)>>4,y=(PX(gPlayer->y)-4)>>4;
+ return (unsigned)x<gRoom.w&&(unsigned)y<gRoom.h&&(r.warning[y]&(1u<<x))!=0;
+}
+static void watcher_draw(int goal_x,int goal_y){
+ bool8 annex=inside_hand();
+ int turn=r.watch_turn?r.watch_turn-1:0;
+ for(int i=0;i<watcher_count();i++){
+  Spot p=watcher_position(i);int frame=HA_WATCH_N+((turn+i)&3);
+  if(annex)draw_prop(frame,sx(p.x),sy(p.y),1);
+  else field_prop(frame,sx(p.x),sy(p.y),1);
+ }
+ if(annex)draw_prop(HA_GOAL,goal_x,goal_y,1);
+ else field_prop(HA_GOAL,goal_x,goal_y,1);
+ /* Don't cover the gold destination, other actors or HUD. Overlapping
+    cones share the same warning and consume just one OAM slot per tile. */
+ u16 tile=annex?s.tile+HA_WARNING*sheets[SHEET_HANDOFF].frame_tiles:r.icons[HA_WARNING];
+ if(!tile)return;
+ for(int y=gCamY>>4;y<=MIN(gRoom.h-1,(gCamY+159)>>4);y++){
+  if(y<0||!r.warning[y])continue;
+  for(int x=MAX(0,gCamX>>4);x<=MIN(gRoom.w-1,(gCamX+239)>>4);x++){
+   if(!(r.warning[y]&(1u<<x)))continue;
+   draw_sprite(x*16-gCamX,y*16-gCamY,SHEET_HANDOFF,tile,0,0,2,PAL_OBJ_HERO);
+  }
+ }
 }
 bool8 handoff_try_interact(void){
  HandoffQuest*q=&gHandoffState.quest;int i;
  if(!inside_hand()&&regional_interact())return TRUE;
  if(s.recipient_x>=0&&!inside_hand()&&near(s.recipient_x,s.recipient_y,24)){
   if(q->state==2&&q->kind==HQ_COURIER&&q->target_area==gGame.area&&q->target_cell==gGame.cell){
-   q->state=3;q->cargo_held=0;gHandoffState.score+=30;refresh_rank();give(random_reward(1));handoff_notify(HN_QUEST,gGame.area,gGame.cell,0);
+   q->state=3;q->cargo_held=0;gHandoffState.score+=30;refresh_rank();award(random_reward(1));handoff_notify(HN_QUEST,gGame.area,gGame.cell,0);
    HSET(gHandoffState.completed,HS_QUEST_COURIER);HSET(gHandoffState.won,HS_QUEST_COURIER);say("Parcel delivered. Your reward is in your satchel.");
   }else card_traders_explain(CARD_TRADER_GREEN+MIN(2,s.visited_courier));return TRUE;
  }
@@ -1242,16 +1426,17 @@ bool8 handoff_try_interact(void){
  }
  if(s.kind==HS_TRAVERSAL)return handoff_mobility_interact();
  if(s.kind==HS_OBJECT_COURSE)return handoff_objects_hint();
+ if(s.kind==HS_MEMORY_SHOW&&near(sx(MEMORY_BOOK_X),sy(MEMORY_BOOK_Y),16)){
+  memory_restart();sfx_play(SFX_MENU);return TRUE;
+ }
  if(!board_kind()&&near(sx(16),sy(18),20)){
   const char* clue=chamber_clue();
   if(clue){say(s.prize?"The trial is won. Press A at the chest to claim its gift.":clue);return TRUE;}
  }
  if(s.kind==HS_HUB){
-  if(gHandoffState.inn_reward&&near(sx(12),sy(10),22)){int item=gHandoffState.inn_reward;gHandoffState.inn_reward=0;room_change_overlay(12,10,MT_MYST_CHEST_OPEN);give(item);sfx_play(SFX_CHEST);return TRUE;}
-  static const u8 service[8]={HM_DRAFT,HM_INN,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT};
-  for(i=0;i<8;i++)if(near(sx(sDesk[i][0]),sy(sDesk[i][1]),22)){
-   if(i==0){if(gHandoffState.draft_state==HDRAFT_DONE){say("You already chose three gifts this run.");return TRUE;}
-    open_draft();return TRUE;}
+  if(gHandoffState.inn_reward&&near(sx(12),sy(10),22)){int item=gHandoffState.inn_reward;gHandoffState.inn_reward=0;room_change_overlay(12,10,MT_MYST_CHEST_OPEN);cache_award(item);sfx_play(SFX_CHEST);return TRUE;}
+  static const u8 service[]={HM_INN,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT};
+  for(i=0;i<ARRAY_COUNT(sDesk);i++)if(near(sx(sDesk[i][0]),sy(sDesk[i][1]),22)){
    menu_open(service[i]);return TRUE;
   }
   /* Physical examples of optional soft fusion gates; opening never edits a
@@ -1270,13 +1455,18 @@ bool8 handoff_try_interact(void){
  if(s.kind==HS_ITEM&&near(sx(NODE_X),sy(NODE_Y),24)&&!finished()){finish();claim();return TRUE;}
  if(s.kind==HS_FAIRY&&near(sx(NODE_X),sy(NODE_Y),24)){player_heal(gPl.hp_max);finish();sfx_play(SFX_HEART);return TRUE;}
  if(s.kind==HS_NPC&&near(sx(NODE_X),sy(NODE_Y),24)){
-  if(!finished()&&gPl.gilt>=10){gPl.gilt-=10;give(LI_HEART_PIECE);finish();s.prize=0;}
+  if(!finished()&&gPl.gilt>=10){
+   /* The sale is the whole reward. finish() would also create a chest. */
+   gPl.gilt-=10;HSET(gHandoffState.completed,s.site);s.phase=9;
+   give(LI_HEART_PIECE);handoff_notify(HN_EVENT,AREA_HANDOFF,s.site,0);
+   sfx_play(SFX_HEART);say("You bought a Heart Piece for 10 gilt.");
+  }
   else say(finished()?"The stranger is at peace.":"Ten gilt buys a small piece of heart. No debt.");
   return TRUE;
  }
  if(s.kind==HS_PORTAL&&near(sx(NODE_X),sy(NODE_Y),28)){
   if(s.site>=RC_INTERIOR_BASE&&s.site<128&&!finished()){say("The portal sleeps until its three waves are cleared.");return TRUE;}
-  if(!legacy_item_owned(LI_OCARINA)&&!legacy_item_owned(LI_ROCS_CAPE))give(LI_ROCS_CAPE);
+  if(!legacy_item_owned(LI_ROCS_CAPE))give(LI_ROCS_CAPE);
   finish();
   if(s.site>=RC_INTERIOR_BASE&&s.site<128){RegionalContentPlan p;int after=-1;bool8 found=FALSE;
    while(regional_content_find(HS_POCKET,after,TRUE,&p)){if(p.fusion_color!=1){s.request=p.interior_site;found=TRUE;break;}after=regional_content_index(p.area,p.cell);}
@@ -1287,9 +1477,8 @@ bool8 handoff_try_interact(void){
  }
  if(s.kind==HS_POCKET&&finished()&&near(sx(16),sy(19),24)){if(s.site>=RC_INTERIOR_BASE&&s.site<128)s.exit=1;else s.request=HS_HUB;return TRUE;}
  if(s.kind==HS_GOLD_GATE){
-  if(near(sx(12),sy(10),24)){fuse(3);if(gHandoffState.gold_fused&1)for(i=11;i<16;i++)room_change(i,8,MT_CAVE_FLOOR0);return TRUE;}
-  if(near(sx(19),sy(10),24)){fuse(4);if((gHandoffState.gold_fused&14)==14)for(i=16;i<=20;i++)room_change(i,8,MT_CAVE_FLOOR0);return TRUE;}
-  if(near(sx(16),sy(5),22)&&(gHandoffState.gold_fused&15)==15&&!finished()){finish();claim();return TRUE;}
+  if(near(sx(12),sy(10),24)){fuse_gold(TRUE);return TRUE;}
+  if(near(sx(19),sy(10),24)){fuse_gold(FALSE);return TRUE;}
  }
  if(q->state==2&&q->kind==HQ_CARRY&&q->origin_cell==s.site){
   if(q->cargo_ground&&near(q->cargo_x,q->cargo_y,22)&&!gPl.carry){
@@ -1322,7 +1511,7 @@ bool8 handoff_pre_player(void){
  return FALSE;
 }
 void handoff_update(void){
- HandoffQuest*q=&gHandoffState.quest;int i,x0,y0,x1,y1;
+ HandoffQuest*q=&gHandoffState.quest;int x0,y0,x1,y1;
  if(gGame.state==GS_WIN||gGame.state==GS_DEAD||gGame.state==GS_TRANSITION)return;
  if(q->origin_area!=AREA_HANDOFF){
   if(q->state==1&&!textbox_active())q->state=2;
@@ -1331,10 +1520,6 @@ void handoff_update(void){
  if(!gHandoffState.contract_state&&gHandoffState.contract_step==3&&(gFrame&31)==0)contract_next();
  materialize_goal();
  s.clock++;if(s.invulnerable)s.invulnerable--;if(s.picolyte_ticks)s.picolyte_ticks--;
- if(FOOD(HF_CURSE_ROT)&&(gFrame&255)==0&&gPl.hp>2)gPl.hp--;
- /* These effects are local visual overlays; normal menu/text blending remains
-    in charge. The root applies handoff_visual_dim in its world video pass. */
- if(FOOD(HF_CURSE_BLUR)&&gGame.state==GS_PLAY){REG_MOSAIC=0x0011;REG_BG2CNT|=0x0040;}else if(gGame.state==GS_PLAY){REG_BG2CNT&=~0x0040;}
  if(s.sleep_timer){
   s.sleep_timer--;
   if(s.sleep_timer==90){player_heal(s.sleep_choice==0?MAX(8,gPl.hp_max/4):s.sleep_choice==1?MAX(16,gPl.hp_max/2):gPl.hp_max);if(s.sleep_choice){gHandoffState.inn_reward=random_reward(s.sleep_choice-1);if(inside_hand())room_change_overlay(12,10,MT_MYST_CHEST);}}
@@ -1343,21 +1528,22 @@ void handoff_update(void){
   return;
  }
  if(!inside_hand()){regional_tick();return;}
- if(gPlayer&&PX(gPlayer->y)>22*16&&PX(gPlayer->x)>14*16&&PX(gPlayer->x)<18*16){
+ if(gPlayer&&PX(gPlayer->y)>22*16&&PX(gPlayer->x)>14*16&&PX(gPlayer->x)<18*16&&
+    (cream_trial_index()<0 || (gKeysHeld&KEY_DOWN))){
   if(s.kind==HS_POCKET&&(s.site<RC_INTERIOR_BASE||s.site>=128)){s.request=HS_HUB;return;}
   s.exit=1;return;
  }
  if(cream_trial_index()>=0){cream_trial_update();return;}
  if(s.kind==HS_TRAVERSAL){handoff_mobility_update();return;}
- if(s.kind==HS_OBJECT_COURSE){handoff_objects_update();if(handoff_objects_complete()&&!finished()){HSET(gHandoffState.completed,s.site);give(random_reward(1));sfx_play(SFX_CHEST);handoff_notify(HN_EVENT,AREA_HANDOFF,s.site,0);}return;}
+ if(s.kind==HS_OBJECT_COURSE){handoff_objects_update();if(handoff_objects_complete()&&!finished()){HSET(gHandoffState.completed,s.site);award(random_reward(1));sfx_play(SFX_CHEST);handoff_notify(HN_EVENT,AREA_HANDOFF,s.site,0);}return;}
  if(q->state==1&&!textbox_active())q->state=2;
  if(q->state==2&&q->origin_area==AREA_HANDOFF&&q->origin_cell==s.site){
   if(q->timer&&!--q->timer)quest_fail();
   if(q->kind==HQ_HUNT&&s.cadence==0)refill(CLAMP((int)q->quota-q->count,3,6));
   if(q->kind==HQ_SCAV&&q->mode==0){int x=sx(23)+(int)((s.clock/45)%4)*8,y=sy(8);if(near(x,y,14))quest_win();}
   if(q->kind==HQ_STEALTH){
-   for(i=0;i<3;i++)if(watcher_sees(sx(10+i*6),sy(7+i%2*9),((s.clock/90)+i)&3)){quest_fail();break;}
-   if(near(sx(25),sy(5),15))quest_win();
+   if(watcher_alarm(sx(25),sy(5)))quest_fail();
+   else if(near(sx(25),sy(5),15))quest_win();
   }
   if(q->kind==HQ_CARRY){
    if(q->cargo_held&&gPl.carry!=CARRY_POT&&!q->cargo_flying){q->cargo_held=0;q->cargo_ground=1;q->cargo_x=PX(gPlayer->x);q->cargo_y=PX(gPlayer->y);}
@@ -1376,7 +1562,7 @@ void handoff_update(void){
   if(s.kind==HS_SURVIVE&&s.timer&&!--s.timer)finish();
   if(!s.cadence&&(!finished()||(s.prize&&(s.site<160||s.site>162))||s.kind==HS_ARENA)){
    if(!gHandoffState.remaining[s.site]&&s.kind!=HS_SURVIVE&&enemies_alive()==0){
-    if(s.kind==HS_ARENA){gHandoffState.wave[s.site]++;if(gHandoffState.wave[s.site]==5&&!FOOD(HF_FLEET)){give(HANDOFF_FLEET);say("Five waves. A golden croissant grants Fleet: brief safety on entering each room.");}if(!finished())finish();wave_begin();}
+    if(s.kind==HS_ARENA){if(gHandoffState.wave[s.site]++==5&&!FOOD(HF_FLEET)){give(HANDOFF_FLEET);say("Five waves. A golden croissant grants Fleet: brief safety on entering each room.");}if(!finished())finish();wave_begin();}
     else if(gHandoffState.wave[s.site]>=3)finish();
     else{gHandoffState.wave[s.site]++;wave_begin();}
    }
@@ -1402,19 +1588,17 @@ void handoff_draw(void){
  if(s.kind==HS_OBJECT_COURSE){handoff_objects_draw();return;}
  if(!s.tile)return;
  if(s.kind==HS_HUB){
-  for(i=0;i<8;i++)draw_prop(HA_DESK,sx(sDesk[i][0]),sy(sDesk[i][1]),1);
+  for(i=0;i<ARRAY_COUNT(sDesk);i++)draw_prop(HA_DESK,sx(sDesk[i][0]),sy(sDesk[i][1]),1);
   draw_prop(HA_FUSER,sx(5),sy(5),1);draw_prop(HA_PORTAL,sx(25),sy(5),1);
  }
- if(s.kind==HS_MEMORY_SHOW&&s.memory_show<4)draw_prop(HA_TOKEN,sx(9+s.memory_show*4),sy(10)-2,1);
- if(s.kind==HS_MEMORY_INPUT&&s.memory_input)
-  draw_prop(HA_TOKEN,sx(9+gHandoffState.memory_code[s.memory_input-1]*4),sy(10)-2,1);
+ if(s.kind==HS_MEMORY_SHOW||s.kind==HS_MEMORY_INPUT)memory_draw();
  if(board_kind()){
   const HandoffPuzzle*p=handoff_puzzle(gHandoffPuzzleIndex);
   for(i=0;i<3;i++)draw_prop(HA_BLOCK_FREE+p->axes[i],sx(BOARD_X+gHandoffBoardBlocks[i]%5),sy(BOARD_Y+gHandoffBoardBlocks[i]/5),1);
   if(p->kind)draw_prop(HA_GOAL,sx(BOARD_X+p->goal%5),sy(BOARD_Y+p->goal/5),2);
   draw_prop(HA_RESET,sx(14),sy(15),1);
  }
- if(s.kind==HS_TORCHES)for(i=0;i<3;i++)draw_prop(s.clean&(1u<<i)?HA_TORCH_OFF:HA_TORCH_LIT,sx(8+i*8),sy(10),1);
+ if(s.kind==HS_TORCHES)for(i=0;i<3;i++)draw_prop(s.clean&(1u<<i)?HA_TORCH_OFF:HA_TORCH_LIT,sx(CENSER_X(i)),sy(CENSER_Y),1);
  if(s.kind==HS_CLEANUP)for(i=0;i<s.quota;i++)if(s.clean&(1u<<i))draw_prop(i<6&&s.theme!=1?HA_WEB:HA_DUST,sx(7+(i%4)*6),sy(7+(i/4)*5),2);
  if(s.kind==HS_PORTAL||s.kind==HS_POCKET)draw_prop(s.kind==HS_PORTAL&&!finished()?HA_GOAL:HA_PORTAL,sx(16),sy(s.kind==HS_PORTAL?11:19),1);
  if(s.kind==HS_GOLD_GATE){draw_prop(HA_GOLD,sx(12),sy(10),1);draw_prop(HA_GOLD,sx(19),sy(10),1);}
@@ -1422,13 +1606,7 @@ void handoff_draw(void){
  if(s.kind==HS_ITEM&&!finished())draw_prop(HA_TOKEN,sx(NODE_X),sy(NODE_Y),1);
  if(q->state==2&&q->origin_cell==s.site){
   if(q->kind==HQ_SCAV)draw_prop(q->mode==0?HA_TOKEN:q->mode==1?HA_LEAF:HA_GOAL,q->mode==0?sx(23)+(int)((s.clock/45)%4)*8:q->cargo_x,q->mode==0?sy(8):q->cargo_y,2);
-  if(q->kind==HQ_STEALTH){
-   for(i=0;i<3;i++){
-    int face=((s.clock/90)+i)&3,x=sx(10+i*6),y=sy(7+i%2*9),j;draw_prop(HA_WATCH_N+face,x,y,1);
-    for(j=1;j<=3;j++)if(!room_solid_px(x+sDX[face]*j*16,y+sDY[face]*j*16))draw_prop(HA_GOAL,x+sDX[face]*j*16,y+sDY[face]*j*16,2);
-   }
-   draw_prop(HA_GOAL,sx(25),sy(5),2);
-  }
+  if(q->kind==HQ_STEALTH)watcher_draw(sx(25),sy(5));
   if(q->kind==HQ_CARRY){if(q->cargo_ground)draw_prop(HA_POT,q->cargo_x,q->cargo_y,1);draw_prop(HA_RECIPIENT,q->receiver_x,q->receiver_y,1);}
   if(q->kind==HQ_COURIER)draw_prop(HA_PARCEL,sx(8),sy(17),1);
  }

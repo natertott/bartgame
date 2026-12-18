@@ -577,10 +577,16 @@ static void hud_heart(Canvas* canvas, int x, int y, int level) {
     }
 }
 
+static int hud_item_count(int eq) {
+    if(eq==EQ_BOMBS||eq==EQ_REMOTE_BOMBS)return gPl.bombs;
+    if(eq==EQ_BOW||eq==EQ_LIGHT_ARROW)return gPl.arrows;
+    return legacy_bottle_uses(eq);
+}
+
 #if BART_HUD_VARIANT
 /* Gilt instruments: native sixteen-pixel equipment, legible button seals and
-   a twenty-pixel map grid. Only local pods have a backing; x116..147 stays
-   clear for northern landmarks. No menu palette or world material is altered. */
+   a twenty-pixel map grid. Only local pods have a backing; x116..147 is
+   reserved for the fire objective while searching for censers. No menu palette or world material is altered. */
 #define HUD_MAP_ROWS 3
 #define HUD_EQUIP_X(s) (148 + (s) * 30)
 #define HUD_POD_WIDTH 29
@@ -751,7 +757,7 @@ static void hud_assignment(int x,int slot,bool8 pressed) {
 }
 
 static int hud_icon(int eq) {
-    if(eq>=EQ_COUNT) {const LegacyItemDef* d=legacy_item_def(legacy_equip_item(eq));return d?d->frame:-1;}
+    if(eq>=EQ_COUNT) {const LegacyItemDef* d=legacy_gear_def(legacy_equip_item(eq));return d?d->frame:-1;}
     switch(eq) {
         case EQ_SWORD:return F_ICON32_SWORD;
         case EQ_SHIELD:return player_shield_icon();
@@ -777,11 +783,30 @@ static void hud_restore(int x0,int y0,int x1,int y1) {
     }
 }
 
+/* Use the spare 30-pixel stretch above the playfield. A hollow spark
+   fills as soon as every bowl is lit. No new tiles or OAM are required. */
+static u8 sCenserLit, sCenserTotal;
+static void hud_censers(void) {
+    hud_frame(117, 30, 12);
+    for (int row=0; row<6; row++) {
+        int edge = MIN(row, 5 - row);
+        int left = 123 - edge, right = 124 + edge;
+        if (sCenserLit == sCenserTotal)
+            vitals_line(left, row+3, right, row+3, VI_GOLD_LIGHT);
+        vwf_pixel(&sPurse, left, row+3, VI_IVORY);
+        vwf_pixel(&sPurse, right, row+3, VI_IVORY);
+    }
+    hud_digits(130, 3, sCenserLit);
+    for (int y=0; y<5; y++) vwf_pixel(&sPurse,137-y/2,3+y,VI_GOLD_LIGHT);
+    hud_digits(140, 3, sCenserTotal);
+}
+
 static void hud_panel_base(void) {
     int s,hearts=MIN(20,(gPl.hp_max+7)/8);
     vwf_clear(&sPurse,0);
     if(hearts)hud_frame(0,MIN(10,hearts)*8+4,hearts>10?20:12);
     hud_frame(83,33,12);hud_coin();
+    if (sCenserTotal) hud_censers();
     if(gPl.hp_max>160) {
         /* Existing quarter-heart growth is retained. Beyond twenty hearts,
            precise HP fits below the purse within the same twenty rows. */
@@ -826,7 +851,7 @@ static void hud_refresh(void) {
     bool8 dirty=FALSE;
     for(s=0;s<SLOT_COUNT;s++) {
         int eq=gPl.equip[s],f=hud_icon(eq);
-        int count=(eq==EQ_BOMBS||eq==EQ_REMOTE_BOMBS)?gPl.bombs:(eq==EQ_BOW||eq==EQ_LIGHT_ARROW)?gPl.arrows:-1;
+        int count=hud_item_count(eq);
         bool8 pressed;
         if(gKeysHeld&sHudKeys[s])sHudPressUntil[s]=clock+6;
         pressed=(gKeysHeld&sHudKeys[s])!=0 || (s32)(sHudPressUntil[s]-clock)>0;
@@ -920,8 +945,13 @@ static u32 minimap_visited(void) {
     return bits;
 }
 
-void hud_draw(void) {
+void hud_draw(int censer_lit, int censer_total) {
     u32 stamp=gFrame>>3;
+    if (sCenserLit != censer_lit || sCenserTotal != censer_total) {
+        sCenserLit=censer_lit;
+        sCenserTotal=censer_total;
+        sHudHp=-1; /* rebuild the base once, including when the panel vanishes */
+    }
     hud_refresh();hud_bar();
     if(sMapStamp!=stamp) {
         int here=gGame.area==AREA_SEWER?gWorld.entry:gGame.cell;
@@ -1155,7 +1185,7 @@ static void hud_assignment(int x,int slot) {
 }
 
 static int hud_icon(int eq) {
-    if(eq>=EQ_COUNT) {const LegacyItemDef* d=legacy_item_def(legacy_equip_item(eq));return d?d->frame:-1;}
+    if(eq>=EQ_COUNT) {const LegacyItemDef* d=legacy_gear_def(legacy_equip_item(eq));return d?d->frame:-1;}
     switch(eq) {
         case EQ_SWORD:return F_ICON32_SWORD;
         case EQ_SHIELD:return player_shield_icon();
@@ -1205,7 +1235,7 @@ static void hud_refresh(void) {
     }
     for(s=0;s<SLOT_COUNT;s++) {
         int eq=gPl.equip[s],f=hud_icon(eq),x=HUD_EQUIP_X(s);
-        int count=(eq==EQ_BOMBS||eq==EQ_REMOTE_BOMBS)?gPl.bombs:(eq==EQ_BOW||eq==EQ_LIGHT_ARROW)?gPl.arrows:-1;
+        int count=hud_item_count(eq);
         if(reset || eq!=sHudEq[s] || sHudIconFrame[s]!=(u8)f || count!=sHudCount[s]) {
             vitals_line(x,0,x+29,11,0);
             if(f>=0) {
@@ -1216,8 +1246,9 @@ static void hud_refresh(void) {
             sHudCount[s]=count;
             if(eq!=sHudEq[s] || sHudIconFrame[s]!=(u8)f) {
                 sHudEq[s]=eq;sHudIconFrame[s]=f;
-                if(f>=0)vram_queue(icons->tiles+f*icons->frame_tiles*16,
-                    OBJ_TILE(OBJ_TILE_HUD_ICONS+s*16),icons->frame_tiles*32);
+                const SpriteSheet* source=eq>=EQ_COUNT?&sheets[SHEET_HANDOFF_ITEMS]:icons;
+                if(f>=0)vram_queue(source->tiles+f*source->frame_tiles*16,
+                    OBJ_TILE(OBJ_TILE_HUD_ICONS+s*16),source->frame_tiles*32);
             }
             dirty=TRUE;
         }
@@ -1248,7 +1279,7 @@ static void hud_sprites(void) {
     obj_square(222,142,1,OBJ_TILE_MINIMAP,PAL_OBJ_UIKIT);
 }
 
-void hud_draw(void) {
+void hud_draw(int censer_lit, int censer_total) {
     hud_refresh();hud_bar();hud_sprites();
 }
 

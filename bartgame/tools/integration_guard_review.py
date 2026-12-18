@@ -2,8 +2,8 @@
 """Native mGBA counterprobes for cross-system damage and modal boundaries.
 
 Fixtures supply only player health, ownership, equipment, bottle contents,
-Nayru ownership and navigation/facing. Real tap/release bombs supply damage;
-real Sage interaction supplies the dialogue. No enemy HP/state, completion,
+Nayru ownership, navigation/facing and a Bomb Peahat spawn request.
+Real hostile bombs supply damage and a Sage interaction supplies dialogue. No enemy HP/state, completion,
 terrain, VRAM or framebuffer is changed. This is an isolated private SRAM core.
 """
 import argparse
@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 
 import probe as P
+from bomb_throw_native import hostile_blast
 
 SHA = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -50,12 +51,10 @@ class Review:
             c = self.fresh()
             pl, inv, hs = (P.sym(n) for n in ('gPl', 'gLegacyInventory', 'gHandoffState'))
             P.w16(c, pl, initial_hp)
-            P.w8(c, pl + 8, P.r8(c, pl + 8) | 2)
-            P.w8(c, pl + 7, 4)
-            P.w8(c, pl + 9, 2)
             P.w8(c, inv + 42, 0x28)
             P.w8(c, hs + 20, charm)
-            P.press(c, 'A', 2, 40)
+            hostile_blast(c)
+            P.run(c, 40)
             hp, fairy = P.r16(c, pl), P.r8(c, inv + 42)
             self.check(name, hp == expected_hp and fairy == expected_fairy,
                        dict(hp=hp, fairy=fairy, expected_hp=expected_hp,
@@ -104,9 +103,9 @@ class Review:
         P.w16(c, pl + 2, 160)
         P.w16(c, pl, 160)
         P.run(c, 4)
-        # The left82px excludes the purse. The native20px height is already
-        # occupied by selected item pods; both heart rows fit there.
-        box = (0, 2, 82, 20)
+        # Match hud_heart's two 8px rows. The rounded panel corners
+        # reveal animated water, which changes independently of HP.
+        box = (2, 2, 82, 19)
         full = c.bg_video.to_pil().convert('RGB').crop(box).tobytes()
         P.snap(c, str(self.out / 'health-160.png'))
         P.w16(c, pl, 120)

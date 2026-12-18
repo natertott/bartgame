@@ -1,6 +1,7 @@
 /* Native mechanism courses append the handoff's object verbs without
    modifying any old room, actor sheet, or existing mystery puzzle. */
 #include "handoff_objects.h"
+#include "chambers.h"
 #include "handoff_events.h"
 #include "legacy_items.h"
 #include "legacy_enemies.h"
@@ -164,6 +165,23 @@ bool8 handoff_objects_field_can_solve(int variant) {
  default:return TRUE;
  }
 }
+/* The vault's center gate, diamond and censer form one fire circuit. The
+   site also keeps bonus caches in bits 0..1 and key doors in bits 8..10. */
+#define VAULT_FIRE_LIT (1u<<11)
+static bool8 fire_fixture(int type) {
+ return type==HO_TORCH||type==HO_LIGHT_DOOR||type==HO_LIGHT_SWITCH;
+}
+static void light_vault(bool8 effects) {
+ for(int i=0;i<sObj.count;i++) {
+  Mechanism*m=&sObjects[i];
+  if(!fire_fixture(m->type))continue;
+  m->state=1;
+  m->solid=m->type==HO_TORCH; /* The pedestal never disappears or becomes a walkway. */
+  m->frame=m->last_frame=m->type*2+1;m->pending=1;
+  if(effects&&m->type==HO_LIGHT_DOOR)room_gate_open_feedback(m->x,m->y-7);
+  if(effects&&m->type==HO_TORCH)room_fire_feedback(m->x,m->y-19);
+ }
+}
 void handoff_objects_build_regional(u32 seed,int pattern) {
  Mechanism *m,*a,*b;
  handoff_objects_reset();sObj.active=sObj.regional=1;sObj.seed=seed;
@@ -181,6 +199,7 @@ void handoff_objects_build_regional(u32 seed,int pattern) {
   rwall(9,4,11,7);rwall(9,13,20,16);rwall(9,22,28,25);
   radd(HO_BIG_DOOR,7,9,1,0);radd(HO_LIGHT_DOOR,16,9,1,0);radd(HO_BOSS_DOOR,25,9,1,0);
   radd(HO_LIGHT_SWITCH,16,14,0,0);radd(HO_TORCH,18,15,1,0);
+  if(gHandoffState.remaining[handoff_current_site()]&VAULT_FIRE_LIT)light_vault(FALSE);
   /* The final goal is the guardian vault; side vaults offer their own caches. */
   reward_goal(25,6,0);bonus_goal(7,6,0);bonus_goal(16,6,1);break;
  case 2: { /* A working ferry spans the only channel to the far-bank hoard. */
@@ -252,6 +271,14 @@ void handoff_objects_build_regional(u32 seed,int pattern) {
   sObjects[i].state=1;sObjects[i].solid=0;sObjects[i].frame=HO_BIG_DOOR*2+1;sObjects[i].last_frame=sObjects[i].frame;
  }
 }
+void handoff_objects_decorate(void) {
+ for(int i=0;i<sObj.count;i++) {
+  const Mechanism* m=&sObjects[i];
+  if(m->type==HO_TARGET || m->goal || m->type==HO_WARP ||
+     m->type==HO_LADDER_DOWN || m->type==HO_DEST_HOLE || m->type==HO_LIGHT_RAY)
+   chamber_inlay(m->home_x/16,m->home_y/16,m->type==HO_TARGET);
+ }
+}
 static bool8 field_floor_decoration(u16 mt) {
  if(mt==MT_NONE)return TRUE;
  if(metatile_type[mt]!=TT_FLOOR)return FALSE;
@@ -315,15 +342,15 @@ bool8 handoff_objects_build_fusion(u32 seed,int x,int y,int w,int h) {
 static void regional_clue(void) {
  static const char* const clues[HANDOFF_REGIONAL_MECHANISMS] = {
   "Hold R facing the statue and walk toward it to push. Leave it on the pressure plate to hold the north door open." RETURN_CLUE,
-  "Defeat the guardians to open their vault. The side vaults answer a Big Key and fire from the Grail Lamp or Fire Rod." RETURN_CLUE,
+  "Defeat the guardians for the main vault. Press R with the Big Key at the key door.|Light the censer or diamond with the Grail Lamp or Fire Rod. The center door opens." RETURN_CLUE,
   "Wait on the near bank. Step onto the broad center of the ferry when it reaches you. Ride it to the far bank and touch the gold mark." RETURN_CLUE,
   "Wait for the steam to clear. Step into the rising swirl to cross the pit, then dodge the circling fire to reach the gold mark." RETURN_CLUE,
   "Face the loose stair and press R. Pour bottled water on the root. Face the weather vane and press R to turn it." RETURN_CLUE,
   "Face a paired stair or violet pad and press R to reach the upper pocket. Return the same way. Keep moving over the trapdoors." RETURN_CLUE,
   "Face the handle on the near bank and press R to raise the bridge. Walk across to the gold mark." RETURN_CLUE,
-  "Press R at each handle. The heavy one needs Power Bracelets or a Four Sword copy. The Farm and Graveyard Keys open optional vaults." RETURN_CLUE,
+  "Press R at each handle. The heavy one needs the Root Gauntlet or a Fourfold Sword copy. The Farm and Graveyard Keys open optional vaults." RETURN_CLUE,
   "Stand south of the light ray and face north. Hold your equipped Mirror Shield to send the beam into the seal's receiver." RETURN_CLUE,
-  "Charge the Four Sword on the glowing pads and walk across them to make copies. Place three bodies on the plates. The shrinking jar leads to an optional alcove." RETURN_CLUE,
+  "Charge the Fourfold Sword on the pads. Walk across them to make copies. Stand three bodies on the plates.|For the side alcove, stand on the jar. Press R to shrink or grow." RETURN_CLUE,
   "Turn the pot with the Cane of Pacci, shoot the eye with the Bow, and strike the far handle. The Gust Jar can draw in a clod and launch it at the handle." RETURN_CLUE,
   "Melt the large ice with the Fire Rod or Mineral Water. Light the flower with the Grail Lamp or Fire Rod. Burn the silk or draw it away with the Gust Jar." RETURN_CLUE,
  };
@@ -415,7 +442,7 @@ bool8 handoff_objects_pre_player(void) {
   }
   if(!(gKeysDown&KEY_R))continue;
   if(kind==HO_PULL_LEVER||kind==HO_PUSH_LEVER||kind==HO_BIG_LEVER) {
-   if(kind==HO_BIG_LEVER&&!legacy_item_owned(LI_POWER_BRACELETS)&&!legacy_player_clone_count()) {textbox_open("The heavy handle needs more strength. Bracelets or another Bloom could move it.");return TRUE;}
+   if(kind==HO_BIG_LEVER&&!legacy_item_owned(LI_POWER_BRACELETS)&&!legacy_player_clone_count()) {textbox_open("The heavy handle needs more strength. The Root Gauntlet or another Bloom could move it.");return TRUE;}
    m->state^=1;open_link(m);flag_goal(m);ping(m);gKeysDown&=~KEY_R;return TRUE;
   }
   if(kind==HO_BIG_DOOR) {
@@ -465,8 +492,11 @@ void handoff_objects_tool_box(int kind,int x0,int y0,int x1,int y1) {
   Mechanism*m=&sObjects[i];if(!overlap(m,x0,y0,x1,y1,12,12))continue;
   if((m->type==HO_HIT_LEVER&&(kind==LE_HIT_SWORD||kind==LE_HIT_BOOMERANG||kind==LE_HIT_THROWN))||
      (m->type==HO_EYE_SWITCH&&(kind==LE_HIT_ARROW||kind==LE_HIT_BEAM))||
-     ((m->type==HO_LIGHT_SWITCH||m->type==HO_LIGHT_DOOR||m->type==HO_TORCH)&&(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE))) {
-   if(!m->state){
+     (fire_fixture(m->type)&&(kind==LE_HIT_LANTERN||kind==LE_HIT_FIRE))) {
+   if(!m->state&&sObj.regional&&!sObj.field&&sObj.pattern==1&&fire_fixture(m->type)){
+    gHandoffState.remaining[handoff_current_site()]|=VAULT_FIRE_LIT;
+    light_vault(TRUE);
+   }else if(!m->state){
     m->state=1;m->solid=0;flag_goal(m);open_link(m);
     if(m->type==HO_TORCH){m->timer=240;room_fire_feedback(m->x,m->y-19);}
     else ping(m);

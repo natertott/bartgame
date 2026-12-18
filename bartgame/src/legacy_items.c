@@ -29,12 +29,12 @@
 #define BIT_CLR(a,n) ((a)[(unsigned)(n)>>5]&=~(1u<<((n)&31)))
 #define SKILL_SPIN 1
 #define SKILL_ROLL 2
-#define SKILL_DASH 4
+#define RETIRED_SKILL_DASH 4
 #define SKILL_ROCK 8
 #define SKILL_BEAM 16
 #define SKILL_GREAT 32
 #define SKILL_DOWN 64
-#define SKILL_PERIL 128
+#define RETIRED_SKILL_PERIL 128
 #define SKILL_FOUR 256
 #define SKILL_FAST_SPIN 512
 #define SKILL_FAST_SPLIT 1024
@@ -52,6 +52,7 @@ typedef struct {u16 tile;u8 owner,frame;} PickupSlot;
 static PickupSlot sPickups[ACTOR_MAX] EWRAM_BSS;
 static u8 sPickupCount;
 static u16 sToolTile,sMiniTile;
+static u8 sMiniFrame;
 static struct {
     u16 status[LPS_COUNT],gust_charge,sword_charge,sword_charge_key;
     s16 before_x,before_y,ice_x,ice_y;
@@ -64,9 +65,9 @@ static struct {
 
 static const u8 sEqItem[EQ_TOTAL]={
     LI_NONE,LI_SMITH_SWORD,LI_BOMBS,LI_LANTERN_OFF,LI_ROCS_CAPE,LI_SHIELD,
-    LI_BOW,LI_OCARINA,LI_REMOTE_BOMBS,LI_LIGHT_ARROW,LI_BOOMERANG,
+    LI_BOW,LI_NONE,LI_REMOTE_BOMBS,LI_LIGHT_ARROW,LI_BOOMERANG,
     LI_MAGIC_BOOMERANG,LI_MIRROR_SHIELD,LI_GUST_JAR,LI_PACCI_CANE,
-    LI_MOLE_MITTS,LI_PEGASUS_BOOTS,LI_FIRE_ROD,LI_OCARINA,
+    LI_MOLE_MITTS,LI_PEGASUS_BOOTS,LI_FIRE_ROD,LI_NONE,
     LI_BOTTLE1,LI_BOTTLE2,LI_BOTTLE3,LI_BOTTLE4,LI_GREEN_SWORD,
     LI_RED_SWORD,LI_BLUE_SWORD,LI_FOURSWORD
 };
@@ -77,8 +78,33 @@ static int input_dir(void) {
     return dx>0?(dy<0?4:dy>0?12:8):dx<0?(dy<0?28:dy>0?20:24):dy<0?0:16;
 }
 static bool8 valid(int item) {return item>LI_NONE&&item<LI_COUNT;}
+static bool8 bottle_content(int item) {
+    return item>=LI_BOTTLE_MILK && item<=LI_CHARM_DIN && legacy_item_active(item);
+}
 int legacy_item_count(void) {return LI_COUNT;}
 const LegacyItemDef* legacy_item_def(int item) {return valid(item)?&gLegacyItemDefs[item]:NULL;}
+const LegacyItemDef* legacy_gear_def(int item) {
+    if(item>=LI_BOTTLE1 && item<=LI_BOTTLE4) {
+        int content=gLegacyInventory.bottles[item-LI_BOTTLE1];
+        if(bottle_content(content))return legacy_item_def(content);
+        return legacy_item_def(LI_BOTTLE_EMPTY);
+    }
+    return legacy_item_def(item);
+}
+int legacy_bottle_uses(int equip) {
+    if(equip<EQ_BOTTLE1 || equip>EQ_BOTTLE4)return -1;
+    int content=gLegacyInventory.bottles[equip-EQ_BOTTLE1];
+    return content==LI_BOTTLE_MILK?2:bottle_content(content);
+}
+bool8 legacy_gear_owned(int item) {
+    /* Grant flags survive drinking, old saves and fairy rescues. Bottled
+       contents are shown once on each physical vessel. An activated charm
+       is also a persistent effect, so keep it visible after drinking. */
+    if(item>=LI_BOTTLE_EMPTY && item<=LI_BOTTLE_PICOLYTE_WHITE)return FALSE;
+    if(item>=LI_CHARM_NAYRU && item<=LI_CHARM_DIN)
+        return (gHandoffState.charm_mask & (1u<<(item-LI_CHARM_NAYRU)))!=0;
+    return legacy_item_owned(item);
+}
 int legacy_equip_item(int eq) {return (unsigned)eq<EQ_TOTAL?sEqItem[eq]:LI_NONE;}
 bool8 legacy_equip_sword(int eq) {return eq==EQ_SWORD||(eq>=EQ_GREEN_SWORD&&eq<=EQ_FOUR_SWORD);}
 bool8 legacy_equip_shield(int eq) {return eq==EQ_SHIELD||eq==EQ_MIRROR_SHIELD;}
@@ -96,16 +122,19 @@ void legacy_add_arrows(int count) {
 }
 
 bool8 legacy_item_owned(int item) {
-    if(!valid(item))return FALSE;
+    if(item==LI_LANTERN_ON)item=LI_LANTERN_OFF;
+    if(!legacy_item_active(item))return FALSE;
     switch(item) {
       case LI_SMITH_SWORD:return (gPl.items&ITEM_SWORD)!=0;
       case LI_SHIELD:return (gPl.items&ITEM_SHIELD)!=0;
+      case LI_MIRROR_SHIELD:return (gPl.items2&ITEM2_SHIELD_UPGRADE)!=0;
       case LI_BOMBS:return (gPl.items&ITEM_BOMBS)!=0;
-      case LI_LANTERN_OFF:case LI_LANTERN_ON:return (gPl.items&ITEM_LAMP)!=0;
+      case LI_LANTERN_OFF:return (gPl.items&ITEM_LAMP)!=0;
       case LI_ROCS_CAPE:return (gPl.items&ITEM_CLOAK)!=0;
       case LI_POWER_BRACELETS:return (gPl.items&ITEM_GAUNTLET)!=0;
       case LI_BOW:return (gPl.items2&ITEM2_BOW)!=0;
       case LI_MAP:return (gPl.items2&ITEM2_MAP)!=0;
+      case LI_COMPASS:return (gPl.items2&ITEM2_ASTROLABE)!=0;
       default:return BIT_HAS(gLegacyInventory.owned,item);
     }
 }
@@ -125,6 +154,39 @@ void legacy_items_new_run(void) {
     memset(&gLegacyInventory,0,sizeof(gLegacyInventory));memset(&s,0,sizeof(s));
     legacy_items_seed_owned();bomb_charge_cancel();
 }
+/* Keep an existing binding when an old save had both versions on buttons. */
+static void replace_binding(int old,int current) {
+    for(int i=0;i<SLOT_COUNT;i++)if(gPl.equip[i]==old) {
+        for(int j=0;j<SLOT_COUNT;j++)if(gPl.equip[j]==current)current=EQ_NONE;
+        gPl.equip[i]=current;
+    }
+}
+void legacy_items_restore_equipment(void) {
+    /* Keep the old ID history and the vessel itself. Blue Potion and a
+       single milk serving both heal 40 HP. Butter leaves a free slot. */
+    gLegacyInventory.skills&=~(RETIRED_SKILL_DASH|RETIRED_SKILL_PERIL);
+    for(int i=0;i<4;i++) {
+        int content=gLegacyInventory.bottles[i];
+        if(content==LI_BOTTLE_BLUE_POTION)gLegacyInventory.bottles[i]=LI_BOTTLE_HALF_MILK;
+        else if(content==LI_BOTTLE_BUTTER)gLegacyInventory.bottles[i]=0;
+    }
+    /* Read actual ownership, never discovery bits. Older saves can have
+       either side of the base / extension pair. */
+    if(BIT_HAS(gLegacyInventory.owned,LI_MIRROR_SHIELD))gPl.items2|=ITEM2_SHIELD_UPGRADE;
+    if(BIT_HAS(gLegacyInventory.owned,LI_MAP))gPl.items2|=ITEM2_MAP;
+    if(BIT_HAS(gLegacyInventory.owned,LI_COMPASS))gPl.items2|=ITEM2_ASTROLABE;
+    if(gPl.items2&ITEM2_SHIELD_UPGRADE) {
+        gPl.items|=ITEM_SHIELD;
+        replace_binding(EQ_SHIELD,EQ_MIRROR_SHIELD);
+    }
+    gPl.items2|=ITEM2_HUBCAP;
+    replace_binding(EQ_OCARINA,EQ_HUBCAP);
+    for(int eq=EQ_GREEN_SWORD;eq<=EQ_BLUE_SWORD;eq++)
+        replace_binding(eq,(gPl.items&ITEM_SWORD)?EQ_SWORD:EQ_NONE);
+    /* Missing optional data must not leave an unowned tool equipped. */
+    for(int i=0;i<SLOT_COUNT;i++)
+        if(gPl.equip[i]>=EQ_COUNT&&!legacy_equip_owned(gPl.equip[i]))gPl.equip[i]=EQ_NONE;
+}
 void legacy_item_remove(int item) {
     int i;
     if(!valid(item))return;
@@ -140,21 +202,15 @@ static void refill_bottle(int item,int amount) {
 }
 void legacy_item_grant(int item,int amount) {
     int i,bit=0;
-    bool8 previously_owned=legacy_item_owned(item);
-    if(item>=LI_KINSTONE_RED&&item<=LI_KINSTONE_GREEN) {
-        int color=item-LI_KINSTONE_RED;
-        if(amount>0){gLegacyInventory.kinstones[color]=MIN(999,gLegacyInventory.kinstones[color]+amount);mark(LI_KINSTONE);journal_note_legacy_item(LI_KINSTONE);}return;
-    }
     if(item==LI_ENEMY_BEETLE) {
         if(amount>0)enemy_spawn(LE_BEETLE_0,PX(gPlayer->x)+16,PX(gPlayer->y));
         return;
     }
-    if(!valid(item)||amount<=0)return;
+    if(!legacy_item_active(item)||amount<=0||item==LI_MAP||item==LI_COMPASS)return;
+    bool8 previously_owned=legacy_item_owned(item);
     mark(item);journal_note_legacy_item(item);
     handoff_notify(HN_ITEM,gGame.area,gGame.cell,item);
-    if(item==LI_SHELLS)gLegacyInventory.shells=MIN(999,gLegacyInventory.shells+amount);
-    if(item==LI_SHELLS30)gLegacyInventory.shells=MIN(999,gLegacyInventory.shells+30*amount);
-    if(!(item>=LI_BOTTLE_EMPTY&&item<=LI_CHARM_DIN)&&handoff_apply_item_effect(item,amount))return;
+    if(!bottle_content(item)&&handoff_apply_item_effect(item,amount))return;
     switch(item) {
       case LI_SMITH_SWORD:gPl.items|=ITEM_SWORD;break;
       case LI_GREEN_SWORD:gPl.items|=ITEM_SWORD;gLegacyInventory.sword_level=MAX(1,gLegacyInventory.sword_level);break;
@@ -164,43 +220,34 @@ void legacy_item_grant(int item,int amount) {
       case LI_BOMBS:case LI_REMOTE_BOMBS:gPl.items|=ITEM_BOMBS;legacy_add_bombs(10*amount);break;
       case LI_BOW:case LI_LIGHT_ARROW:gPl.items2|=ITEM2_BOW;legacy_add_arrows(10*amount);break;
       case LI_SHIELD:gPl.items|=ITEM_SHIELD;break;
-      case LI_MIRROR_SHIELD:gPl.items|=ITEM_SHIELD;gPl.items2|=ITEM2_SHIELD_UPGRADE;break;
-      case LI_LANTERN_OFF:case LI_LANTERN_ON:gPl.items|=ITEM_LAMP;break;
+      case LI_MIRROR_SHIELD:
+        gPl.items|=ITEM_SHIELD;gPl.items2|=ITEM2_SHIELD_UPGRADE;
+        replace_binding(EQ_SHIELD,EQ_MIRROR_SHIELD);break;
+      case LI_LANTERN_OFF:gPl.items|=ITEM_LAMP;break;
       case LI_ROCS_CAPE:gPl.items|=ITEM_CLOAK;break;
       case LI_POWER_BRACELETS:gPl.items|=ITEM_GAUNTLET;break;
-      case LI_MAP:case LI_DUNGEON_MAP:gPl.items2|=ITEM2_MAP;break;
-      case LI_COMPASS:gPl.items2|=ITEM2_ASTROLABE;break;
-      case LI_HEART:player_heal(8*amount);break;
+
       case LI_FAIRY:player_heal(32*amount);break;
       case LI_HEART_PIECE:while(amount-->0)player_heart_piece();break;
       case LI_HEART_CONTAINER:if(gPl.hp_max<160)gPl.hp_max=MIN(160,gPl.hp_max+8*amount);gPl.hp=gPl.hp_max;break;
-      case LI_SMALL_KEY:gPl.keys=MIN(99,gPl.keys+amount);break;
-      case LI_RUPEE1:case LI_RUPEE5:case LI_RUPEE20:case LI_RUPEE50:case LI_RUPEE100:case LI_RUPEE200: {
-        static const u16 value[]={1,5,20,50,100,200};gPl.gilt=MIN(999,gPl.gilt+value[item-LI_RUPEE1]*amount);break;}
-      case LI_BOMBS5:case LI_BOMBS10:case LI_BOMBS30: {
-        int n=item==LI_BOMBS5?5:item==LI_BOMBS10?10:30;legacy_add_bombs(n*amount);break;}
-      case LI_ARROWS5:case LI_ARROWS10:case LI_ARROWS30: {
-        int n=item==LI_ARROWS5?5:item==LI_ARROWS10?10:30;legacy_add_arrows(n*amount);break;}
+      case LI_RUPEE20:case LI_RUPEE50:case LI_RUPEE100:case LI_RUPEE200: {
+        static const u16 value[]={20,50,100,200};gPl.gilt=MIN(999,gPl.gilt+value[item-LI_RUPEE20]*amount);break;}
+      case LI_BOMBS5:legacy_add_bombs(5*amount);break;
+      case LI_ARROWS5:case LI_ARROWS10:legacy_add_arrows((item==LI_ARROWS5?5:10)*amount);break;
       case LI_BOMBBAG:gLegacyInventory.bomb_bag=MIN(3,gLegacyInventory.bomb_bag+amount);break;
       case LI_LARGE_QUIVER:gLegacyInventory.quiver=MIN(3,gLegacyInventory.quiver+amount);break;
       case LI_DIG_BUTTERFLY:gLegacyInventory.dig_upgrade=1;break;
       case LI_SWIM_BUTTERFLY:gLegacyInventory.swim_upgrade=1;break;
-      case LI_SHELLS:break;
-      case LI_SHELLS30:break;
-      case LI_KINSTONE:gLegacyInventory.kinstones[0]=MIN(999,gLegacyInventory.kinstones[0]+amount);break;
       case LI_BOTTLE1:case LI_BOTTLE2:case LI_BOTTLE3:case LI_BOTTLE4:
         if(item==LI_BOTTLE1&&previously_owned)for(i=1;i<4;i++)if(!legacy_item_owned(LI_BOTTLE1+i)){mark(LI_BOTTLE1+i);break;}
         break;
       default:
-        if(item>=LI_BOTTLE_EMPTY&&item<=LI_CHARM_DIN)refill_bottle(item==LI_BOTTLE_EMPTY?0:item,amount);
+        if(bottle_content(item))refill_bottle(item,amount);
         break;
     }
-    if(item>=LI_SKILL_SPIN_ATTACK&&item<=LI_SKILL_PERIL_BEAM)bit=1<<(item-LI_SKILL_SPIN_ATTACK);
+    if(item>=LI_SKILL_SPIN_ATTACK&&item<=LI_SKILL_DOWN_THRUST)bit=1<<(item-LI_SKILL_SPIN_ATTACK);
     if(item>=LI_SKILL_FAST_SPIN&&item<=LI_SKILL_LONG_SPIN)bit=SKILL_FAST_SPIN<<(item-LI_SKILL_FAST_SPIN);
     gLegacyInventory.skills|=bit;
-    /* The first bottle award fills the first free slot; repeatable bottle
-       grants do not silently replace contents of a previously owned vessel. */
-    if(item==LI_BOTTLE_EMPTY)for(i=0;i<4;i++)if(!legacy_item_owned(LI_BOTTLE1+i)){mark(LI_BOTTLE1+i);break;}
 }
 
 void legacy_item_hit(Actor* target,int kind,int damage,int direction,int knockback) {
@@ -304,7 +351,7 @@ static bool8 allocate_pickup(Actor* a,int item) {
     sPickups[i].owner=a-gActors;sPickups[i].frame=item|128;a->sub=i+1;a->tile=sPickups[i].tile;return TRUE;
 }
 Actor* legacy_item_spawn(int item,int px,int py) {
-    Actor* a;if(!valid(item))return NULL;
+    Actor* a;if(!legacy_item_active(item)||item==LI_MAP||item==LI_COMPASS)return NULL;
     a=actor_new(AK_OBJECT,OBJ_LEGACY_PICKUP,px,py);if(!a)return NULL;
     actor_set_sheet(a,SHEET_HANDOFF_ITEMS,0);
     if(!allocate_pickup(a,item)){actor_free(a);return NULL;}
@@ -322,23 +369,51 @@ void legacy_items_flush_frames(void) {
         } else p->owner=0;
     }
 }
-static Actor* projectile(int kind,int damage) {
+static int projectile_kind(int kind,int base_damage) {
+    switch(kind) {
+        case LP_BOOM:case LP_MAGIC:return LE_HIT_BOOMERANG;
+        case LP_PACCI:return LE_HIT_PACCI;
+        case LP_FIRE:return LE_HIT_FIRE;
+        case LP_LIGHT:return LE_HIT_ARROW;
+        case LP_BEAM:return LE_HIT_BEAM;
+        default:return base_damage<2?LE_HIT_GUST_SMALL:LE_HIT_GUST_BIG;
+    }
+}
+static Actor* projectile(int kind,int base_damage) {
     Actor* a;
+    /* Both boomerangs occupy the same returning-tool slot. Arrows, beams
+       and other shots can be in flight when a throw starts. */
+    if(kind==LP_BOOM||kind==LP_MAGIC) {
+        for(int i=1;i<ACTOR_MAX;i++) {
+            const Actor* p=&gActors[i];
+            if(p->kind==AK_OBJECT&&p->type==OBJ_LEGACY_PROJECTILE&&
+               (p->v[0]==LP_BOOM||p->v[0]==LP_MAGIC))return NULL;
+        }
+    }
     if(!sToolTile)sToolTile=sprite_load_sheet(SHEET_HANDOFF_TOOL_FX);
     if(!sToolTile)return NULL;
     a=actor_new(AK_OBJECT,OBJ_LEGACY_PROJECTILE,PX(gPlayer->x),PX(gPlayer->y)-5);if(!a)return NULL;
-    actor_set_sheet(a,SHEET_HANDOFF_TOOL_FX,sToolTile);a->v[0]=kind;a->damage=damage;
+    actor_set_sheet(a,SHEET_HANDOFF_TOOL_FX,sToolTile);a->v[0]=kind;
+    /* Charge determines gust strength even when a charm changes damage. */
+    a->v[1]=projectile_kind(kind,base_damage);
+    a->damage=handoff_outgoing_damage(base_damage);
     a->dir=facing_to_dir(gPlayer->facing);a->facing=gPlayer->facing;
     a->flags=AF_FLYING;a->hitbox=HB_PROJ;a->prio=2;a->z=Q16(5);
     a->speed=kind==LP_FIRE||kind==LP_LIGHT?Q8(4):kind==LP_BEAM?Q8(3.5):kind==LP_MAGIC?Q8(2.5):Q8(2);
     a->frame=kind*2;sfx_play(SFX_SPIT);return a;
 }
-static int projectile_kind(int kind) {
-    return kind==LP_BOOM||kind==LP_MAGIC?LE_HIT_BOOMERANG:kind==LP_PACCI?LE_HIT_PACCI:kind==LP_FIRE?LE_HIT_FIRE:kind==LP_LIGHT?LE_HIT_ARROW:kind==LP_BEAM?LE_HIT_BEAM:LE_HIT_GUST_BIG;
+static void fire_tool(int eq,int kind,int base_damage,int cooldown) {
+    if((kind==LP_LIGHT&&!gPl.arrows)||!projectile(kind,base_damage)) {
+        sfx_play(SFX_BUMP);
+        return;
+    }
+    if(kind==LP_LIGHT)gPl.arrows--;
+    player_item_pose(eq);
+    gPl.item_cooldown=cooldown;
 }
 static void projectile_update(Actor* a) {
     int kind=a->v[0],i,t=++a->timer,px,py;
-    int hitkind=kind==LP_GUST&&a->damage<2?LE_HIT_GUST_SMALL:projectile_kind(kind);
+    int hitkind=a->v[1];
     bool8 boom=kind==LP_BOOM||kind==LP_MAGIC;
     if(boom) {
         if(!a->state && (t>=(kind==LP_MAGIC?60:30)||a->coll))a->state=1;
@@ -489,7 +564,11 @@ static void dig_front(void) {
     int x,y;front_center(13,&x,&y);int tx=x>>4,ty=y>>4,kind=legacy_surface_at(x,y);
     if(kind==LS_DIG||kind==LS_DIG_WALL||kind==LS_DUST) {
         clear_surface(tx,ty);sfx_play(SFX_SWORD);
-        if(((tx*17+ty*31+gGame.seed)&7)==0)pickup_spawn(PK_GILT,x,y);
+        /* Keep every ordinary coin site. The butterfly doubles their
+           frequency and upgrades one in eight finds to a ten-gilt piece. */
+        u32 roll=tx*17+ty*31+gGame.seed;
+        if((roll&(gLegacyInventory.dig_upgrade?3:7))==0)
+            pickup_spawn(gLegacyInventory.dig_upgrade&&!(roll&31)?PK_GILT_BIG:PK_GILT,x,y);
         if(((tx*13+ty*11+gGame.seed)&31)==1)pickup_spawn(PK_HEART,x,y);
     }else fx_spawn(FX_PUFF,x,y);
     handoff_tool_box(HTOOL_DIG,x-9,y-9,x+9,y+9);
@@ -508,6 +587,7 @@ static bool8 use_bottle(int slot) {
         }
         return FALSE;
     }
+    if(!bottle_content(content))return FALSE;
     if(content==LI_BOTTLE_WATER||content==LI_BOTTLE_MINERAL_WATER) {
         front_center(16,&x,&y);
         if(legacy_surface_at(x,y)==LS_WATER_SPROUT) {
@@ -518,10 +598,8 @@ static bool8 use_bottle(int slot) {
         }else if(content==LI_BOTTLE_MINERAL_WATER&&legacy_surface_at(x,y)==LS_ICE_BLOCK)clear_surface(x>>4,y>>4);
         handoff_tool_box(content==LI_BOTTLE_MINERAL_WATER?34:33,x-8,y-8,x+8,y+8);
     }else if(content==LI_BOTTLE_RED_POTION)player_heal(gPl.hp_max);
-    else if(content==LI_BOTTLE_BLUE_POTION)player_heal(40);
     else if(content==LI_BOTTLE_MILK||content==LI_BOTTLE_HALF_MILK)player_heal(40);
     else if(content==LI_BOTTLE_FAIRY)player_heal(32);
-    else if(content==LI_BOTTLE_BUTTER)player_heal(8);
     else handoff_apply_item_effect(content,1);
     gLegacyInventory.bottles[slot]=content==LI_BOTTLE_MILK?LI_BOTTLE_HALF_MILK:0;
     if (content==LI_BOTTLE_MILK) journal_note_legacy_item(LI_BOTTLE_HALF_MILK);
@@ -547,7 +625,7 @@ static void gust_action(void) {
         int charge=s.gust_charge;s.gust_charge=0;
         if(gPlayer->state!=PS_NORMAL)return;
         front_center(charge>=240?32:24,&x,&y);
-        affect_box(x-16,y-20,x+16,y+14,charge>=240?LE_HIT_GUST_BIG:LE_HIT_GUST_SMALL,charge>=120?2:0,Q8(2));
+        affect_box(x-16,y-20,x+16,y+14,charge>=240?LE_HIT_GUST_BIG:LE_HIT_GUST_SMALL,charge>=120?handoff_outgoing_damage(2):0,Q8(2));
         if(charge>=120)projectile(LP_GUST,charge>=240?2:1);
         player_item_pose(EQ_GUST_JAR);gPl.item_cooldown=12;
     }
@@ -655,9 +733,6 @@ bool8 legacy_items_pre_player(void) {
             int x,y;front_center(14,&x,&y);
             if(legacy_surface_at(x,y)==LS_DASH_WALL){clear_surface(x>>4,y>>4);sfx_play(SFX_SWORD);}
             else {s.dash=0;a->state=PS_JUMP;a->zvel=Q16(2);a->dir=(facing_to_dir(a->facing)+16)&31;a->speed=Q8(1);sfx_play(SFX_BUMP);}
-        }
-        if(gLegacyInventory.skills&SKILL_DASH) {
-            int x,y;front_center(14,&x,&y);affect_box(x-9,y-12,x+9,y+7,LE_HIT_SWORD,handoff_outgoing_damage(4),Q8(2));
         }
         return TRUE;
     }
@@ -768,9 +843,8 @@ void legacy_items_update(void) {
     /* Held input owns a charge only once its ordinary cut completes. */
     sword_charge_update();
     if(gPl.sword_active&&!s.beam_latch) {
-        bool8 full=gPl.hp==gPl.hp_max||handoff_beam_any_health();
-        bool8 peril=(gLegacyInventory.skills&SKILL_PERIL)&&gPl.hp<=8;
-        if(((gLegacyInventory.skills&SKILL_BEAM)&&full)||peril)projectile(LP_BEAM,handoff_outgoing_damage(2));
+        if((gLegacyInventory.skills&SKILL_BEAM)&&(gPl.hp==gPl.hp_max||handoff_beam_any_health()))
+            projectile(LP_BEAM,2);
         s.beam_latch=1;
     }
     if(gPl.sword_active&&(gLegacyInventory.skills&SKILL_ROCK)) {
@@ -784,7 +858,7 @@ void legacy_items_update(void) {
     if(gPl.lamp_timer) {
         int x0,y0,x1,y1;
         if(player_lamp_box(&x0,&y0,&x1,&y1))for(i=1;i<ACTOR_MAX;i++) {
-            Actor* e=&gActors[i];if(e->kind==AK_ENEMY&&e->type>=LEGACY_ENEMY_BASE&&actor_box_overlap(e,x0,y0,x1,y1))legacy_item_hit(e,LE_HIT_LANTERN,2,facing_to_dir(a->facing),Q8(1));
+            Actor* e=&gActors[i];if(e->kind==AK_ENEMY&&e->type>=LEGACY_ENEMY_BASE&&actor_box_overlap(e,x0,y0,x1,y1))legacy_item_hit(e,LE_HIT_LANTERN,handoff_outgoing_damage(2),facing_to_dir(a->facing),Q8(1));
         }
     }
     if(gPl.shield_up) {
@@ -803,21 +877,15 @@ void legacy_items_update(void) {
     if(gPl.item_cooldown)return;
     if(keys_for(EQ_MOLE_MITTS)&gKeysHeld){dig_front();return;}
     if(gKeysDown&keys_for(EQ_BOOMERANG)) {
-        if(!actor_find(AK_OBJECT,OBJ_LEGACY_PROJECTILE))projectile(LP_BOOM,0);
-        player_item_pose(EQ_BOOMERANG);gPl.item_cooldown=12;
+        fire_tool(EQ_BOOMERANG,LP_BOOM,0,12);
     }else if(gKeysDown&keys_for(EQ_MAGIC_BOOMERANG)) {
-        if(!actor_find(AK_OBJECT,OBJ_LEGACY_PROJECTILE))projectile(LP_MAGIC,0);
-        player_item_pose(EQ_MAGIC_BOOMERANG);gPl.item_cooldown=12;
+        fire_tool(EQ_MAGIC_BOOMERANG,LP_MAGIC,0,12);
     }else if(gKeysDown&keys_for(EQ_PACCI_CANE)) {
-        projectile(LP_PACCI,handoff_outgoing_damage(2));player_item_pose(EQ_PACCI_CANE);gPl.item_cooldown=16;
+        fire_tool(EQ_PACCI_CANE,LP_PACCI,2,16);
     }else if(gKeysDown&keys_for(EQ_FIRE_ROD)) {
-        projectile(LP_FIRE,handoff_outgoing_damage(4));player_item_pose(EQ_FIRE_ROD);gPl.item_cooldown=20;
+        fire_tool(EQ_FIRE_ROD,LP_FIRE,4,20);
     }else if(gKeysDown&keys_for(EQ_LIGHT_ARROW)) {
-        if(gPl.arrows&&projectile(LP_LIGHT,handoff_outgoing_damage(4))) {gPl.arrows--;player_item_pose(EQ_LIGHT_ARROW);gPl.item_cooldown=legacy_item_owned(LI_ARROW_BUTTERFLY)?8:16;}
-        else sfx_play(SFX_BUMP);
-    }else if(gKeysDown&keys_for(EQ_OCARINA)) {
-        if(gGame.area!=AREA_SEWER)player_swallow();else sfx_play(SFX_SECRET);
-        player_item_pose(EQ_OCARINA);gPl.item_cooldown=30;
+        fire_tool(EQ_LIGHT_ARROW,LP_LIGHT,4,legacy_item_owned(LI_ARROW_BUTTERFLY)?8:16);
     }else for(i=0;i<4;i++)if(gKeysDown&keys_for(EQ_BOTTLE1+i)) {
         if(use_bottle(i))gPl.item_cooldown=24;else sfx_play(SFX_BUMP);break;
     }
@@ -835,11 +903,29 @@ bool8 legacy_player_draw_override(void) {
     }
     if(!s.minish)return FALSE;
     if(gPlayer->state==PS_DEAD)return FALSE;
-    if(!sMiniTile)sMiniTile=sprite_load_sheet(SHEET_HANDOFF_MINISH);
+    if(gPlayer->flags&AF_HIDDEN || (gPlayer->iframes && (gFrame&2)))return TRUE;
+    const SpriteSheet* sh=&sheets[SHEET_HANDOFF_MINISH];
+    /* Stream two tiles, not all 28 poses. The full-size climb sheet
+       stays unallocated while small. */
+    if(!sMiniTile) {
+        sMiniTile=sprite_alloc(sh->frame_tiles);
+        sMiniFrame=0xff;
+    }
     if(!sMiniTile)return FALSE;
     pose=gPlayer->state==PS_ROLL?3:gPlayer->state==PS_HURT?4:gPlayer->state==PS_JUMP?5:gPlayer->state==PS_FALL?6:gPlayer->speed?1+((gFrame>>3)&1):0;
-    f=gPlayer->facing*7+pose;
-    draw_sprite(PX(gPlayer->x)-4-gCamX,PX(gPlayer->y)-16-PX(gPlayer->z)-gCamY,SHEET_HANDOFF_MINISH,sMiniTile,f,0,gPlayer->prio,sheets[SHEET_HANDOFF_MINISH].pal);
+    /* Face the rungs in both directions. Use distance travelled so a
+       pause on the wall holds the pose. */
+    if(gPlayer->state==PS_CLIMB)f=F_HANDOFF_MINISH_N_1+((gPlayer->anim_t>>3)&1);
+    else {
+        if(gPlayer->state==PS_ATTACK || gPlayer->state==PS_WALL_ATTACK)
+            pose=gPl.sword_active?2:1;
+        f=gPlayer->facing*7+pose;
+    }
+    if(sMiniFrame!=f) {
+        vram_queue(sh->tiles+f*sh->frame_tiles*16,OBJ_TILE(sMiniTile),sh->frame_tiles*32);
+        sMiniFrame=f;
+    }
+    draw_sprite(PX(gPlayer->x)-4-gCamX,PX(gPlayer->y)-16-PX(gPlayer->z)-gCamY,SHEET_HANDOFF_MINISH,sMiniTile,0,0,gPlayer->prio,sh->pal);
     return TRUE;
 }
 void legacy_items_draw(void) {

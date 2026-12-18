@@ -19,7 +19,7 @@ enum { WALL_FALL_SUB = 4 }; /* hurt, airborne recovery and fatal fall */
 #define ITEM2_HUBCAP 0x02  /* the Drain Cap: the way home */
 #define ITEM2_MAP 0x04     /* the Map: every cell of the wood drawn */
 #define ITEM2_ASTROLABE 0x08 /* the Astrolabe: chests, the Heart and the barriers marked */
-#define ITEM2_SHIELD_UPGRADE 0x10 /* green-and-gold visual shield variant */
+#define ITEM2_SHIELD_UPGRADE 0x10 /* reflective Mirror Shield upgrade */
 
 /* what a button holds: the pause menu assigns one to A, B and L */
 enum { EQ_NONE, EQ_SWORD, EQ_BOMBS, EQ_LAMP, EQ_CLOAK, EQ_SHIELD, EQ_BOW, EQ_HUBCAP, EQ_COUNT };

@@ -54,6 +54,8 @@ if SC.VARIANT and SC.VARIANT != 9:
         if 'frames' in mt:mt['frames']=frames
         else:mt['art']=frames[0]
         mt['pal']='drain'
+import mystery_puzzles
+CHAMBER_PROPS = mystery_puzzles.repaint(METATILES)
 assert len(METATILES)==len(CONTRACTS['tiles'])
 COVERAGE=[]
 for expected,painted in zip(CONTRACTS['tiles'],METATILES):
@@ -65,6 +67,8 @@ for expected,painted in zip(CONTRACTS['tiles'],METATILES):
     assert len(frames)==expected['frames'],painted['name']
     owner='sewer_concepts_terrain' if SC.VARIANT and SC.VARIANT != 9 and painted['name'].startswith(('sw_','swh_')) else 'reboot_terrain'
     owner=FOREST_OWNERS.get(painted['name'], owner)
+    if painted['name'] in CHAMBER_PROPS:
+        owner='mystery_puzzles'
     COVERAGE.append({'name':painted['name'],'owner':owner,'frames':len(frames),
                      'material':painted['pal'],'glitter':bool(painted.get('glitter'))})
 
@@ -142,9 +146,12 @@ for mt in cream_trial_art.METATILES:
                      'frames': len(mt.get('frames') or [mt['art']]),
                      'material': mt['pal'], 'glitter': False})
 
-import mystery_puzzles
 METATILES.extend(mystery_puzzles.METATILES)
 for mt in mystery_puzzles.METATILES:
     COVERAGE.append({'name': mt['name'], 'owner': 'mystery_puzzles',
                      'frames': len(mt.get('frames') or [mt['art']]),
                      'material': mt['pal'], 'glitter': False})
+
+# Render-only chamber art follows all logical IDs.
+import reboot_chambers
+reboot_chambers.append(METATILES, COVERAGE)

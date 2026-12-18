@@ -2,8 +2,8 @@
 """Check ordinary generated-interior arrival/return safety without Flippers.
 
 Only fresh private SRAM, title seeds, ordinary regional room-load requests and
-hero navigation/facing are fixtures. The ordinary three opening choices are
-made through input. No inventory, health, enemies, outcome flags, terrain,
+hero navigation/facing are fixtures. The introduction uses real input.
+No inventory, health, enemies, outcome flags, terrain,
 collision, camera or pixels are assigned. Actual A uses generated doors and
 actual Down walks out. This is broad isolated access coverage, not unassisted
 exploration or completion of these chambers. Paired/blue locked doors are

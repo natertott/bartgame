@@ -15,10 +15,10 @@ proofs remain historical evidence; they are not relabelled as regional tests.
 
 ## Ordinary run loop
 
-A new run offers the three starting-gift rounds after the opening text. They
-add a key/tool, a reward/stat and a skill to the existing starting equipment.
-Continue resumes the earned gifts and grants any pending reward from an older
-paid stay. The Drain houses the Billious Peddler, the Wizard, and the Trophy
+A new run starts with Sword, Bark Shield and Drain Cap. The first room
+has no extra gift rounds. Continue retains earned gear and honors a pending
+reward from an older paid stay. A retired inn reward pays 50 gilt.
+The Drain houses the Billious Peddler, the Wizard, and the Trophy
 Case. Run options open from the case. Colored card trades take place with
 regional NPCs, and gold fusion takes place at generated seal chambers.
 
@@ -113,10 +113,34 @@ the other region's arrival, with a recorded map position, not at Bloom's feet.
 | Courier | Carry a parcel between Forest and Cream, retaining it through ordinary borders, caves, the Drain and the other area's ladder. |
 | Blocks | Solve an actual source-certified 5×5 maze board on a prepared 7×7 field footprint. Direction restrictions, no pulling, grounded movement and Select reset use the actual puzzle rules. |
 
-Failure is free at difficulty 0–3, then costs gilt, then health, then a good food
-or curse. The exact stake is announced and remains fixed for that attempt.
-Completion/reward flags are persistent, so returning cannot repeatedly claim
-a completed quest. A failed attempt can be retried at its real giver.
+The giver announces the stake before an attempt. Failure never adds a curse.
+
+| Difficulty | Cost of failure |
+| --- | --- |
+| 0–3 | None |
+| 4–7 | Up to 50 gilt |
+| 8–11 | Up to 100 gilt and half of current health if above one heart |
+| 12 and up | Up to 200 gilt, the same health penalty and one eligible food blessing if available |
+
+Completion and prize credit happen in the same update. This covers all
+seven field quests, first wave clears and mechanism prizes, including
+the Rind Collector's island. The receipt can wait for other dialogue to
+close. Bloom keeps the item on a room change or a saved Continue even
+if the player never walks to the local cache. A failed attempt can be
+retried at its giver.
+
+## One-time purchases and caches
+
+The Stranger charges ten gilt for one Heart Piece. Completing this event
+still awards its card and advances a matching seal, with no chest under
+the NPC. Loading an older paid room discards its stray pending chest.
+Vault guards use the live enemy count. Defeating one leaves both saved
+side-cache flags and opened doors intact.
+
+Run `python3 tools/reward_integrity_native.py --bundle BUNDLE --out OUTPUT`
+to replay the marked pots (seed 13), bridge (seed 4), Stranger and vault
+(seed 0x04E5367B). The mGBA tests cover both orders of side-cache payment,
+room revisits, a legacy Stranger flag and cold Continue after field awards.
 
 Talk to the giver again to review the active objective. The hunt reports the
 remaining foes and time, the scavenger names the current search method, and
@@ -128,22 +152,22 @@ censers when asked.
 
 ## Regional fusions and natural inventory sources
 
-Green opens a local one-time field cache. Blue opens its generated secret
-pocket entrance. Red raises a physical optional crossing to a reachable island
-reward. Matching color/cut halves are consumed only at the real fuser. The
-first green fusion supplies the matching-half bag upgrade. Gold Flow and the
-three statue pieces open their actual generated seals; no ordinary locked
-world door is silently converted into a warp.
+The Moss Archivist unlocks a one-time field cache. The Brook Locksmith
+opens the generated secret pocket. The Rind Collector releases a golden
+foe and raises a bridge when the region has room for an island.
+Each trade spends one copy of the requested card.
+Gold Flow and the three statue pieces still open their generated seals.
 
-The common/uncommon/rare reward machinery is shared by field prizes, interiors,
-shops and the starting draft. Prerequisite checks use current ownership and
-capacity. Bottled butter, milk, mineral water and all six picolytes now have
-normal reward sources and require an empty owned bottle. Half milk follows
-actual milk use. Four Sword has a rare natural source after the Blue Sword,
-so clone puzzles can be revisited before a run ends; the final chain award is
-retained. Tools, skill training, bag/quiver upgrades, foods, bottle charms,
-colored/gold pieces and the 21 food effects continue to use their shared
-metadata and actual gameplay hooks.
+Field prizes, interiors and shops draw from a shared reward pool with
+common, uncommon and rare tiers. Prerequisite checks use current ownership
+and capacity. Fresh Milk, Red Potion, mineral water and the six picolytes
+require an empty vessel. Milk provides two servings. Fourfold Sword can
+appear as a rare reward after Blue Sword and remains a final chain award.
+
+[Retired items](../items/PLAYER_ITEM_CATALOG.md#retired-records) stay out
+of the reward pool. Continue replaces withdrawn shop stock and clears old
+curse and luck effects. A pending contract with a retired prize keeps the
+same step and target while the game selects a valid replacement.
 
 ## State and integration contracts
 
@@ -167,7 +191,7 @@ traversal prizes according to exclusive room roles. Interior mechanism low
 bits retain their own optional-cache claims. No field flag can satisfy the
 three original Forest trial facts.
 
-`handoff_open_run_options`, `handoff_starting_draft`, `handoff_claim_inn_reward`,
+`handoff_open_run_options`, `handoff_claim_inn_reward`,
 `handoff_chain_location` and `handoff_chain_text` provide real game/UI entry
 points. `handoff_suspend_region` clears transient draw/collision/movement
 ownership during multi-room falls without erasing progress. Every enemy spawn
@@ -177,10 +201,9 @@ mechanism cannot affect generation of the next room.
 
 ## Qualification
 
-`tools/handoff_events_host.py` executes the actual C module. Its 10,693
+`tools/handoff_events_host.py` executes the actual C module. Its
 checks include 1,528 certified boards, 2,000 corrupt-board rejections,
-1,000 distinct draft layouts, 10,000 reward draws (including the newly reachable
-bottled sources), source-exact effects and stakes, and real-chain admission
+1,000 starts with no gifts, 10,000 reward draws, source-exact effects and stakes, and real-chain admission
 with explicit admitted-graph/engine spies. Negative controls cover undiscovered
 or fusion-locked item caches, unreachable targets, required regional trials,
 old-contract migration, one reachability batch per retarget, entitlement
@@ -204,7 +227,11 @@ completion, enemy health, terrain, clock or framebuffer values are assigned.
 The red bridge and physical mechanism suites have separate native reports.
 Colored half counts are consumed at real fusers. Gold acquisition bits remain
 historical inventory facts; `gold_fused` records which halves have been applied
-to the physical Flow/statue seals.
+to the physical Flow/statue seals. Each stand opens its own half of the wall.
+The final fusion in either order reveals the chest at tile (16, 11) between
+the stands. Press A there for the one-time reward. An older save with all
+four pieces fitted and the prize unclaimed generates the same chest on entry.
+`tools/gold_chest_native.py` exercises both orders, revisits and migration.
 
 The final paired-event suite passed **46 of 46 checks** on source
 `51880a55e6ecf86728f3a0923e5547e7bdeed5a0`, ROM SHA-256

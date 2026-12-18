@@ -14,6 +14,7 @@ const char* cream_trial_name(int trial);
 void cream_runtime_claim_trial(int site);
 void cream_runtime_new_run(u32 seed);
 u8 cream_runtime_tokens(void);
+u8 cream_map_content(int node);
 void cream_runtime_build(int node);
 void cream_runtime_enter(void);
 void cream_runtime_room_reset(void);

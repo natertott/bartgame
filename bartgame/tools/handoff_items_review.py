@@ -77,14 +77,17 @@ static void reset(void){memset(gActors,0,sizeof(gActors));memset(&gPl,0,sizeof(g
 static void flight(Actor*a){int n=0;while(a->kind&&a->state==0&&n++<80)bomb_throw_update(a);CHECK(n<80);}
 static void hold_release(int ticks,u16 key){gKeysHeld=gKeysDown=key;bomb_charge_update();gKeysDown=0;for(int i=1;i<ticks;i++)bomb_charge_update();gKeysHeld=0;bomb_charge_update();}
 int main(void){
- int i;reset();CHECK(bomb_throw_range(1)==0);CHECK(bomb_throw_range(3)==0);CHECK(bomb_throw_range(30)==24);CHECK(bomb_throw_range(60)==32);CHECK(bomb_throw_range(200)==32);
- for(i=1;i<=90;i++)CHECK(bomb_throw_range(i)>=bomb_throw_range(i-1));
- for(int face=0;face<4;face++)for(int ticks=1;ticks<=120;ticks+=29){
+ int i;reset();CHECK(bomb_throw_range(1)==0);CHECK(bomb_throw_range(3)==0);CHECK(bomb_throw_range(30)==24);CHECK(bomb_throw_range(60)==32);CHECK(bomb_throw_range(90)==48);CHECK(bomb_throw_range(119)==63);CHECK(bomb_throw_range(120)==64);CHECK(bomb_throw_range(200)==64);
+ for(i=1;i<=150;i++)CHECK(bomb_throw_range(i)>=bomb_throw_range(i-1));
+ for(int face=0;face<4;face++)for(int ticks=1;ticks<=121;ticks+=17){
   reset();gPlayer->facing=face;hold_release(ticks,KEY_A);CHECK(gPl.bombs==8);CHECK(bombs_live()==1);Actor*a=&gActors[1];int range=bomb_throw_range(ticks);flight(a);CHECK(blast_count==1);CHECK(!bombs_live());CHECK(blast_x==80+(face==FACE_E?range:face==FACE_W?-range:0));CHECK(blast_y==80+(face==FACE_S?range:face==FACE_N?-range:0));
  }
+ for(int dist=1;dist<65;dist++){
+  reset();wall_x=80+dist;hold_release(120,KEY_A);flight(&gActors[1]);CHECK(blast_x==wall_x-1);CHECK(blast_count==1);
+ }
  reset();wall_x=94;hold_release(60,KEY_A);flight(&gActors[1]);CHECK(blast_x==93);CHECK(blast_count==1);
- reset();hold_release(120,KEY_A);CHECK(gBombChargeTicks==0);CHECK(gPl.bombs==8);flight(&gActors[1]);CHECK(blast_x==112);
- reset();gKeysHeld=gKeysDown=KEY_A;bomb_charge_update();gKeysDown=0;for(i=0;i<200;i++)bomb_charge_update();CHECK(gBombChargeTicks==60);CHECK(gPl.bombs==9);CHECK(!bombs_live());gPlayer->state=PS_HURT;bomb_charge_update();CHECK(!gBombChargeKey);CHECK(gPl.bombs==9);
+ reset();hold_release(120,KEY_A);CHECK(gBombChargeTicks==0);CHECK(gPl.bombs==8);flight(&gActors[1]);CHECK(blast_x==144);
+ reset();gKeysHeld=gKeysDown=KEY_A;bomb_charge_update();gKeysDown=0;for(i=0;i<200;i++)bomb_charge_update();CHECK(gBombChargeTicks==120);CHECK(gPl.bombs==9);CHECK(!bombs_live());gPlayer->state=PS_HURT;bomb_charge_update();CHECK(!gBombChargeKey);CHECK(gPl.bombs==9);
  reset();gPl.equip[0]=0;gPl.equip[2]=EQ_BOMBS;hold_release(30,KEY_L);CHECK(gPl.bombs==8);flight(&gActors[1]);CHECK(blast_x==104);
  reset();gPl.bombs=0;hold_release(30,KEY_A);CHECK(!bombs_live());CHECK(!gBombChargeKey);
  reset();bomb_throw_spawn(80,80,FACE_E,32);bomb_throw_spawn(80,80,FACE_E,32);hold_release(30,KEY_A);CHECK(bombs_live()==2);CHECK(gPl.bombs==9);

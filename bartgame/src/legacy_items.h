@@ -152,7 +152,7 @@ typedef struct {
     u16 kinstones[3];
     u8 bottles[4];
     u8 sword_level, bomb_bag, quiver, dig_upgrade, swim_upgrade, bottle_charm;
-    u8 reserved[2];
+    u8 region_tools[2]; /* Formerly reserved, one area mask each for maps and astrolabes. */
 } LegacyInventory;
 extern LegacyInventory gLegacyInventory;
 extern const LegacyItemDef gLegacyItemDefs[LI_COUNT];
@@ -162,6 +162,7 @@ extern u8 gLegacyHitKind;
 
 void legacy_items_new_run(void);
 void legacy_items_seed_owned(void);
+void legacy_items_restore_equipment(void);
 int legacy_item_count(void);
 Actor* legacy_item_spawn(int item,int px,int py);
 bool8 legacy_items_actor_owned(const Actor* actor);
@@ -169,6 +170,16 @@ void legacy_items_actor_update(Actor* actor);
 void legacy_items_actor_draw(Actor* actor);
 void legacy_items_flush_frames(void);
 const LegacyItemDef* legacy_item_def(int item);
+/* Archived IDs keep their metadata, art and save bits. Hidden rows name
+   states or reserved slots. Neither category is a grantable pickup. */
+static inline bool8 legacy_item_active(int item) {
+    const LegacyItemDef* d=legacy_item_def(item);
+    return d && !(d->flags&(LIF_ARCHIVE|LIF_HIDDEN));
+}
+/* Live presentation only. Equip and save the vessel, display its contents. */
+const LegacyItemDef* legacy_gear_def(int item);
+bool8 legacy_gear_owned(int item);
+int legacy_bottle_uses(int equip); /* -1 for other tools */
 bool8 legacy_item_owned(int item);
 bool8 legacy_item_seen(int item);
 void legacy_item_grant(int item,int amount);

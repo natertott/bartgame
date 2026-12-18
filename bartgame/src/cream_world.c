@@ -9,6 +9,7 @@
 #define CC_GENERATION_ATTEMPTS 36
 
 CreamWorld gCreamWorld EWRAM_BSS;
+u8 gCreamToolNodes[2];
 
 static u32 random_next(u32* state) {
     u32 x=*state;
@@ -463,6 +464,30 @@ int cream_solution(u8 start_tokens,u8* out,int capacity) {
     return length;
 }
 
+/* Assign the Map near the foot of the climb and the Astrolabe near the
+   first gate. Prefer a terrace without an existing chest or cache. No RNG
+   draws, route changes or extra fields in a saved world are required. */
+static bool8 place_tool_chests(void) {
+    for (int kind=0;kind<2;kind++) {
+        int best=-1, score=9999;
+        for (int n=0;n<CC_NODES;n++) {
+            int cell=cream_cell(n), content=gCreamWorld.content[n];
+            if (cell==cream_cell(gCreamWorld.entry_node) || cell==cream_cell(gCreamWorld.goal_node)
+                || (kind && cell==cream_cell(gCreamToolNodes[0]))
+                || (content & CC_CONTENT_MISSION)) continue;
+            int delta=(int)gCreamWorld.stage[n]-kind;
+            int cost=(delta<0?-delta:delta)*128 + (mix(gCreamWorld.seed ^ (n+kind*CC_NODES)) & 31);
+            if (content & (CC_CONTENT_NPC|CC_CONTENT_HEAL)) cost+=32;
+            if (content & (CC_CONTENT_CHEST|CC_CONTENT_CACHE)) cost+=64;
+            if (cost<score) {best=n;score=cost;}
+        }
+        if (best<0) return FALSE;
+        gCreamToolNodes[kind]=best;
+        gCreamWorld.content[best]=(gCreamWorld.content[best]&~CC_CONTENT_CACHE)|CC_CONTENT_CHEST;
+    }
+    return TRUE;
+}
+
 static bool8 candidate(u32 seed,u32 shape_seed) {
     u32 state=shape_seed?shape_seed:1;u8 path[CC_NODES*4];
     int length,i;u32 rooms=0;
@@ -474,7 +499,7 @@ static bool8 candidate(u32 seed,u32 shape_seed) {
 #if BART_CREAM_VARIANT == 12
     mark_wall_faces();
 #endif
-    if(!cream_world_validate())return FALSE;
+    if(!place_tool_chests() || !cream_world_validate())return FALSE;
     length=cream_solution(0,path,sizeof(path));
     if(length<19 || length>(int)sizeof(path))return FALSE;
     for(i=0;i<length;i++)rooms|=1u<<cream_cell(path[i]);
@@ -504,5 +529,5 @@ bool8 cream_generate_certified(u32 seed) {
 #if BART_CREAM_VARIANT == 12
     mark_wall_faces();
 #endif
-    return cream_world_validate();
+    return place_tool_chests() && cream_world_validate();
 }

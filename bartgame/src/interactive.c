@@ -46,7 +46,6 @@ bool8 interactive_landmark_tile(int x,int y) {
 static u16 sChestTile, sEntryTile;
 static u8 sChestFrame, sEntryFrame;
 static s8 sChestX, sChestY, sEntryX, sEntryY;
-static u8 sEntryInterior;
 
 bool8 interactive_chest_tile(u16 mt) {
     return mt == MT_CHEST || mt == MT_CHEST_OPEN;
@@ -97,7 +96,6 @@ void interactive_room_reset(void) {
     sChestTile = sEntryTile = 0;
     sChestFrame = sEntryFrame = 0xFF;
     sChestX = sChestY = sEntryX = sEntryY = -1;
-    sEntryInterior = 0;
 #if BART_FOREST_VARIANT >= 6
     memset(sLandmarkTile,0,sizeof(sLandmarkTile));
     memset(sLandmarkFrame,255,sizeof(sLandmarkFrame));
@@ -117,11 +115,8 @@ void interactive_room_reset(void) {
        slot now, so opening a menu cannot consume its future allocation. */
     if (sChestX >= 0 || gGame.area == AREA_MYST)
         sChestTile = sprite_alloc(sheets[SHEET_INTERACTIVECHEST].frame_tiles);
-    if (gGame.area == AREA_MYST) {
-        sEntryInterior=1;
-        sEntryX=gRoom.w/2-1;
-        sEntryY=gRoom.h-1;
-    }
+    /* Interiors show descending stairs or a sealed grate on the BG.
+       A full exterior portal here would obscure the player and tablet. */
     if (sEntryX >= 0)
         sEntryTile = sprite_alloc(sheets[SHEET_INTERACTIVEENTRY].frame_tiles);
 #if BART_FOREST_VARIANT >= 6
@@ -141,11 +136,6 @@ void interactive_room_reset(void) {
 }
 
 static int entry_frame(void) {
-    int style;
-    if (sEntryInterior) {
-        style = MYST_STYLE(gWorld.myst[gGame.cell]);
-        return style + (room_type(sEntryX,sEntryY) == TT_MYST ? 0 : 3);
-    }
     u16 mt=room_get(sEntryX,sEntryY);
     return mt == MT_MOUTH_CAVE ? 0 : mt == MT_MOUTH_HOLLOW ? 1 : 2;
 }
@@ -186,17 +176,11 @@ void interactive_draw(bool8 behind) {
     }
 #endif
     if (sEntryTile && sEntryX >= 0 && behind) {
-        /* A forest threshold is centred on one logical entrance tile;
-           an interior threshold spans the existing pair of exit tiles. */
-        int sx=sEntryX*16-(sEntryInterior?0:8)-gCamX;
+        int sx=sEntryX*16-8-gCamX;
         int sy=sEntryY*16-48-gCamY;
         int frame=entry_frame();
         stream_frame(SHEET_INTERACTIVEENTRY,frame,sEntryTile,&sEntryFrame);
-        /* The open portal is scenery behind the approaching actor, including
-           its black interior. A closed trial grille must cover the old
-           foreground wall at the existing solid exit, hence priority one. */
-        int priority=sEntryInterior && room_type(sEntryX,sEntryY)!=TT_MYST ? 1 : 2;
-        draw_sprite(sx,sy,SHEET_INTERACTIVEENTRY,sEntryTile,0,0,priority,interactiveentry_frame_pal[frame]);
+        draw_sprite(sx,sy,SHEET_INTERACTIVEENTRY,sEntryTile,0,0,2,interactiveentry_frame_pal[frame]);
     }
     if (sChestTile && sChestX >= 0) {
         /* At equal priority the earlier OAM entry is in front. Keep the

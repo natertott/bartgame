@@ -1,10 +1,12 @@
 /* An additive native Satchel/atlas; the original three pause pages remain.
    Twelve 16px icons borrow only the 48 reserved HUD tiles while paused.
    BG0 canvases and atlas labels fit the 327-tile full-screen text pool. */
+#include "area_tools.h"
 #include "gear_menu.h"
 #include "legacy_items.h"
 #include "player.h"
 #include "menu.h"
+#include "menu_inventory.h"
 #include "room.h"
 #include "game.h"
 #include "actor.h"
@@ -26,7 +28,7 @@
 enum { GM_SATCHEL,GM_MAP };
 #define GM_PAGE 12
 static u8 sActive,sPage,sCursor,sCount,sMapCell,sTerrace,sZoom,sFilter;
-static u8 sList[LI_COUNT],sIcons[GM_PAGE];
+static u8 sList[MI_COUNT],sIcons[GM_PAGE];
 static u16 sSavedBg3;
 static s16 sSavedScroll[2];
 static void (*sOldHook)(void);
@@ -77,7 +79,7 @@ static void rect(Canvas* c,int x,int y,int w,int h,int ink,bool8 filled) {
 }
 static void number(Canvas* c,int x,int y,int value,int ink) {char b[7];text_at(c,x,y,vwf_num(b,value,0),ink);}
 static bool8 bit(const u32* bits,int n) {return (bits[n>>5]>>(n&31))&1;}
-static bool8 surveyed(int cell) {return ((gCreamProgress.visited>>cell)&1)||legacy_item_owned(LI_MAP)||(gPl.items2&ITEM2_MAP);}
+static bool8 surveyed(int cell) {return ((gCreamProgress.visited>>cell)&1)||area_tool_owned(AREA_CREAM,AREA_TOOL_MAP);}
 static void sync(void) {gBg3Dirty=1;vwf_flush(&sHead,FALSE);vwf_flush(&sFoot,FALSE);}
 static void blank(void) {
     bg0_clear();bg0_pool_reset_full();ui_backdrop_clear();
@@ -85,13 +87,14 @@ static void blank(void) {
     memset(sIcons,0,sizeof(sIcons));
 }
 static void gather(void) {
+    /* Starter tools keep their positions as the Satchel grows. */
+    static const u8 starter[]={LI_SMITH_SWORD,LI_SHIELD,MI_DRAIN_CAP};
     int i;sCount=0;
-    legacy_items_seed_owned();
-    for(i=1;i<LI_COUNT;i++) {
-        const LegacyItemDef* d=legacy_item_def(i);
-        if(!legacy_item_owned(i) || (d->flags&LIF_HIDDEN)) continue;
-        if(sFilter==0 && d->equip==EQ_NONE) continue;
-        if(sFilter==1 && d->equip!=EQ_NONE) continue;
+    if(sFilter!=1)for(i=0;i<3;i++)if(menu_gear_visible(starter[i]))sList[sCount++]=starter[i];
+    for(i=1;i<MI_COUNT;i++) {
+        if(i==LI_SMITH_SWORD||i==LI_SHIELD||i==MI_DRAIN_CAP||!menu_gear_visible(i))continue;
+        if(sFilter==0 && menu_gear(i).equip==EQ_NONE)continue;
+        if(sFilter==1 && menu_gear(i).equip!=EQ_NONE)continue;
         sList[sCount++]=i;
     }
     if(sCursor>=sCount) sCursor=sCount?sCount-1:0;
@@ -103,25 +106,36 @@ static void queue_icons(void) {
         int item=start+i<sCount?sList[start+i]:LI_NONE;
         sIcons[i]=item;
         if(item) {
-            int frame=legacy_item_def(item)->frame;
-            vram_queue(sheet->tiles+frame*sheet->frame_tiles*16,OBJ_TILE(OBJ_TILE_HUD_ICONS+i*4),128);
+            const SpriteSheet* art=item==MI_DRAIN_CAP?&sheets[SHEET_HUDITEMS]:sheet;
+            int frame=menu_gear(item).frame;
+            if(item==MI_DRAIN_CAP)pal_set_obj(11,&pal_obj[huditems_frame_pal[frame]*16]);
+            vram_queue(art->tiles+frame*art->frame_tiles*16,OBJ_TILE(OBJ_TILE_HUD_ICONS+i*4),128);
         }
     }
 }
 static void satchel(void) {
     int i,start;
-    const LegacyItemDef* chosen;
     /* Twelve icons and four text canvases fill the16-entry upload queue.
        Finish the previous owner before admitting this complete page. */
     vram_flush_queue();
     blank();gather();start=(sCursor/GM_PAGE)*GM_PAGE;
-    bg0_canvas(&sHead,2,1,26,2);
+    /* One hidden row shares the header's upload. Reuse its three count
+       tiles in the grid without exceeding the 16-entry VRAM queue. */
+    bg0_canvas(&sHead,2,1,26,3);
+    bg0_fill(2,3,26,1,0);
+    for(i=0;i<=2;i++)number(&sHead,i*8,16,i,UI_INK_HIGH);
     text_at(&sHead,0,0,"THE SATCHEL",UI_INK_GOLD);
     text_at(&sHead,0,9,sFilters[sFilter],UI_INK_CREAM);
     number(&sHead,165,1,sCount?(sCursor/GM_PAGE)+1:0,UI_INK_HIGH);text_at(&sHead,178,1,"/",UI_INK_DIM);
     number(&sHead,185,1,(sCount+GM_PAGE-1)/GM_PAGE,UI_INK_DIM);
-    for(i=0;i<GM_PAGE;i++) ui_frame(gBg3,UI_BG3,2+(i%4)*4,4+(i/4)*3,4,3,
-        start+i>=sCount?FR_EMPTY:start+i==sCursor?FR_SEL:FR_SLOT);
+    for(i=0;i<GM_PAGE;i++) {
+        int x=2+(i%4)*4,y=4+(i/4)*3;
+        ui_frame(gBg3,UI_BG3,x,y,4,3,start+i>=sCount?FR_EMPTY:start+i==sCursor?FR_SEL:FR_SLOT);
+        if(start+i<sCount) {
+            int uses=legacy_bottle_uses(menu_gear(sList[start+i]).equip);
+            if(uses>=0)bg0_map()[(y+1)*32+x+3]=(UI_PAL<<12)|(sHead.tile+2*sHead.tw+uses);
+        }
+    }
     ui_frame(gBg3,UI_BG3,20,3,9,10,FR_PANEL);
     bg0_canvas(&sSide,21,4,7,8);
     for(i=0;i<SLOT_COUNT;i++) {
@@ -129,14 +143,21 @@ static void satchel(void) {
         int eq=gPl.equip[i],item=legacy_equip_item(eq);
         ui_tile(gBg3,UI_BG3,21,4+i*3,badges[i],0);
         if(eq==EQ_HUBCAP) text_at(&sSide,11,i*24,"Drain Cap",UI_INK_CREAM);
-        else if(item>0 && item<LI_COUNT) vwf_block(&sSide,11,i*24,45,8,legacy_item_def(item)->name,UI_INK_CREAM,2);
+        else if(item>0 && item<LI_COUNT) vwf_block(&sSide,11,i*24,45,8,menu_gear(item).name,UI_INK_CREAM,2);
         else text_at(&sSide,11,i*24,"Empty",UI_INK_DIM);
     }
     ui_frame(gBg3,UI_BG3,1,14,28,5,FR_PANEL);bg0_canvas(&sDetail,2,14,26,4);
-    chosen=sCount?legacy_item_def(sList[sCursor]):0;
-    if(chosen) {
-        text_at(&sDetail,1,2,chosen->name,UI_INK_GOLD);
-        vwf_block(&sDetail,1,13,205,9,chosen->description,UI_INK_CREAM,2);
+    if(sCount) {
+        MenuGear chosen=menu_gear(sList[sCursor]);
+        int uses=legacy_bottle_uses(chosen.equip);
+        const char* description=chosen.description;
+        if(uses>=0) {
+            text_at(&sDetail,1,2,"Bottle",UI_INK_DIM);
+            number(&sDetail,34,2,sList[sCursor]-LI_BOTTLE1+1,UI_INK_HIGH);
+            text_at(&sDetail,48,2,chosen.name,UI_INK_GOLD);
+            text_at(&sDetail,167,2,uses==2?"2 uses":uses?"1 use":"0 uses",UI_INK_HIGH);
+        } else text_at(&sDetail,1,2,chosen.name,UI_INK_GOLD);
+        vwf_block(&sDetail,1,13,205,9,description,UI_INK_CREAM,2);
     } else text_at(&sDetail,1,8,"No possessions in this folio.",UI_INK_DIM);
     bg0_canvas(&sFoot,1,19,28,1);
     text_at(&sFoot,0,0,"A/B/L Equip   R Atlas   Select Back",UI_INK_CREAM);
@@ -181,7 +202,7 @@ static bool8 chain_room(int area,int cell,int* tx,int* ty) {
     return TRUE;
 }
 static int marks(int node,char* out) {
-    int content=gCreamWorld.content[node],n=0,i;
+    int content=cream_map_content(node),n=0,i;
     RegionalContentDiscovery d;u8 flags=regional_marks(cream_cell(node),cream_terrace(node),&d);
     RegionalContentPlan plan;
     if(chain_room(AREA_CREAM,cream_cell(node),NULL,NULL)&&
@@ -265,7 +286,7 @@ static void map_side(void) {
     text_at(&sSide,0,0,loc,UI_INK_GOLD);text_at(&sSide,0,9,sTerrace?"Upper shelf":"Lower shelf",UI_INK_CREAM);
     if(!surveyed(sMapCell)) {vwf_block(&sSide,0,24,80,9,chain_room(AREA_CREAM,sMapCell,NULL,NULL)?"Goal here. Explore to locate its feature.":"Uncharted. A map reveals the unvisited shelves.",UI_INK_DIM,5);vwf_flush(&sSide,FALSE);return;}
     if(sZoom) {
-        int content=gCreamWorld.content[node];
+        int content=cream_map_content(node);
         RegionalContentDiscovery d;u8 flags=regional_marks(sMapCell,sTerrace,&d);
         bool8 goal=chain_room(AREA_CREAM,sMapCell,NULL,NULL);
         if(flags||goal) {
@@ -336,7 +357,7 @@ static void zoom_body(void) {
         if(v==6) {vwf_pixel(&sBody,x*4,y*4,UI_INK_PALE);vwf_pixel(&sBody,x*4+3,y*4+3,UI_INK_DARK);}
     }
     for(t=0;t<2;t++) {
-        int n=sMapCell*2+t,content=gCreamWorld.content[n];CreamTerraceSpots* p=&sPreview.terrace[t];
+        int n=sMapCell*2+t,content=cream_map_content(n);CreamTerraceSpots* p=&sPreview.terrace[t];
         if((content&CC_CONTENT_CHEST)&&!bit(gCreamProgress.chests,n))mark_at(p->chest.x,p->chest.y,'C');
         if(content&CC_CONTENT_NPC)mark_at(p->npc.x,p->npc.y,'F');
         if((content&CC_CONTENT_HEAL)&&!bit(gCreamProgress.healed,n))mark_at(p->heal.x,p->heal.y,'H');
@@ -422,7 +443,8 @@ static void close(bool8 old_menu) {
 static void item_sprites(void) {
     int i;
     for(i=0;i<GM_PAGE;i++)if(sIcons[i])draw_sprite((2+(i%4)*4)*8+8,(4+(i/4)*3)*8+4,
-        SHEET_HANDOFF_ITEMS,OBJ_TILE_HUD_ICONS+i*4,0,0,1,12);
+        sIcons[i]==MI_DRAIN_CAP?SHEET_HUDITEMS:SHEET_HANDOFF_ITEMS,
+        OBJ_TILE_HUD_ICONS+i*4,0,0,1,sIcons[i]==MI_DRAIN_CAP?11:12);
 }
 void gear_menu_update(void) {
     bool8 dirty=FALSE;
@@ -445,9 +467,9 @@ void gear_menu_update(void) {
         if((gKeysDown&KEY_UP)&&c>=4)c-=4;
         if(c!=sCursor) {sCursor=c;dirty=TRUE;}
         if(sCount&&(gKeysDown&(KEY_A|KEY_B|KEY_L))) {
-            const LegacyItemDef* d=legacy_item_def(sList[sCursor]);
+            int eq=menu_gear(sList[sCursor]).equip;
             int slot=(gKeysDown&KEY_A)?SLOT_A:(gKeysDown&KEY_B)?SLOT_B:SLOT_L;
-            if(d->equip!=EQ_NONE&&legacy_equip_owned(d->equip)) {player_equip_set(slot,d->equip);sfx_play(SFX_ITEM);dirty=TRUE;}
+            if(eq!=EQ_NONE&&legacy_equip_owned(eq)) {player_equip_set(slot,eq);sfx_play(SFX_ITEM);dirty=TRUE;}
             else if(gKeysDown&KEY_B) {close(TRUE);return;}else sfx_play(SFX_BUMP);
         }
     } else {

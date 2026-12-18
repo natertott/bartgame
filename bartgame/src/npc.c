@@ -550,10 +550,10 @@ static void talk_gardener(Actor* a) {
     sBuf[0] = 0;
     bufnum(unlit);
     bufcat(unlit==1?" censer is still cold.":" censers are still cold.");
-    if (gPl.items & ITEM_LAMP)
-        bufcat(" Equip the Grail Lamp and use it facing each censer. Speak to me once they all burn.");
+    if ((gPl.items & ITEM_LAMP) || legacy_item_owned(LI_FIRE_ROD))
+        bufcat(" Face each hollow spark. Use the Grail Lamp up close or aim the Fire Rod. Return when all four burn.");
     else
-        bufcat(" Earn the Grail Lamp in the Forest's second trial. Bring it here to light them.");
+        bufcat(" Win the Grail Lamp in the second Forest trial, or use a Fire Rod. Aim at the hollow sparks.");
     start_text(sBuf);
 }
 

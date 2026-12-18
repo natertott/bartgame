@@ -14,6 +14,7 @@
    BG3 carries the panels and the map's picture (charblock 3, which the
    room maps own while the game plays and get back on the way out), the
    icons are sprites over it, and the words are on BG0 over them all. */
+#include "area_tools.h"
 #include "gba.h"
 #include "video.h"
 #include "util.h"
@@ -31,6 +32,7 @@
 #include "myst.h"
 #include "game.h"
 #include "menu.h"
+#include "menu_inventory.h"
 #include "menu_studies.h"
 #include "gear_menu.h"
 #include "bomb_throw.h"
@@ -115,8 +117,13 @@ static const MenuItem sKeys[] = {
     { EQ_NONE, 0, F_ICON32_KEY, "Small Keys", "The dead keep them, and chests. Each " INK_HIGH "opens a locked door" INK_BASE ": walk into it.", 0 },
     { EQ_NONE, ITEM_GAUNTLET, F_ICON32_GAUNTLET, "Root Gauntlet", "Worn, not held. Roots that " INK_HIGH "lift boulders" INK_BASE ": press R before one.", 0 },
     { EQ_NONE, ITEM_RELIC, F_ICON32_RELIC, "the Relic", "The Weeping Nun's, taken from another chamber. " INK_HIGH "Bring it back to her." INK_BASE, 0 },
-    { EQ_NONE, 0x100 | ITEM2_MAP, F_ICON32_MAP, "Map of the Wood", "Every chamber drawn, seen or not. The marks still wait to be found.", 0 },
-    { EQ_NONE, 0x100 | ITEM2_ASTROLABE, F_ICON32_ASTROLABE, "Astrolabe", "Brass that remembers. The map shows " INK_HIGH "chests, the Heart" INK_BASE " and the barriers.", 0 },
+    { EQ_NONE, 0x100 | ITEM2_MAP, F_ICON32_MAP, "Forest Map", "Reveals all rooms in the Blighted Forest.", 0 },
+    { EQ_NONE, 0x100 | ITEM2_ASTROLABE, F_ICON32_ASTROLABE, "Forest Astrolabe", "Marks Forest chests, the Heart and barriers.", 0 },
+#define REGION_KEYS(region, name) \
+    { EQ_NONE, 0x200 | AREA_##region, F_ICON32_MAP, name " Map", "Chart every room in " name ".", 0 }, \
+    { EQ_NONE, 0x300 | AREA_##region, F_ICON32_ASTROLABE, name " Astrolabe", "Show " name " treasures, trials and boss.", 0 },
+    REGIONAL_TOOL_PAIRS(REGION_KEYS)
+#undef REGION_KEYS
 };
 #define KEY_COUNT ((int)(sizeof(sKeys) / sizeof(sKeys[0])))
 
@@ -124,6 +131,8 @@ static const char* const sArchName[ARCH_COUNT] = { "a glade", "a grove", "ruins"
 static const char* const sTabName[PG_COUNT] = { "Items", "Key Items", "Map" };
 
 static bool8 owned(const MenuItem* it) {
+    if (it->bit >= 0x200)
+        return area_tool_owned(it->bit & 0xff, (it->bit >> 8)-2);
     if (it->bit == 0)
         return TRUE;
     if (it->bit >= 0x100)
@@ -137,6 +146,109 @@ static int gather(const MenuItem* list, int n, u8* out) {
         if (owned(&list[i]))
             out[k++] = i;
     return k;
+}
+
+/* The Pack and Satchel show this run's usable gear and active effects.
+   Trophy Case discoveries can span runs, including spent refill pickups. */
+static int gear_slot(int item) {
+    if (!legacy_item_active(item)) return LI_NONE;
+    switch (item) {
+        case LI_RUPEE20: case LI_RUPEE50: case LI_RUPEE100: case LI_RUPEE200:
+        case LI_BOMBS5: case LI_ARROWS5: case LI_ARROWS10:
+        case LI_HEART_CONTAINER: case LI_HEART_PIECE: return LI_NONE;
+        case LI_RED_SWORD: case LI_BLUE_SWORD: return LI_SMITH_SWORD;
+        case LI_MIRROR_SHIELD: return LI_SHIELD;
+        case LI_GREEN_SWORD: return LI_SKILL_SWORD_BEAM;
+        case LI_FIRE_ELEMENT: case LI_WATER_ELEMENT: case LI_WIND_ELEMENT: return LI_EARTH_ELEMENT;
+        default: return item;
+    }
+}
+
+static int seal_bits(void) {
+    return legacy_item_owned(LI_FIRE_ELEMENT) | (legacy_item_owned(LI_WATER_ELEMENT)<<1) |
+           (legacy_item_owned(LI_WIND_ELEMENT)<<2) | (legacy_item_owned(LI_EARTH_ELEMENT)<<3);
+}
+
+bool8 menu_gear_visible(int item) {
+    if (item>=MI_REGION_FIRST && item<MI_COUNT)
+        return owned(&sKeys[KEY_COUNT-(MI_COUNT-item)]);
+    if (item==MI_DRAIN_CAP) return (gPl.items2 & ITEM2_HUBCAP)!=0;
+    if (item==MI_GOLD) return (gHandoffState.gold_owned & 15)!=0;
+    if (item==LI_NONE || gear_slot(item)!=item) return FALSE;
+    if (item==LI_EARTH_ELEMENT) return seal_bits()!=0;
+    return legacy_gear_owned(item);
+}
+
+/* Short enough for the 76-pixel two-line Pack detail. List exactly what
+   the player has, even if puzzle pieces arrived in an unusual order. */
+static const char* proof_text(int item) {
+    static const char* const parts[2][4]={{"Fire","Water","Wind","Earth"},{"Flow","Left","Middle","Right"}};
+    static char text[32];
+    int gold=item==MI_GOLD, bits=gold?gHandoffState.gold_owned:seal_bits(),i;
+    char* p=text;
+    if (gold && (gHandoffState.gold_fused&15)==15) return "Both seals fused.";
+    *p++='0'; *p++='/'; *p++='4';
+    for (i=0;i<4;i++) if (bits&(1<<i)) {
+        const char* name=parts[gold][i];
+        text[0]++;
+        *p++=' ';
+        while (*name) *p++=*name++;
+    }
+    *p=0;
+    return text;
+}
+
+MenuGear menu_gear(int item) {
+    const LegacyItemDef* d;
+    if (item>=MI_REGION_FIRST && item<MI_COUNT) {
+        const MenuItem* key=&sKeys[KEY_COUNT-(MI_COUNT-item)];
+        return (MenuGear){key->name,key->desc,EQ_NONE,key->icon==F_ICON32_MAP?LI_MAP:LI_COMPASS};
+    }
+    if (item==MI_DRAIN_CAP) return (MenuGear){"Drain Cap","Return to the Drain.",EQ_HUBCAP,F_HUDITEMS_HUBCAP};
+    if (item==MI_GOLD) {
+        JournalEntry entry;
+        int half=0;
+        while (half<3 && !(gHandoffState.gold_owned&(1<<half))) half++;
+        journal_entry(0,JI_GOLD_FLOW+half,&entry);
+        return (MenuGear){"Golden Fusion",proof_text(item),EQ_NONE,entry.frame};
+    }
+    if (item==LI_SHIELD && legacy_item_owned(LI_MIRROR_SHIELD)) item=LI_MIRROR_SHIELD;
+    d=legacy_gear_def(item);
+    if (item==LI_SMITH_SWORD) {
+        if (legacy_item_owned(LI_BLUE_SWORD)) d=legacy_item_def(LI_BLUE_SWORD);
+        else if (legacy_item_owned(LI_RED_SWORD)) d=legacy_item_def(LI_RED_SWORD);
+        return (MenuGear){d->name,d->description,EQ_SWORD,d->frame};
+    }
+    if (item==LI_SKILL_SWORD_BEAM && handoff_beam_any_health())
+        return (MenuGear){d->name,"Fire beams at any health.",EQ_NONE,d->frame};
+    if (item==LI_EARTH_ELEMENT) {
+        int proof=LI_EARTH_ELEMENT;
+        while (proof<LI_WIND_ELEMENT && !legacy_item_owned(proof))proof++;
+        return (MenuGear){"Four Seals",proof_text(item),EQ_NONE,legacy_item_def(proof)->frame};
+    }
+    int eq=legacy_item_def(item)->equip;
+    const char* desc=legacy_bottle_uses(eq)==0?"Use near a fairy or face water to fill this bottle.":d->description;
+    return (MenuGear){d->name,desc,eq,d->frame};
+}
+
+/* Upgrade the existing position in both pause layouts. */
+static const MenuItem* core_equipment(const MenuItem* item) {
+    static MenuItem upgraded;
+    MenuGear gear;
+    if (item->eq==EQ_SHIELD && legacy_item_owned(LI_MIRROR_SHIELD)) {
+        gear=menu_gear(LI_SHIELD);
+        upgraded=(MenuItem){gear.equip,item->bit,F_ICON32_SHIELD_UPGRADED,gear.name,gear.description,0};
+        return &upgraded;
+    }
+    if (item->eq==EQ_SWORD) {
+        gear=menu_gear(LI_SMITH_SWORD);
+        if (gear.frame!=LI_SMITH_SWORD) {
+            upgraded=(MenuItem){gear.equip,item->bit,BART_MENU_VARIANT?gear.frame:item->icon,
+                               gear.name,gear.description,BART_MENU_VARIANT?LI_SMITH_SWORD:0};
+            return &upgraded;
+        }
+    }
+    return item;
 }
 
 /* ------------------------------------------------------------- frame -- */
@@ -218,7 +330,7 @@ static u8 map_ink(u8 d, int xin, int yin, int last, bool8 blight) {
 
 /* is the cell's layout to be drawn: visited, or the Map in hand */
 static bool8 known(int cell) {
-    return (gWorld.cells[cell].flags & CF_VISITED) || (gPl.items2 & ITEM2_MAP);
+    return (gWorld.cells[cell].flags & CF_VISITED) || area_tool_owned(AREA_FOREST, AREA_TOOL_MAP);
 }
 
 /* a cell's mask from the room generator, kept for the run: it is a pure
@@ -418,7 +530,7 @@ static void buttons_panel(void) {
 }
 
 static void items_page(void) {
-    static u8 idx[ITEM_COUNT];
+    static u8 idx[ITEM_COUNT>KEY_COUNT?ITEM_COUNT:KEY_COUNT];
     int n = gather(sItems, ITEM_COUNT, idx), i, k = 0;
     if (sCursor >= n)
         sCursor = n ? n - 1 : 0;
@@ -433,7 +545,7 @@ static void items_page(void) {
             slot_count(k++, i, vwf_num(buf, gPl.arrows, 0));
     }
     if (n)
-        describe(&sItems[idx[sCursor]]);
+        describe(core_equipment(&sItems[idx[sCursor]]));
 }
 
 /* the hearts grown and the pieces toward the next */
@@ -634,7 +746,7 @@ static void legend_sprites(void) {
 static void zoom_sprites(void) {
     Cell* c = &gWorld.cells[sMapCur];
     const u8* m = gWorld.mark[sMapCur];
-    bool8 visited = (c->flags & CF_VISITED) != 0, astro = (gPl.items2 & ITEM2_ASTROLABE) != 0;
+    bool8 visited = (c->flags & CF_VISITED) != 0, astro = area_tool_owned(AREA_FOREST, AREA_TOOL_ASTROLABE);
     int rc = relic_cell(), s;
     if (visited) {
         if (m[MP_MOUTH * 2] && !(gWorld.myst_flags[sMapCur] & MF_DONE))
@@ -669,7 +781,7 @@ static void zoom_sprites(void) {
 
 static void overview_sprites(void) {
     int i, rc = relic_cell();
-    bool8 astro = (gPl.items2 & ITEM2_ASTROLABE) != 0;
+    bool8 astro = area_tool_owned(AREA_FOREST, AREA_TOOL_ASTROLABE);
     cell_cursor(sMapCur);
     if (gGame.area == AREA_FOREST)
         dot8(ox_of(gGame.cell, PX(gPlayer->x) / 16), oy_of(gGame.cell, (PX(gPlayer->y) - 8) / 16), F_DOTS_HERE);
@@ -726,9 +838,9 @@ static Canvas sStudyCanvas;
 static u16 sStudyBg3;
 static u8 sStudyAnim,sStudyHaveFocus,sStudyFocus[2];
 #define MS_PAGE_SIZE 7
-#define MS_LIST_MAX (LI_COUNT+ITEM_COUNT+4)
+#define MS_LIST_MAX (MI_COUNT+KEY_COUNT+ITEM_COUNT)
 static u32 sStudyOwned[4];
-static u8 sStudyCoreOwned[2];
+static u32 sStudyCoreOwned[2];
 /* Catalog entries remain in ROM. A single resolved view avoids duplicating
    the complete item definitions in scarce resident RAM. */
 static MenuItem sStudyItem;
@@ -742,34 +854,23 @@ static bool8 ms_base_alias(int item){
     default:return FALSE;
     }
 }
-static bool8 ms_catalog_owned(int item){
-    if(item==LI_KINSTONE&&(gLegacyInventory.kinstones[0]||gLegacyInventory.kinstones[1]||gLegacyInventory.kinstones[2]))return TRUE;
-    return legacy_item_owned(item);
-}
 static int ms_gather(int page,u8* out){
     int i,n,base=ms_base_count(page);const MenuItem* list=ms_base_list(page);
     if(page==PG_MAP)return 0;
     n=gather(list,base,out);
     for(i=1;i<LI_COUNT;i++){
-        const LegacyItemDef* d=legacy_item_def(i);
-        if(ms_base_alias(i)||!ms_catalog_owned(i)||(d->flags&LIF_HIDDEN))continue;
-        if((d->equip!=EQ_NONE)!=(page==PG_ITEMS))continue;
+        if(ms_base_alias(i)||!menu_gear_visible(i))continue;
+        if((legacy_item_def(i)->equip!=EQ_NONE)!=(page==PG_ITEMS))continue;
         out[n++]=base+i;
     }
-    if(page==PG_KEYS)for(i=0;i<4;i++)if(gHandoffState.gold_owned&(1u<<i))out[n++]=base+LI_COUNT+i;
+    if(page==PG_KEYS && menu_gear_visible(MI_GOLD))out[n++]=base+MI_GOLD;
     return n;
 }
 static const MenuItem* ms_item(int page,int index){
-    int base=ms_base_count(page);const LegacyItemDef* d;
-    if(index<base)return &ms_base_list(page)[index];
-    if(index>=base+LI_COUNT){
-        JournalEntry entry;int half=index-base-LI_COUNT;
-        journal_entry(0,JI_GOLD_FLOW+half,&entry);
-        sStudyItem=(MenuItem){EQ_NONE,0,entry.frame,entry.name,entry.description,LI_COUNT+half};
-        return &sStudyItem;
-    }
-    d=legacy_item_def(index-base);
-    sStudyItem=(MenuItem){d->equip,0,0,d->name,d->description,index-base};
+    int base=ms_base_count(page);
+    if(index<base)return core_equipment(&ms_base_list(page)[index]);
+    MenuGear gear=menu_gear(index-base);
+    sStudyItem=(MenuItem){gear.equip,0,gear.frame,gear.name,gear.description,index-base};
     return &sStudyItem;
 }
 static int ms_page_start(void){return(sCursor/MS_PAGE_SIZE)*MS_PAGE_SIZE;}
@@ -780,7 +881,7 @@ static void ms_focus_cursor(int page,const u8* idx,int n){
 static void ms_owned_snapshot(bool8 first){
     int item,page,new_tool=-1,new_key=-1;
     for(page=0;page<2;page++){
-        const MenuItem* list=ms_base_list(page);u8 bits=0;int i;
+        const MenuItem* list=ms_base_list(page);u32 bits=0;int i;
         for(i=0;i<ms_base_count(page);i++)if(owned(&list[i])){
             bits|=1<<i;
             if(!first&&!(sStudyCoreOwned[page]&(1<<i))){
@@ -791,18 +892,20 @@ static void ms_owned_snapshot(bool8 first){
     }
     for(item=1;item<LI_COUNT;item++){
         int word=item>>5,bit=item&31;u32 mask=1u<<bit;
-        bool8 current=ms_catalog_owned(item);
-        const LegacyItemDef* d=legacy_item_def(item);
-        if(current && !(sStudyOwned[word]&mask) && !ms_base_alias(item) && !(d->flags&LIF_HIDDEN)){
-            if(d->equip!=EQ_NONE)new_tool=ITEM_COUNT+item;
-            else if(!first)new_key=KEY_COUNT+item;
+        bool8 current=legacy_gear_owned(item);
+        if(current && !(sStudyOwned[word]&mask) && !ms_base_alias(item)){
+            int slot=gear_slot(item);
+            if(slot==LI_SMITH_SWORD)new_tool=0;
+            else if(slot==LI_SHIELD)new_tool=1;
+            else if(slot!=LI_NONE && legacy_item_def(slot)->equip!=EQ_NONE)new_tool=ITEM_COUNT+slot;
+            else if(slot!=LI_NONE && !first)new_key=KEY_COUNT+slot;
         }
         if(current)sStudyOwned[word]|=mask;else sStudyOwned[word]&=~mask;
     }
     for(item=0;item<4;item++){
         int id=LI_COUNT+item,word=id>>5;u32 mask=1u<<(id&31);
         bool8 current=(gHandoffState.gold_owned&(1u<<item))!=0;
-        if(current&&!(sStudyOwned[word]&mask)&&!first)new_key=KEY_COUNT+id;
+        if(current&&!(sStudyOwned[word]&mask)&&!first)new_key=KEY_COUNT+MI_GOLD;
         if(current)sStudyOwned[word]|=mask;else sStudyOwned[word]&=~mask;
     }
     if(new_key>=0)sStudyFocus[PG_KEYS]=new_key;
@@ -922,7 +1025,7 @@ static void ms_wrap(MSRect r,const char* text,int base,int pitch){
     }
 }
 static const char* ms_verb(int eq){
-    switch(eq){case EQ_SWORD:return "Cut";case EQ_SHIELD:return "Guard";case EQ_BOMBS:return "Blast";case EQ_LAMP:return "Burn";case EQ_CLOAK:return "Leap";case EQ_BOW:return "Shoot";case EQ_HUBCAP:return "Return";default:return "Keep";}
+    switch(eq){case EQ_SWORD:return "Cut";case EQ_MIRROR_SHIELD:case EQ_SHIELD:return "Guard";case EQ_BOMBS:return "Blast";case EQ_LAMP:return "Burn";case EQ_CLOAK:return "Leap";case EQ_BOW:return "Shoot";case EQ_HUBCAP:return "Return";default:return "Keep";}
 }
 static const char* ms_use(const MenuItem* item){
     if(item==&sKeys[0])return "Four make one heart.";
@@ -932,7 +1035,10 @@ static const char* ms_use(const MenuItem* item){
     if(item==&sKeys[4])return "Chart every room.";
     if(item==&sKeys[5])return "Show chests, gates.";
     switch(item->eq) {
-        case EQ_SWORD: return "Cut brush. Turn seeds.";
+        case EQ_SWORD:
+            if(legacy_item_owned(LI_BLUE_SWORD))return "Charged spin deals 8 damage.";
+            if(legacy_item_owned(LI_RED_SWORD))return "Charged spin deals 6 damage.";
+            return "Cut brush. Turn seeds.";
         case EQ_SHIELD: return "Hold to guard the front.";
         case EQ_BOMBS: return "Blast cracked stone.";
         case EQ_LAMP: return "Burn webs. Light censers.";
@@ -949,14 +1055,28 @@ static const char* ms_use(const MenuItem* item){
         case EQ_MOLE_MITTS: return "Hold near soft soil to dig.";
         case EQ_PEGASUS_BOOTS: return "Hold. Dash over sinking ground.";
         case EQ_FIRE_ROD: return "Light torches and melt ice.";
-        case EQ_OCARINA: return "Play to return to the Drain.";
         case EQ_BOTTLE1:
         case EQ_BOTTLE2:
         case EQ_BOTTLE3:
-        case EQ_BOTTLE4: return "Catch water. Pour at sprouts.";
-        case EQ_GREEN_SWORD: return "Sword Beam at any HP if learned.";
-        case EQ_RED_SWORD: return "Stronger charged spin.";
-        case EQ_BLUE_SWORD: return "Fiercer charged spin.";
+        case EQ_BOTTLE4:
+            switch(gLegacyInventory.bottles[item->eq-EQ_BOTTLE1]){
+                case LI_BOTTLE_MILK:return "Two drinks. 5 hearts each.";
+                case LI_BOTTLE_HALF_MILK:return "Drink to heal 5 hearts.";
+                case LI_BOTTLE_RED_POTION:return "Drink to heal all hearts.";
+                case LI_BOTTLE_WATER:return "Pour onto a sprout.";
+                case LI_BOTTLE_MINERAL_WATER:return "Water plants or melt ice.";
+                case LI_BOTTLE_FAIRY:return "Heal 4 hearts or save a life.";
+                case LI_BOTTLE_PICOLYTE_RED:return "More hearts for 30 sec.";
+                case LI_BOTTLE_PICOLYTE_ORANGE:return "Hearts & gilt for 30 sec.";
+                case LI_BOTTLE_PICOLYTE_YELLOW:return "More gilt for 30 sec.";
+                case LI_BOTTLE_PICOLYTE_GREEN:return "More loot for 30 sec.";
+                case LI_BOTTLE_PICOLYTE_BLUE:return "More cards for 30 sec.";
+                case LI_BOTTLE_PICOLYTE_WHITE:return "More purses for 30 sec.";
+                case LI_CHARM_NAYRU:return "Take a quarter of damage.";
+                case LI_CHARM_FARORE:return "Hit harder. Take half.";
+                case LI_CHARM_DIN:return "Double attack damage.";
+                default:return "Catch a fairy or fill at water.";
+            }
         case EQ_FOUR_SWORD: return "Charge on split pads. Release.";
         default: return item->desc;
     }
@@ -966,7 +1086,7 @@ static int ms_count(const MenuItem* item){
     if(item->eq==EQ_BOW||item->eq==EQ_LIGHT_ARROW)return gPl.arrows;
     if(item==&sKeys[0])return gPl.hearts_pieces;
     if(item==&sKeys[1])return gPl.keys;
-    return -1;
+    return legacy_bottle_uses(item->eq);
 }
 static int ms_frame_of(const MenuItem* item){return item->eq==EQ_SHIELD?player_shield_icon():item->icon;}
 static int ms_hud_pal(int original){
@@ -982,9 +1102,22 @@ static void ms_icon(int frame,int x,int y,int size,int slot){
     }
 }
 static void ms_item_icon(const MenuItem* item,int x,int y,int size,int slot){
-    if(item->legacy){
+    if(item->legacy==LI_SMITH_SWORD && size==32){
+        /* Keep the full-size sword silhouette. The last three steel shades
+           on its exact palette are the blade; leave the brass hilt intact. */
+        int tile=icon32_frame_tile(F_ICON32_SWORD),pal=icon32_frame_palette(F_ICON32_SWORD);
+        u16 colors[16] ALIGN4;
+        memcpy32(colors,icon32_exact_pal+16*F_ICON32_SWORD,sizeof(colors));
+        if(item->icon==LI_BLUE_SWORD){
+            colors[6]=RGB15(4,10,25);colors[7]=RGB15(8,19,29);colors[8]=RGB15(21,29,31);
+        }else{
+            colors[6]=RGB15(20,4,6);colors[7]=RGB15(30,9,7);colors[8]=RGB15(31,23,15);
+        }
+        pal_set_obj(pal,colors);
+        draw_sprite(x,y,SHEET_ICON32,tile,0,0,1,pal);
+    }else if(item->legacy){
         const SpriteSheet* sh=&sheets[SHEET_HANDOFF_ITEMS];
-        int frame=item->legacy>=LI_COUNT?item->icon:legacy_item_def(item->legacy)->frame;
+        int frame=item->icon;
         int tile=OBJ_TILE_HUD_ICONS+slot*4;
         vram_queue(sh->tiles+frame*sh->frame_tiles*16,OBJ_TILE(tile),sh->frame_tiles*32);
         pal_set_obj(12,&pal_obj[sh->pal*16]);
@@ -993,7 +1126,8 @@ static void ms_item_icon(const MenuItem* item,int x,int y,int size,int slot){
 }
 static const MenuItem* ms_equipment_item(int eq){
     int j,item;
-    for(j=0;j<ITEM_COUNT;j++)if(sItems[j].eq==eq)return &sItems[j];
+    if(eq==EQ_MIRROR_SHIELD)eq=EQ_SHIELD;
+    for(j=0;j<ITEM_COUNT;j++)if(sItems[j].eq==eq)return core_equipment(&sItems[j]);
     item=legacy_equip_item(eq);
     return item>0&&item<LI_COUNT?ms_item(PG_ITEMS,ITEM_COUNT+item):NULL;
 }
@@ -1019,16 +1153,21 @@ static void ms_assignments(void){
         ms_fill(x,y,9,11,UI_INK_EDGE);
         ms_line(x+1,y,x+7,y,UI_INK_GOLD);
         ms_textfit(x+2,y+1,7,badge[s],UI_INK_HIGH);
+        int uses=legacy_bottle_uses(gPl.equip[s]);
+        if(uses>=0&&row&&dx>=36)ms_text(x+27,y+5,uses==2?"2":uses?"1":"0",UI_INK_HIGH);
     }
 }
 /* Designs without a separate loadout panel still expose all assignments.
    Stable columns replace the subtitle while the pack page is open. */
 static void ms_assignment_line(void){
     static const char* const button[3]={"A","B","L"};
-    static const char* const shortname[8]={"--","Sword","Seeds","Lamp","Cloak","Shield","Bow","Cap"};
     int s;if(sPage!=PG_ITEMS||(sStudy->flags&MS_EQUIPMENT))return;
     ms_fill(7,13,226,10,UI_INK_NAVY);
-    for(s=0;s<3;s++){int eq=gPl.equip[s],x=8+s*76;ms_text(x,14,button[s],UI_INK_GOLD);ms_textfit(x+10,14,64,eq<8?shortname[eq]:legacy_item_def(legacy_equip_item(eq))->name,UI_INK_CREAM);}
+    for(s=0;s<3;s++){
+        const MenuItem* item=ms_equipment_item(gPl.equip[s]);
+        int x=8+s*76;ms_text(x,14,button[s],UI_INK_GOLD);
+        ms_textfit(x+10,14,64,item?item->name:"--",UI_INK_CREAM);
+    }
 }
 static void ms_status(void){
     MSRect r=sStudy->status;char b[24],num[8];int y,x;
@@ -1133,7 +1272,7 @@ static void ms_marker(int x,int y,int kind,int ink){
 }
 static u16 ms_events(int cell){
     const Cell* c=&gWorld.cells[cell];const u8* m=gWorld.mark[cell];
-    bool8 visited=(c->flags&CF_VISITED)!=0,astro=(gPl.items2&ITEM2_ASTROLABE)!=0;
+    bool8 visited=(c->flags&CF_VISITED)!=0,astro=area_tool_owned(AREA_FOREST, AREA_TOOL_ASTROLABE);
     u16 out=0;int side;
     if(visited){
         if(m[MP_MOUTH*2]&&!(gWorld.myst_flags[cell]&MF_DONE))out|=1<<MM_DOOR;
@@ -1162,7 +1301,7 @@ static const u8* ms_event_positions(int cell){
     if(gWorld.cells[cell].flags&CF_VISITED)return gWorld.mark[cell];
     /* Preview only revealed contents of charted rooms. The generator helper
        restores live room/spots/marks/RNG and never submits render work. */
-    if(!known(cell)||!(gPl.items2&ITEM2_ASTROLABE))return NULL;
+    if(!known(cell)||!area_tool_owned(AREA_FOREST, AREA_TOOL_ASTROLABE))return NULL;
     if(sMapEventsSeed!=gWorld.seed){sMapEventsSeed=gWorld.seed;sMapEventsDone=0;}
     if(!(sMapEventsDone&(1u<<cell))){
         roomgen_preview_events(cell,sMapEventMarks[cell]);
@@ -1219,7 +1358,7 @@ static void ms_room_contents(MSRect r,u16 mask){
     }
 }
 static void ms_map(MSRect box,int zoom,int mode){
-    int x,y,cell,cw,ch,base_x,base_y;u8 tx_at[240/MAZE_W],ty_at[160/MAZE_H];bool8 astro=(gPl.items2&ITEM2_ASTROLABE)!=0;
+    int x,y,cell,cw,ch,base_x,base_y;u8 tx_at[240/MAZE_W],ty_at[160/MAZE_H];bool8 astro=area_tool_owned(AREA_FOREST, AREA_TOOL_ASTROLABE);
     if(!ms_valid(box))return;
     if(!zoom&&sStudyMapReady&&sStudyMapMode==mode&&box.x==sStudyMapRect.x&&box.y==sStudyMapRect.y&&box.w==sStudyMapRect.w&&box.h==sStudyMapRect.h){
         ms_map_copy(box,FALSE);ms_map_bank(box);goto cursor;
@@ -1345,23 +1484,31 @@ static void ms_map_info(MSRect r){
 static void ms_upload(void){
     vram_queue(sStudyPixels,CHARBLOCK(0),sizeof(sStudyPixels));gBg3Dirty=1;
 }
+static int ms_tool_id(int index) {
+    int eq=core_equipment(&sItems[index])->eq;
+    return eq==EQ_HUBCAP?MI_DRAIN_CAP:legacy_equip_item(eq);
+}
 static void ms_sync(void){
     u8 idx[MS_LIST_MAX];int n=ms_gather(sPage,idx),selected=n?idx[sCursor]:0;
-    static const u8 key_ids[KEY_COUNT]={LI_HEART_PIECE,LI_SMALL_KEY,LI_POWER_BRACELETS,0,LI_MAP,LI_COMPASS};
+    static const u8 key_ids[KEY_COUNT]={LI_HEART_PIECE,LI_SMALL_KEY,LI_POWER_BRACELETS,0,LI_MAP,LI_COMPASS,
+#define REGION_IDS(region,name) MI_REGION_FIRST+2*TOOL_SLOT_##region, MI_REGION_FIRST+2*TOOL_SLOT_##region+1,
+        REGIONAL_TOOL_PAIRS(REGION_IDS)
+#undef REGION_IDS
+    };
     gMenuStudyPage=sPage;gMenuStudyCursor=sCursor;gMenuStudyMapCell=sMapCur;gMenuStudyZoom=sZoom;
     gMenuStudyCount=n;gMenuStudyInventoryPage=n?sCursor/MS_PAGE_SIZE+1:0;
     gMenuStudyInventoryPages=(n+MS_PAGE_SIZE-1)/MS_PAGE_SIZE;
     gMenuStudyItem=n?(selected>=ms_base_count(sPage)?selected-ms_base_count(sPage):
-        sPage==PG_KEYS?key_ids[selected]:legacy_equip_item(sItems[selected].eq)):0;
+        sPage==PG_KEYS?key_ids[selected]:ms_tool_id(selected)):0;
     {int i,start=ms_page_start();for(i=0;i<MS_PAGE_SIZE;i++){
         int value=start+i<n?idx[start+i]:0;
         gMenuInventoryVisible[i]=start+i>=n?0:value>=ms_base_count(sPage)?value-ms_base_count(sPage):
-            sPage==PG_KEYS?key_ids[value]:legacy_equip_item(sItems[value].eq);
+            sPage==PG_KEYS?key_ids[value]:ms_tool_id(value);
     }}
 }
 static void ms_header(void) {
     if (sPage == PG_MAP) {
-        ms_textfit(8, 8, 170, "Woodland Map", UI_INK_HIGH);
+        ms_textfit(8, 8, 170, "Forest Map", UI_INK_HIGH);
         ms_textfit(204, 8, 30, "R page", UI_INK_CREAM);
         return;
     }
@@ -1420,7 +1567,10 @@ static void ms_draw(void){
             ms_frame((MSRect){p.x,p.y,frame,frame},i==sCursor?2:1);
             if((sStudy->flags&MS_LABELS)||sStudy->mode==MS_LIST){const char* label=(sStudy->flags&MS_PURPOSE)&&sPage==PG_ITEMS?ms_verb(item->eq):item->name;ms_textfit(p.x+frame+4,p.y+(frame-8)/2,ms_label_width(p),label,i==sCursor?UI_INK_HIGH:UI_INK_CREAM);}
             if(i==sCursor&&item->eq!=EQ_NONE){int s;for(s=0;s<3;s++)if(gPl.equip[s]==item->eq){static const char* const l[3]={"A","B","L"};ms_textfit(p.x+2+s*6,p.y+frame-9,6,l[s],UI_INK_PALE);}}
-            {int count=ms_count(item);if(count>=0&&frame==32)ms_count_overlay(count_at++,p,frame,count);
+            {int count=ms_count(item);
+             if(frame==32&&legacy_bottle_uses(item->eq)>=0)
+                ms_text(p.x+24,p.y+21,count==2?"2":count?"1":"0",UI_INK_HIGH);
+             else if(count>=0&&frame==32)ms_count_overlay(count_at++,p,frame,count);
              else if(count>=0&&sStudy->mode==MS_LIST){char b[5];int width=ms_label_width(p);vwf_num(b,count,0);ms_textfit(p.x+frame+4+MAX(0,width-vwf_width(b)),p.y+4,vwf_width(b),b,UI_INK_GOLD);}}
         }
         ms_details(n?ms_item(sPage,idx[sCursor]):NULL);
@@ -1597,7 +1747,7 @@ static void grid_move(const MenuItem* list, const u8* idx, int count) {
         sCursor = c;
         sfx_play(SFX_MENU);
         grid_draw(count);
-        describe(&list[idx[c]]);
+        describe(core_equipment(&list[idx[c]]));
     }
 }
 
@@ -1611,7 +1761,7 @@ static void equip_icon(int eq, int px, int py, int prio) {
         case EQ_BOMBS: draw_sprite(px, py, SHEET_ITEMS, items_sheet_tile(), F_ITEMS_BOMBS, 0, prio, items_frame_pal[F_ITEMS_BOMBS]); break;
         case EQ_LAMP: draw_sprite(px, py, SHEET_ITEMS, items_sheet_tile(), F_ITEMS_LAMP, 0, prio, items_frame_pal[F_ITEMS_LAMP]); break;
         case EQ_CLOAK: draw_sprite(px, py, SHEET_ITEMS, items_sheet_tile(), F_ITEMS_CLOAK, 0, prio, items_frame_pal[F_ITEMS_CLOAK]); break;
-        case EQ_SHIELD: draw_sprite(px, py, SHEET_SHIELD, SHIELD_TILE, player_shield_frame(F_SHIELD_FRONT), 0, prio, player_shield_palette(F_SHIELD_FRONT)); break;
+        case EQ_MIRROR_SHIELD: case EQ_SHIELD: draw_sprite(px, py, SHEET_SHIELD, SHIELD_TILE, player_shield_frame(F_SHIELD_FRONT), 0, prio, player_shield_palette(F_SHIELD_FRONT)); break;
         case EQ_BOW: draw_sprite(px, py, SHEET_ITEMS, items_sheet_tile(), F_ITEMS_BOW, 0, prio, items_frame_pal[F_ITEMS_BOW]); break;
         case EQ_HUBCAP: draw_sprite(px, py, SHEET_ITEMS, items_sheet_tile(), F_ITEMS_HUBCAP, 0, prio, items_frame_pal[F_ITEMS_HUBCAP]); break;
         default: break;
@@ -1626,7 +1776,7 @@ void menu_update(void) {
     if(gKeysDown&KEY_SELECT){gear_menu_open();return;}
     if(sPage==PG_KEYS&&(gKeysDown&KEY_A)){menu_close();card_ui_open_collection();return;}
 #endif
-    static u8 idx[ITEM_COUNT];
+    static u8 idx[ITEM_COUNT>KEY_COUNT?ITEM_COUNT:KEY_COUNT];
     /* Restore actor palettes before submitting any icon draws for the
        closing frame. The game redraws the world after this state change. */
     if (gKeysDown & KEY_START) {
@@ -1645,7 +1795,7 @@ void menu_update(void) {
                 equip_icon(gPl.equip[s], 25 * 8, SIDE_BADGE_TY(s) * 8 - 4, 1);
             grid_move(sItems, idx, n);
             if (n && (gKeysDown & (KEY_A | KEY_B | KEY_L))) {
-                const MenuItem* it = &sItems[idx[sCursor]];
+                const MenuItem* it = core_equipment(&sItems[idx[sCursor]]);
                 int slot = (gKeysDown & KEY_A) ? SLOT_A : (gKeysDown & KEY_B) ? SLOT_B : SLOT_L;
                 player_equip_set(slot, it->eq);
                 sfx_play(SFX_ITEM);

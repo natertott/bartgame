@@ -14,6 +14,10 @@ for the current sprites, the Drain and both regions. The older release
 downloads below predate these changes. Build the current game with `make`
 in this directory.
 
+[Interaction review and feature index](../art-review/interactions/README.md)
+tracks the goals, rewards, artwork and playtest findings for quests, items,
+mystery rooms and NPC services.
+
 ## Opening
 
 The 24-second opening plays on boot. Press **A** once to show the **A Skip**
@@ -116,7 +120,9 @@ keep review rendering separate from gameplay footage.
 The Drain is the hub, with the Billious Peddler, the Wizard, and the Trophy
 Case. The Peddler sells supplies and trades cards, and the Wizard explains
 the trials. Press A at the north-bank Trophy Case to browse milestones, items,
-creatures and cards. See the [Trophy Case controls and reference study](docs/TROPHY_CASE.md).
+creatures and cards. The [item catalogue](docs/items/PLAYER_ITEM_CATALOG.md)
+covers all 80 pages, shared discoveries and changes to old saves. See the
+[Trophy Case controls and reference study](docs/TROPHY_CASE.md).
 The Forest and The Curdled Cream are the first two regions of nine.
 The second wall ladder repeats the Forest ladder's selected artwork and leads
 to Cream. See the [regional handoff release and actual mGBA views](https://github.com/natertott/bartgame/blob/b6ca1120432adecd80692e108bf6153d2fe21006/regional-handoff-review/README.md)
@@ -134,9 +140,12 @@ certified puzzle boards, card traders, physical mechanisms and useful crossings 
 the generated regions and their cave, hollow and thicket interiors. The old
 invented Annex selection hub is absent from normal exploration; its scene IDs
 remain internal for save compatibility. Select from the existing pause screen
-opens the expanded Satchel; R resolves the current region's atlas.
+opens the expanded Satchel. R opens the current region's atlas.
+Look for a Map and an Astrolabe in separate chests in each region. The
+Map reveals rooms in that region and the Astrolabe adds markers.
 
-New runs offer three rounds of starting gifts. Both regions host escalating
+New runs begin with a sword on B, a shield on L and the Drain Cap in the pack.
+A remains free. Find all other gear during play. Both regions host escalating
 waves and once-only initial rewards. Four regional objectives provide an Earth Element win
 route, with the final seal requiring three actual Forest or Cream trials.
 The original Heart and summit victories remain available. See
@@ -158,10 +167,12 @@ Caves, hollows and thickets contain treasure, healing, merchants, fights,
 floor plates, censers and lifting puzzles. Read the lectern with A to check
 the task again. In dialogue, a fresh press reveals the current page and
 another press advances it. Quest givers repeat the goal and any tool requirements.
-The deepest room contains the Blight Heart; defeating it releases the Grail.
-Death saves a resumable run to SRAM; victory retires the completed run, so the
-next play starts a new seed. Extended gear, both regional maps and preferences
-use a separate checksummed save extension. The first Continue from a 5×5
+The last hit on the Blight Heart saves a pending Grail. Collect it to win.
+If you leave early, the Grail reappears at the center of the clearing.
+Death also saves the run. Victory retires the checkpoint. See the
+[save and recovery rules](docs/RUN_LIFECYCLE.md) for details.
+The game mirrors the checkpoint and its checksummed extension in SRAM.
+The first Continue from a 5×5
 checkpoint keeps earned gear, trial rewards, cards and profile progress,
 then generates the new maps and clears old room-specific history.
 
@@ -198,14 +209,19 @@ and completed trades are saved with the current run.
 | Select in pause | Open the expanded Satchel; A/B/L assign, R opens its atlas, Select returns to the original pause. |
 
 Assign items to A/B/L in the pause menu. The sword cuts bushes, gathers nearby
-hearts/coins and reflects seeds. Hold and release the bomb button to throw:
-a tap drops at Bloom's feet, half a second reaches 1½ tiles, one second caps at
-2 tiles. Bombs explode on ground/wall impact. Bombs open cracked stone, the candle burns
+hearts/coins and reflects seeds. Tap to drop a bomb at Bloom's feet or hold
+and release to throw. Half a second reaches 1½ tiles, one second reaches two,
+and two seconds reaches four. Standard bombs burst on impact. Press again
+to detonate a remote bomb. Bloom is safe from both, but hostile explosions
+still hurt. Bombs open cracked stone, the candle burns
 webs/brush and lights censers, and the cloak jumps gaps. The bow uses arrows;
 the Drain Cap returns Bloom to the hub. The Rot Gauntlet permits heavy lifting.
 A sword swing while carrying drops the load. Approach a chest from below to
 open it; walk into a locked door with a key. Push into a ledge to drop.
 Water and pits cost a quarter heart and return Bloom to safe ground.
+
+See the [chamber and encounter guide](docs/CHAMBERS.md) for room materials,
+new attack cues and the native playtest commands.
 
 ## Native art construction
 
@@ -225,6 +241,7 @@ only equipped ammunition is shown. Menus use the selected native frame kit.
 | --- | --- |
 | `art/reboot_core.py` | Shared RGB555 inks, material roles, perspective and reusable native shapes. |
 | `art/reboot_terrain.py` | Forest, progressive blight, Drain, interiors and interactive metatiles. |
+| `art/reboot_chambers.py` | Chamber floors, masonry, sconces, pools, inlays and woven borders. |
 | `art/reboot_actors.py` | Bloom, weapons/actions, enemies, NPCs, keepers and Heart. |
 | `art/enemy_studies*.py` | Selected enemy dispatch plus sixty comparison alternatives, native companions and a dedicated small-enemy palette. |
 | `art/enemy_heart.py` | Thirteen native poses for the selected broken purple Heart. |

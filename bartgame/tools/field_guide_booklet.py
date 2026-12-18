@@ -93,16 +93,37 @@ class Cartridge:
             yield self.string(name), self.string(detail), self.sprite(sheet, frame, pal)
 
     def items(self):
-        items = list(self.exhibits('sItems', 24))
+        # The linked journal stores target + 1 for grouped records and
+        # 255 for retired records. Only zero-valued pages enter the index.
+        slots, = (length for name, length in self.symbols if name == 'sItemPage')
+        mapping = self.addr('sItemPage', slots)
+        regional_count = slots - 146
+        assert regional_count >= 2 and regional_count % 2 == 0
+        groups = self.addr('sItemGroups', 16)
+        items, retired = [], []
+        def add(raw, entry):
+            status = self.data[mapping + raw]
+            if status == 255:
+                retired.append(entry)
+            elif status == 0:
+                if raw in (24 + 0x40, 142):  # Earth Element and Flow Gold Half
+                    offset = groups + (8 if raw == 142 else 0)
+                    title, notes = struct.unpack_from('<II', self.data, offset)
+                    entry = (self.string(title), self.string(notes), entry[2])
+                items.append(entry)
+
+        for i, entry in enumerate(self.exhibits('sItems', 24)):
+            add(i, entry)
         a = self.addr('gLegacyItemDefs')
-        retired = []
         for i in range(118):
             name, desc, _, _, _, _, flags, frame = struct.unpack_from('<II6B', self.data, a+16*i)
             if flags & 2:
                 continue
-            entry = (self.string(name), self.string(desc), self.sprite('HANDOFF_ITEMS', frame))
-            (retired if flags & 8 else items).append(entry)
-        items.extend(self.exhibits('sGoldHalves', 4))
+            add(24+i, (self.string(name), self.string(desc), self.sprite('HANDOFF_ITEMS', frame)))
+        for i, entry in enumerate(self.exhibits('sGoldHalves', 4)):
+            add(142+i, entry)
+        for i, entry in enumerate(self.exhibits('sRegionalItems', regional_count)):
+            add(146+i, entry)
         return sorted(items, key=lambda e:e[0].casefold()), retired
 
     def creatures(self):
@@ -280,13 +301,16 @@ def controller(b):
     b.end()
 
 
-def contents(b):
+def contents(b, item_pages, creature_pages):
+    creatures = 22 + item_pages
+    milestones = creatures + creature_pages
     b.start('Instruction booklet','Contents','A pocket manual for the first expedition and the hundredth.','contents')
     cols=[(('03','A new expedition','start'),('04','Field controls','controls'),('05','The reach of a sword','combat'),
-           ('06','The Drain','drain'),('07','Blighted Forest','forest'),('08','The Curdled Cream','cream')),
-          (('09','Side paths & trials','trials'),('10','People & trades','people'),('12','Trading Cards','album'),
-           ('15','The Trophy Case','case'),('16','Three ways to win','goals'),('17','Field techniques','lessons'),('21','Item register','items'),
-           ('34','Creature register','creatures'),('43','Milestones','milestones'))]
+           ('06','The Drain','drain'),('07','Blighted Forest','forest'),('08','The Curdled Cream','cream'),
+           ('09','Side paths & trials','trials'),('10','People & trades','people')),
+          (('12','Trading Cards','album'),
+           ('15','The Trophy Case','case'),('16','Three ways to win','goals'),('17','Field techniques','lessons'),('21','Shared discoveries','discoveries'),('22','Item register','items'),
+           (str(creatures),'Creature register','creatures'),(str(milestones),'Milestones','milestones'))]
     for j,col in enumerate(cols):
         x=22+180*j
         for i,(num,label,dest) in enumerate(col):
@@ -318,22 +342,26 @@ def field_lessons(b,items):
     units = [
         ('Inside the pack','Choose gear for the room ahead.',[
             ('Sword','Items and the Satchel','Press Start. Highlight a tool on Items and press the button you want to assign. From any page, Select opens the Satchel with the rest of your possessions.'),
-            ('Map of the Wood','Map and atlas','R pages through the pack. On the map, move the cursor and press A to inspect a room. The Cream atlas records upper and lower terraces as well as your actual position.'),
+            ('Cream Map','Map and Astrolabe','Press R to reach the map. Look for two chests in each region. Its Map reveals rooms. Its Astrolabe adds markers. Find both tools again when you enter the other region.'),
             ('Piece of Heart','Read the field HUD','Your remaining hearts are on the left and gilt is near the center. A, B and L show the equipped tools and their ammunition. The corner map marks the room you occupy.')]),
         ('Sword lessons','Learn these techniques from the run’s skill rewards.',[
             ('Spin Attack','Hold, charge, release','After learning Spin Attack, keep holding the sword button after a cut. Release when the charge is ready to cut around Bloom. Fast Spin shortens the wait.'),
-            ('Roll Attack','Attack out of movement','With Roll Attack learned, press the sword button during a roll to thrust. Dash Attack gives a Pegasus dash an attacking edge. Down Thrust turns a descending cloak jump into a strike.'),
-            ('Sword Beam','Choose the right opening','Sword Beam fires at full health. The Enduring Blade lets a learned beam fire at any health. With Peril Beam, a sword cut can send one at one heart or less.')]),
+            ('Roll Attack','Attack out of movement','With Roll Attack learned, press the sword button during a roll to thrust. Down Thrust turns a descending cloak jump into a strike.'),
+            ('Sword Beam','Choose the right opening','Sword Beam fires at full health. The Enduring Blade lets a learned beam fire at any health.')]),
         ('Crossings','Look for the object that makes the crossing possible.',[
             ('Cane of Pacci','Springs and shells','Point the cane at a marked spring hole. It can also tip armored creatures so the soft part is exposed. Along the Cream summit route, save a slot for the cane.'),
             ('Flippers','Water, wind and rails','With Flippers, press A in deep water to dive briefly. In a rail chamber, A boards the minecart and requests a stop at the next station. Directional input steers a silk parachute.'),
-            ('Fourfold Sword','Heavy mechanisms','Charge the Fourfold Sword on split pads to form companions. Line them up with broad switches. The Root Gauntlet or Power Bracelets help with heavy obstacles elsewhere.')]),
+            ('Fourfold Sword','Heavy mechanisms','Charge the Fourfold Sword on split pads to form companions. Line them up with broad switches. The Root Gauntlet helps with heavy obstacles elsewhere.')]),
         ('Tricks of the trade','Tools keep working between fights.',[
             ('Boomerang','Recover from a distance','Throw a boomerang across the room to stun, work a switch or fetch loose pickups. The sword also collects hearts and gilt within the blade’s reach.'),
             ('Glass Bottle','Keep a second chance','Equip an empty bottle beside water or a loose fairy. Stored water feeds a marked sprout. A bottled fairy can rescue Bloom when he falls. Milk provides two drinks.'),
-            ('Gust Jar','Open the path','Hold the jar on dust or webs. Release a charged gust to shove. For a cracked wall, tap Blightseeds to drop one, or hold and release to throw it. Save the Grail Lamp for silk and censers.')])]
+            ('Gust Jar','Open the path','Hold the jar on dust or webs. Release a charged gust to shove. For a cracked wall, tap Blightseeds to drop one, or hold and release to throw it. Save the Grail Lamp for silk and censers.')]),
+        ('Shared discoveries','The Trophy Case remembers finds across expeditions.',[
+            ('Glass Bottle','One page, four bottles','Each Glass Bottle award adds a vessel until you have four. Open your Satchel to see what each holds. Assign a bottle to a button and check the number of servings left.'),
+            ('Four Seals','Follow the contract','Your first proof opens the Four Seals page. It records each proof you have ever earned. For the current expedition, open Key Items and check which seals you carry.'),
+            ('Golden Fusion','Read the gold pieces','The Flow piece opens a gate. The statue seal needs Left, Middle and Right together. The Golden Fusion page records each find. Check Key Items before visiting a seal.')])]
     for idx,(title,intro,rows) in enumerate(units):
-        b.start('Field techniques',title,intro,'lessons' if idx==0 else None)
+        b.start('Field techniques',title,intro,{0:'lessons',4:'discoveries'}.get(idx))
         for i,(item,head,desc) in enumerate(rows):
             x=22; y=87+i*94
             b.rect(x,y,64,72,TEAL);b.image(drawings[item],x+8,y+8,48,49,crop=True,native=True)
@@ -364,14 +392,15 @@ def checklist(b):
 
 def create(b):
     cart=b.cart; items,retired=cart.items(); creatures=cart.creatures();cards=cart.cards()
-    assert (len(items),len(retired),len(creatures),len(cards))==(127,12,84,16)
+    assert len(items) >= 80 and (len(retired),len(creatures),len(cards))==(25,84,16)
+    item_pages, creature_pages = (len(items)+9)//10, (len(creatures)+9)//10
     b.page=1; b.c.bookmarkPage('cover'); b.c.addOutlineEntry('Cover','cover',0)
     b.image(b.cover,0,0,SIZE,SIZE); b.rect(0,365,SIZE,31,INK)
     b.label(17,385,'INSTRUCTION BOOKLET','Bold',11.5,WHITE)
     b.label(379,383,'FIELD GUIDE EDITION','Bold',7.5,'#D9B775',True); b.end()
-    contents(b)
+    contents(b, item_pages, creature_pages)
     b.topic('First steps','A new expedition','The layout changes each run. Landmarks keep their meaning.',
-            'starting-gift','Choose one tool, one supply and one skill. Read each offer before spending the pick.',
+            'starting-gear','You start with the Sword, Bark Shield and Drain Cap. Find new gear as you explore.',
             [('What to do first','Walk north through the Drain. The left ladder enters the Forest. The right ladder leads to The Curdled Cream. You can return with the Drain Cap.'),
              ('Keeping a run','At the Trophy Case press Start, then choose Save expedition. Continue wakes Bloom in the Drain with his gear and the routes he opened. Death also saves a checkpoint.')],'start')
     controller(b)
@@ -386,7 +415,7 @@ def create(b):
     b.topic('First region','Blighted Forest','Return to the branches that your last tool could not open.',
             'forest-entry','Short-lived arrows show the room’s real ways out. Check your map before leaving a promising side path.',
             [('Three gates','Win the seed trial for Blightseeds and break cracked stone. The Grail Lamp burns the web. The Petal Cloak crosses the chasm. Follow the trial clue when a gate stays shut.'),
-             ('In the hollows','Look inside tree mouths, caves and thickets. A chest opens from below. The Map of the Wood reveals room outlines. The Astrolabe marks rewards and the deepest glade.')],'forest')
+             ('In the hollows','Look inside tree mouths, caves and thickets. A chest opens from below. The Forest Map reveals room outlines. The Forest Astrolabe marks rewards and the deepest glade.')],'forest')
     b.topic('Second region','The Curdled Cream','Every room can hold a lower route and an upper shelf.',
             'grip-bracelet','Press Up against marked rock to grip it. Move in all four directions and swing while climbing. A hit knocks you loose.',
             [('Read the cliff','Ladders and rock faces join shelves. Caves can link distant rooms. A worn lip marks a committed drop, sometimes across several rooms. Check the atlas for the landing.'),
@@ -426,11 +455,11 @@ def create(b):
     b.start('Pocket reference','Before you leave','A final page for the hand holding the cartridge.')
     b.rect(21,87,354,86,TEAL);b.image(cart.art('card',13),32,98,61,61,native=True)
     b.para(105,113,250,'The field changes with every seed. A sword, a way home and a pencilled-in room on your map are enough to begin.','Book',12.5,17,WHITE)
-    b.textrow(22,195,350,'From an older album','An older save can also show discoveries for retired reward forms. Their names are listed here so returning players can identify a familiar record.')
-    b.para(22,249,350,', '.join(r[0] for r in retired)+'.',size=9.2,leading=14)
+    end=b.textrow(22,195,350,'Continuing an older expedition',f'Your discoveries carry over to the new shelves. The Trophy Case groups related finds and counts {len(items)} item pages. Retired effects clear on Continue. Check your Satchel for the contents of each bottle and your A, B and L assignments.')
+    assert end<=305,end
     b.line(22,305,372,305);b.textrow(22,326,350,'A last look','Check the thought bubble. Look down before a drop. Save at the cabinet before you switch off.')
     b.end()
-    assert b.page==44,b.page
+    assert b.page==23+item_pages+creature_pages,b.page
     b.c.save()
 
 

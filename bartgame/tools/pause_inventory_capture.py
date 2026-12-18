@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Actual mGBA regression of first-pause inventory and borrowed graphics.
 
-Seed1's real opening draft awards Mole Mitts, a Heart Container and Peril Beam.
+Seed 1 starts with Sword, Bark Shield and Drain Cap. Baseline captures use
+the archived three-gift opening.
 No inventory, health, completion, actor results, palettes or video pixels are
 assigned. Field review uses disclosed normal room loads and hero navigation.
 The baseline mode records the original failures instead of repairing them.
@@ -83,11 +84,18 @@ def source_item_frame(run, rom, abi, item):
 
 def displayed_item(run, rom, abi, item):
     """Read hardware OAM and actual OBJ tile/palette bytes, not menu claims."""
-    expected, pal = source_item_frame(run, rom, abi, item)
+    if isinstance(item, str):
+        frame = rom.defs['F_ICON32_' + item]
+        expected = rom.array('icon32_exact_tiles')[frame * 512:(frame + 1) * 512]
+        pal = rom.array('icon32_exact_pal')[frame * 32:(frame + 1) * 32]
+        size = 2
+    else:
+        expected, pal = source_item_frame(run, rom, abi, item)
+        size = 1
     found = []
     for i in range(128):
         a0, a1, a2 = [Q.r16(run.c, 0x07000000 + i * 8 + off) & 65535 for off in (0, 2, 4)]
-        if a0 & 0x300 == 0x200 or (a0 >> 14) != 0 or (a1 >> 14) != 1:
+        if a0 & 0x300 == 0x200 or (a0 >> 14) != 0 or (a1 >> 14) != size:
             continue
         x, y = a1 & 511, a0 & 255
         if x >= 240 or y >= 160:
@@ -174,6 +182,55 @@ def forest_round_trip(live, rom, abi, out, checks):
     return dict(before=before, after=after)
 
 
+def starter_case(run, rom, abi, out, checks, gifts):
+    inventory = run.snapshot()['inventory']
+    checks.check('direct start grants no random gifts or skills',
+                 not gifts and inventory['skills'] == 0, inventory)
+    pictures = [shot(run, out, 'before-first-pause')]
+    run.tap('START', 60)
+    pictures.append(shot(run, out, 'first-pause'))
+    art = {name: displayed_item(run, rom, abi, name) for name in ('SWORD', 'SHIELD', 'HUBCAP')}
+    checks.check('first pause shows exactly the three starter tools with correct icons and palettes',
+                 run.u8('gMenuStudyCount') == 3 and all(art.values()), art)
+    before = state_digest(run)
+    run.keys([], 16)
+    checks.check('idle first inventory frame preserves actors, ownership and progress', state_digest(run) == before)
+    for _ in range(2):
+        run.tap('RIGHT', 16)
+    for slot, key in enumerate(('A', 'B', 'L')):
+        run.tap(key, 16)
+        eq = run.u8('gPl', run.abi['player_equip'] + slot)
+        checks.check('real ' + key + ' equips the Drain Cap', eq == 7, eq)
+    pictures.append(shot(run, out, 'equipped-cap'))
+    run.tap('R', 60)
+    pictures.append(shot(run, out, 'keys-first-page'))
+    checks.check('Key Items starts with only the two standard counters',
+                 run.u8('gMenuStudyPage') == 1 and run.u8('gMenuStudyCount') == 2)
+    run.tap('R', 120)
+    run.tap('R', 60)
+    checks.check('page cycle returns to the same starter tools',
+                 run.u8('gMenuStudyPage') == 0 and run.u8('gMenuStudyCount') == 3 and
+                 all(displayed_item(run, rom, abi, name) for name in art))
+    pictures.append(shot(run, out, 'items-after-page-cycle'))
+    run.tap('START', 80)
+    checks.check('primary pause closes into healthy Drain play',
+                 run.snapshot()['state'] == 1 and run.snapshot()['area'] == 0 and run.snapshot()['health'][0] > 0)
+    checks.check('Drain resident HUD and UI pixels survive primary pages',
+                 all(v['exact'] for v in resident(run, rom, abi).values()), resident(run, rom, abi))
+    run.tap('START', 60)
+    checks.check('reopening still shows exactly three starter tools',
+                 run.u8('gMenuStudyCount') == 3 and all(displayed_item(run, rom, abi, name) for name in art))
+    pictures.append(shot(run, out, 'reopened-items'))
+    run.tap('START', 80)
+    write(out / 'input-trace.json', run.report_identity() | dict(inputs=run.inputs, draft=gifts))
+    report = dict(rom_sha256=sha(run.bundle / 'bartgame.gba'),
+                  source_commit=(run.bundle / 'source-commit.txt').read_text().strip(),
+                  seed=1, baseline=False, draft=gifts, starter_stamps=art, images=pictures,
+                  checks=checks.rows, complete=all(c['passed'] for c in checks.rows))
+    write(out / 'report.json', report)
+    return report
+
+
 def inventory_case(bundle, out, baseline):
     out.mkdir(parents=True, exist_ok=True)
     checks = Checks()
@@ -184,52 +241,26 @@ def inventory_case(bundle, out, baseline):
     gifts = run.finish_draft((1, 0, 0))
     run.settle(0)
     run.dismiss()
-    checks.check('actual opening draft earned Mitts, Heart Container and Peril Beam', [x['item'] for x in gifts] == [19, 98, 79], gifts)
+    if not baseline:
+        return starter_case(run, rom, abi, out, checks, gifts)
+    checks.check('archived opening draft earned its three original gifts', [x['item'] for x in gifts] == [19, 98, 79], gifts)
     checks.check('Mole Mitts are truly owned before first pause', bool(run.snapshot()['inventory']['owned'][0] & (1 << 19)))
     pictures = [shot(run, out, 'earned-before-first-pause')]
     run.tap('START', 60)
     pictures.append(shot(run, out, 'first-pause'))
     mitts = displayed_item(run, rom, abi, 19)
-    if baseline:
-        checks.check('baseline reproduces earned tool absent from first pause', not mitts)
-    else:
-        checks.check('first pause visibly renders the earned Mitts native pixels and palette', bool(mitts), mitts)
-        checks.check('first pause selects the newly earned tool', run.u8('gMenuStudyItem') == 19, run.u8('gMenuStudyItem'))
-        before = state_digest(run)
-        run.keys([], 16)
-        checks.check('idle first inventory frame preserves actors, ownership and progress', state_digest(run) == before)
-        for slot, key in enumerate(('A', 'B', 'L')):
-            run.tap(key, 16)
-            eq = run.u8('gPl', run.abi['player_equip'] + slot)
-            checks.check('real ' + key + ' equips the newly earned Mitts', eq == abi['eq_mitts'], eq)
-        pictures.append(shot(run, out, 'equipped-mitts'))
+    checks.check('baseline reproduces earned tool absent from first pause', not mitts)
     run.tap('R', 60)
     pictures.append(shot(run, out, 'new-passives'))
     passives = {str(item): displayed_item(run, rom, abi, item) for item in (79, 98)}
-    if baseline:
-        checks.check('baseline reproduces missing newly earned passives', not any(passives.values()), passives)
-        # This is the user's workaround, using actual menu inputs.
-        run.tap('R', 100)
-        run.tap('R', 60)
-        run.keys('SELECT', 4)
-        run.keys([], 80)
-        pictures.append(shot(run, out, 'later-satchel-workaround'))
-        checks.check('baseline later Satchel visibly renders the same owned Mitts', bool(displayed_item(run, rom, abi, 19)))
-    else:
-        for item in (79, 98):
-            checks.check('Keys page visibly renders earned item%d native pixels' % item, bool(passives[str(item)]), passives[str(item)])
-        pictures.append(shot(run, out, 'keys-first-page'))
-        run.tap('R', 120)
-        run.tap('R', 60)
-        checks.check('page cycle returns to Items with Mitts still present', run.u8('gMenuStudyPage') == 0 and bool(displayed_item(run, rom, abi, 19)))
-        pictures.append(shot(run, out, 'items-after-page-cycle'))
-        run.tap('START', 80)
-        checks.check('primary pause closes into healthy Sewer play', run.snapshot()['state'] == 1 and run.snapshot()['area'] == 0 and run.snapshot()['health'][0] > 0)
-        checks.check('Sewer resident HUD and UI pixels survive primary pages', all(v['exact'] for v in resident(run, rom, abi).values()), resident(run, rom, abi))
-        run.tap('START', 60)
-        checks.check('reopening primary inventory does not hide the earned tool', bool(displayed_item(run, rom, abi, 19)))
-        pictures.append(shot(run, out, 'reopened-items'))
-        run.tap('START', 80)
+    checks.check('baseline reproduces missing newly earned passives', not any(passives.values()), passives)
+    # This is the user's workaround, using actual menu inputs.
+    run.tap('R', 100)
+    run.tap('R', 60)
+    run.keys('SELECT', 4)
+    run.keys([], 80)
+    pictures.append(shot(run, out, 'later-satchel-workaround'))
+    checks.check('baseline later Satchel visibly renders the same owned Mitts', bool(displayed_item(run, rom, abi, 19)))
     write(out / 'input-trace.json', run.report_identity() | dict(inputs=run.inputs, draft=gifts))
     report = dict(rom_sha256=sha(Path(bundle) / 'bartgame.gba'), source_commit=(Path(bundle) / 'source-commit.txt').read_text().strip(),
                   seed=1, baseline=baseline, draft=gifts, native_mitts_stamps=mitts, passive_stamps=passives,
@@ -332,7 +363,7 @@ def main():
     report = dict(source_commit=(a.bundle / 'source-commit.txt').read_text().strip(), rom_sha256=sha(a.bundle / 'bartgame.gba'),
                   tool_sha256=sha(Path(__file__)), baseline=a.baseline, sections=sections,
                   complete=all(s['complete'] for s in sections.values()),
-                  fixture_scope='Seeded real opening draft (choices1,0,0), actual menu/equipment inputs and disclosed ordinary loader/hero-position navigation. No health, inventory, completion, palette, terrain or video result writes.')
+                  fixture_scope='Seeded start with actual menu and equipment inputs. Baseline uses draft choices 1, 0, 0. Field captures use room loads and hero positioning. No health, inventory, completion, palette, terrain or video result writes.')
     write(a.out / 'report.json', report)
     return int(not report['complete'])
 

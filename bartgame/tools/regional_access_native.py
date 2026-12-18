@@ -3,9 +3,8 @@
 
 The Forest case walks from the genuine opening through the Drain and an open
 regional border to an ordinary generated entrance. It never assigns position,
-camera, inventory, health, enemies, progression, terrain or pixels. Separate
-survey cases explicitly disclose normal-room-load and hero navigation fixtures;
-they do not qualify as natural exploration or completed event interactions.
+camera, inventory, health, enemies, progression, terrain or pixels. The
+controller observes collision and door locations in RAM to plan its input.
 """
 from collections import deque
 import argparse
@@ -24,6 +23,8 @@ class Access:
         self.r=NativeRun(bundle,out);self.checks=[];self.movie=[]
         abi=ABI(bundle);self.plan_addr=abi.variable('regional_content.c','sPlan')[0]
         self.plan_size=abi.size('RegionalContentPlan');self.plan_fields=abi.members('RegionalContentPlan')
+        scene,fields=abi.variable('handoff_events.c','s')
+        self.site_addr=scene+abi.members(fields)['site']
         self.defs={}
         for line in (Path(bundle)/'assets.h').read_text().splitlines():
             words=line.split()
@@ -36,16 +37,21 @@ class Access:
 
     def line(self,x,y,limit=800):
         r=self.r
+        start=r.snapshot()['actor']
+        across=abs(x-start['x'])>=abs(y-start['y'])
         for _ in range(limit):
             v=r.snapshot();p=v['actor'];dx=x-p['x'];dy=y-p['y']
             if v['health'][0]<=0 or v['text'] or v['state']!=r.abi['enum_play']:return False
             if abs(dx)<=2 and abs(dy)<=2:return True
-            horizontal=abs(dx)>2;d=dx if horizontal else dy
+            # A hit can knock Bloom out of the planned corridor. Correct
+            # this crosswise drift before continuing the straight segment.
+            horizontal=(abs(dy)<=2 if across else abs(dx)>2)
+            d=dx if horizontal else dy
             key=('RIGHT' if d>0 else 'LEFT') if horizontal else ('DOWN' if d>0 else 'UP')
             n=min(5,max(1,int((abs(d)-1)/max(1,p['speed']/256))))
             before=(p['x'],p['y']);self.movie.extend(r.keys(key,n,record=True))
             after=r.snapshot()['actor']
-            if (after['x'],after['y'])==before:return False
+            if (after['x'],after['y'])==before and not after['state']:return False
         return False
 
     def walk(self,x,y):
@@ -100,18 +106,20 @@ class Access:
         if not sides:raise RuntimeError('review seed has no open ordinary border')
         # Prefer an unsealed ordinary event rather than a paired pocket. The
         # choice reads actual seeded metadata from this frozen ELF's DWARF.
+        delta=(-a['forest_width'],1,a['forest_width'],-1)
         def plan(side):
-            target=cell+(-5,1,5,-1)[side];p=self.plan_addr+target*self.plan_size
+            target=cell+delta[side];p=self.plan_addr+target*self.plan_size
             return {name:P.r8(r.c,p+offset) for name,offset in self.plan_fields.items()}
         viable=[side for side in sides if plan(side)['fusion_color']!=1 and plan(side)['event_kind']!=24]
         if not viable:raise RuntimeError('review seed has no directly open ordinary event')
         side=viable[-1];x,y,key=C.door_inside(side)
+        self.expected_site=plan(side)['interior_site']
         self.check('natural dry path to original border',self.walk(x,y),r.snapshot())
         for _ in range(260):
             r.keys(key,1)
             if r.snapshot()['state']==a['enum_transition']:break
         r.settle(a['enum_forest']);r.dismiss();r.keys([],3)
-        self.check('natural original border reaches adjacent regional room',r.snapshot()['cell']==cell+(-5,1,5,-1)[side],r.snapshot())
+        self.check('natural original border reaches adjacent regional room',r.snapshot()['cell']==cell+delta[side],r.snapshot())
 
     def map_check(self,name):
         r=self.r;a=r.abi;before=r.snapshot();r.tap('START',10);r.tap('SELECT',10);r.tap('R',80);r.tap('A',80);r.keys([],5)
@@ -136,7 +144,11 @@ class Access:
             if v['area']==r.abi['enum_handoff'] and v['state']==r.abi['enum_play']:break
             if v['text']:r.dismiss()
             else:r.keys([],1)
-        after=r.snapshot();self.check('actual A doorway enters regional interior',after['area']==r.abi['enum_handoff'],dict(before=before,after=after));r.image('forest-interior')
+        after=r.snapshot();site=P.r8(r.c,self.site_addr)
+        self.check('actual A doorway enters regional interior',
+                   after['area']==r.abi['enum_handoff'] and site==self.expected_site,
+                   dict(before=before,after=after,site=site,expected=self.expected_site))
+        r.image('forest-interior')
         if after['area']!=r.abi['enum_handoff']:return False
         # The ordinary room arrival is already at the interior's bottom exit.
         # Walk out and observe the saved physical origin, never request a load.
@@ -151,7 +163,11 @@ class Access:
             r.keys('UP',1)
             if r.snapshot()['state']!=r.abi['enum_play']:break
         r.settle(r.abi['enum_handoff']);r.dismiss();r.keys([],3)
-        self.check('walking north through pictured doorway enters the same interior',r.snapshot()['area']==r.abi['enum_handoff'],r.snapshot());r.image('forest-interior-walk-entry')
+        returned_site=P.r8(r.c,self.site_addr)
+        self.check('walking north through pictured doorway enters the same interior',
+                   r.snapshot()['area']==r.abi['enum_handoff'] and site==returned_site==self.expected_site,
+                   dict(after=r.snapshot(),site=returned_site,expected=self.expected_site))
+        r.image('forest-interior-walk-entry')
         return True
 
     def report(self):

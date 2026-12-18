@@ -873,11 +873,15 @@ static void state_fall(void) {
         a->y = gPl.safe_y << 16;
         a->state = PS_NORMAL;
         a->iframes = 20;
-        gPl.hp -= 2;
+        /* Apply defenses and spend a life-saving fairy on the safe tile.
+           Do not run the ordinary impact knockback after a fall. */
+        int damage = legacy_player_incoming_damage(handoff_incoming_damage(2));
+        gPl.hp -= damage;
         if (gPl.hp <= 0) {
             gPl.hp = 0;
             a->state = PS_DEAD;
             a->timer = 0;
+            gPl.dead_timer = 0;
         }
     }
 }
@@ -964,8 +968,9 @@ bool8 player_shoot(void) {
     static const s8 origin[4][2]={{5,-4},{9,2},{3,7},{-9,2}};
     int px = PX(a->x)+origin[a->facing][0];
     int py = PX(a->y)+origin[a->facing][1];
+    if (!proj_spawn(PJ_ARROW, px, py, facing_to_dir(a->facing), Q8(3.0), handoff_outgoing_damage(2), TRUE))
+        return FALSE;
     gPl.arrows--;
-    proj_spawn(PJ_ARROW, px, py, facing_to_dir(a->facing), Q8(3.0), 2, TRUE);
     sfx_play(SFX_SPIT);
     return TRUE;
 }
@@ -1358,7 +1363,11 @@ static void draw_canopy_visibility(Actor* a) {
 
 void player_draw(void) {
     Actor* a = gPlayer;
-    if(cream_runtime_draw_player())return;
+    /* Tiny Bloom keeps the normal reach and hit clock. Reuse the exact
+       attack layer in front of the small body, including wall attacks. */
+    if(legacy_player_minish()) {
+        if(a->state==PS_ATTACK || is_wall_attack(a->state))draw_action(a,FALSE);
+    } else if(cream_runtime_draw_player())return;
     if(legacy_player_draw_override()) return;
     int frame;
     int f = a->facing;

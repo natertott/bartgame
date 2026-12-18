@@ -1,31 +1,64 @@
 # Run completion and Continue
 
-An unfinished expedition can be saved deliberately at the Drain cabinet. From its index press Start and select **Save expedition**. Continue restores that expedition in the Drain.
+At the Drain Trophy Case, open the index with A. Press Start and select
+**Save expedition** to save an unfinished run. Death, a change to the run
+settings, and defeating the Heart also save progress. Continue wakes
+Bloom in the Drain with the saved world and gear.
 
-A victory retires the active run immediately, before the victory screen.
-The next title visit or cold boot offers New Game and Options, and starting
-play generates a new forest with the normal starting inventory. Victory-screen
-statistics remain available until the player leaves that screen.
+With an expedition saved, selecting **New Game** opens a confirmation with
+**Cancel** selected. B also cancels. Starting a replacement leaves the
+previous checkpoint in place until the new expedition saves or wins.
 
-Continue accepts only a valid, unfinished run. Old version1/version2 saves
-whose goal cell has `CF_CLEARED` are rejected too, so the previous dead-Heart
-softlock does not survive upgrading the ROM. That flag is checked only on the
-goal cell; clearing another room never invalidates an unfinished run. The
-stored goal index is checked before accessing its cell. A post-Heart death
-or other save attempt cannot recreate a completed run record.
+## The Heart and the Grail
 
-The run record's existing version, size and checksum are unchanged. Retiring
-it clears only its eight-byte header. The independent discovery journal and
-appearance preferences remain intact across victories and new runs.
+The final hit marks the goal cleared and saves the pending Grail before
+the death animation starts. If Bloom leaves the clearing during the animation,
+the next visit places the Grail at the center. A death or settings change
+before pickup saves that pending state. Continue reminds the player where
+to collect the prize.
 
-Collecting the Grail after defeating the Heart ends the run. If Bloom leaves
-the clearing before collecting it, the Grail is waiting when he returns.
-The goal's cleared flag also identifies old post-Heart records without the
-transient Grail, which could not previously finish after loading. Those records
-begin a fresh run instead of offering an empty completed world.
+Only collecting the Grail awards this victory. The summit and Earth Element
+remain separate routes. All three endings record the result and retire the
+checkpoint before the victory screen. The next warm or cold title offers
+New Game and Options. Victories preserve statistics on the results screen,
+the independent discovery journal, the trophy profile and appearance settings.
 
-`tools/victory_save_review.py` exercises actual sword combat, leaving and
-revisiting the clearing, Grail collection, title return, cold boot, fresh
-generation, profile retention and saved-record
-admission. `tools/save_probe.py` separately verifies existing unfinished-run
-migration and continue behavior. Release notes bind the final build and results.
+## Compatibility and recovery
+
+The base layout and checksum are unchanged. Versions 1 and 2 migrate the
+earlier 5×5 map into the current 4×4 layout using the saved seed and earned
+milestones. Version 3 stores an ordinary compact map. An older checkpoint
+with a cleared goal is still treated as retired. Version 4 explicitly marks
+a pending Grail and requires a cleared goal. Only the goal cell counts.
+The reader bounds-checks the saved entry and goal before accessing cells.
+
+The primary base occupies SRAM at `0x0000` with a second copy at `0x1000`.
+Both extended inventory and region records, at `0x4000` and `0x5000`, carry
+the base checksum. A save stages the next extension in the inactive slot,
+publishes the inactive base and then its twin, and finally mirrors the
+extension. Each write publishes its signature last. Until the new record
+is complete, the existing checkpoint retains a matching extension. Winning
+invalidates both base headers and both extension headers.
+
+If the primary base fails validation, Continue accepts the backup only
+with a matching extension and region seed. If one extension is damaged the
+other can restore all the gear. When only the primary base survives, its
+core world and inventory can still be loaded, but damaged optional data
+must be rebuilt. Continue warns the player about recovery. Rebuilding the
+optional state preserves the saved run count.
+
+## Regression checks
+
+- `tools/victory_save_review.py` runs the real sword fight and Grail pickup
+  in mGBA. It exercises room re-entry, pending saves after death and at
+  the Trophy Case, cold Continue, victory retirement, replacement confirmation,
+  compact and legacy save admission, and simulated interrupted writes.
+  The test uses a prepared player position, protection, healing, a room
+  transition and isolated emulator saves.
+- `tools/save_probe.py` checks migration against a separately generated
+  compact map and tests unclaimed trial rewards, pocket flags and corruption.
+- `tools/run_extension_host_review.py` checks serialization, validation,
+  interrupted publication and profile isolation using private host memory.
+
+The interrupted-write tests use synthetic byte sequences. They do not
+measure power failures on a physical cartridge.

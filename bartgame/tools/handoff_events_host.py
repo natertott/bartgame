@@ -64,10 +64,18 @@ void journal_note_gold_half(int id){(void)id;}
 static char fixtureText[320];
 extern char* strstr(const char* haystack,const char* needle);
 void textbox_open(const char*p){snprintf(fixtureText,sizeof(fixtureText),"%s",p);}
+static int traderDone;
+bool8 card_traders_completed(int trader){return traderDone==trader;}
+void trading_cards_new_run(void){}
 void trading_card_reward(int source,int area,int cell){(void)source;(void)area;(void)cell;}
 int cell_x(int cell){return cell%MAZE_W;}
 int cell_y(int cell){return cell/MAZE_W;}
 void legacy_item_grant(int id,int amount){if(id>0&&id<LI_COUNT&&amount)owned[id]=1;}
+static const int retired[] = {
+ LI_BOTTLE_BUTTER, LI_BOTTLE_BLUE_POTION, LI_SKILL_DASH_ATTACK, LI_SKILL_PERIL_BEAM,
+ LI_SHELLS30, LI_QST_DOGFOOD, LI_QST_MUSHROOM, LI_PIE, LI_UNUSED_SWORD,
+ LI_ORB_GREEN, LI_ORB_BLUE, LI_ORB_RED
+};
 int main(void){
  int i,j,tests=0,seen[LI_COUNT+4]={0};
  for(i=0;i<HANDOFF_PUZZLE_COUNT;i++){assert(handoff_puzzle_verify(handoff_puzzle(i)));tests++;}
@@ -77,34 +85,124 @@ int main(void){
   p=*handoff_puzzle(i);p.entry=p.blocks[0];assert(!handoff_puzzle_verify(&p));tests+=2;
  }
  handoff_init();owned[LI_SKILL_SWORD_BEAM]=1;
- for(i=0;i<20;i++){assert(handoff_apply_item_effect(sFoodItems[i],1));assert(FOOD(i));assert(!eligible(sFoodItems[i]));tests+=3;}
+ /* An old run can have all eight effect bits set. No archived effect
+    may survive reload, alter damage or be granted again. */
+ const u32 retired_effects=(7u<<3)|(15u<<13)|(1u<<18);
+ const u32 active_effects=((1u<<HF_COUNT)-1)&~retired_effects;
+ for(i=0;i<ARRAY_COUNT(retired);i++){
+  assert(!eligible(retired[i])&&!handoff_apply_item_effect(retired[i],1));
+  assert(!gHandoffState.food_mask);tests+=2;
+ }
+ assert(!handoff_apply_item_effect(LI_NONE,1));tests++;
+ for(i=0;i<ARRAY_COUNT(sFoodItems);i++){
+  if(retired_effects&(1u<<i)){assert(sFoodItems[i]==LI_NONE);tests++;continue;}
+  assert(handoff_apply_item_effect(sFoodItems[i],1));assert(FOOD(i));assert(!eligible(sFoodItems[i]));tests+=3;
+ }
+ assert(gHandoffState.food_mask==(active_effects&~(1u<<HF_FLEET)));tests++;
+ gHandoffState.food_mask=(1u<<HF_COUNT)-1;
+ restore_rewards();assert(gHandoffState.food_mask==active_effects);tests++;
+ assert(handoff_outgoing_damage(4)==5&&handoff_beam_any_health());tests++;
+ assert(!handoff_drop_bias(3));tests++;
  assert(handoff_outgoing_damage(0)==0);assert(handoff_incoming_damage(0)==0);
  assert(handoff_player_knockback(256)==0);assert(handoff_walk_speed(256)==384);
  assert(handoff_immunities()==7);assert(handoff_shop_price(999)==50);tests+=6;
+ handoff_init();gHandoffState.food_mask=retired_effects;
+ assert(!handoff_drop_bias(3)&&handoff_player_knockback(256)==256&&handoff_outgoing_damage(4)==4);tests++;
+ restore_rewards();assert(!gHandoffState.food_mask);tests++;
+ assert(handoff_apply_item_effect(LI_BOTTLE_PICOLYTE_WHITE,1)&&handoff_drop_bias(3));tests++;
  handoff_init();handoff_apply_item_effect(LI_CHARM_NAYRU,1);handoff_apply_item_effect(LI_CHARM_FARORE,1);handoff_apply_item_effect(LI_CHARM_DIN,1);
  assert(handoff_incoming_damage(24)==3);assert(handoff_outgoing_damage(4)==12);tests+=2;
- handoff_apply_item_effect(LI_SHELLS,1);assert(handoff_incoming_damage(100)==0);assert(s.invulnerable==180);tests+=2;
+ assert(!handoff_apply_item_effect(LI_SHELLS,1)&&!s.invulnerable);tests++;
+ give(HANDOFF_FLEET);assert(handoff_incoming_damage(100)==0);assert(s.invulnerable==120);tests+=2;
  handoff_init();for(i=0;i<LI_COUNT;i++)owned[i]=0;
  rng_seed(&s.rng,12345);
  for(i=0;i<1000;i++){
-  gHandoffState.draft_round=i%3;roll_draft();
-  for(j=0;j<3;j++){assert(gHandoffState.draft[j]);assert(eligible(gHandoffState.draft[j]));}
-  assert(gHandoffState.draft[0]!=gHandoffState.draft[1]&&gHandoffState.draft[0]!=gHandoffState.draft[2]&&gHandoffState.draft[1]!=gHandoffState.draft[2]);tests+=7;
+  handoff_new_run(i);
+  assert(gHandoffState.draft_state==HDRAFT_DONE);
+  assert(gHandoffState.draft_round==0);
+  for(j=0;j<ARRAY_COUNT(gHandoffState.stock);j++)assert(!withdrawn_reward(gHandoffState.stock[j]));
+  for(j=0;j<3;j++)assert(gHandoffState.draft[j]==0);
+  tests+=5;
  }
  owned[LI_BOTTLE1]=owned[LI_RED_SWORD]=owned[LI_BLUE_SWORD]=1;
  for(i=0;i<10000;i++){
   int item=reward_pick(127,i%3,hash32(i,seed));assert(eligible(item));seen[item<LI_COUNT?item:LI_COUNT+item-HANDOFF_GOLD_FLOW]++;
  }
  for(i=0;i<ARRAY_COUNT(sRewards);i++){
-  const Reward*r=&sRewards[i];if(eligible(r->item)&&!(r->cat==LCAT_SKILL&&r->item>=LI_SKILL_FAST_SPIN))assert(seen[r->item<LI_COUNT?r->item:LI_COUNT+r->item-HANDOFF_GOLD_FLOW]);
+  const Reward*r=&sRewards[i];assert(!withdrawn_reward(r->item));
+  if(eligible(r->item)&&!(r->cat==LCAT_SKILL&&r->item>=LI_SKILL_FAST_SPIN))assert(seen[r->item<LI_COUNT?r->item:LI_COUNT+r->item-HANDOFF_GOLD_FLOW]);
  }
  plan_fixture();gGame.seed=1;gGame.state=GS_PLAY;gGame.area=AREA_FOREST;gPlayer=&gActors[0];
+ /* A region's Astrolabe operates only its own markers. A map alone,
+    a raw Compass bit and a completed trader must not reveal one. */
+ handoff_init();
+ {
+  RegionalContentPlan* cream=&fixturePlan[RC_FIELD_STRIDE+8];
+  int previous=cream->fusion_color;
+  cream->fusion_color=0;
+  owned[LI_COMPASS]=1;
+  gPl.items2=ITEM2_MAP;
+  gLegacyInventory.region_tools[AREA_TOOL_MAP]=1;
+  assert(!handoff_map_mark(AREA_FOREST,8)&&!handoff_map_mark(AREA_CREAM,8));tests++;
+  gPl.items2|=ITEM2_ASTROLABE;
+  assert(handoff_map_mark(AREA_FOREST,8)==1&&!handoff_map_mark(AREA_CREAM,8));tests++;
+  gPl.items2=0;gLegacyInventory.region_tools[AREA_TOOL_ASTROLABE]=1;
+  assert(!handoff_map_mark(AREA_FOREST,8)&&handoff_map_mark(AREA_CREAM,8)==1);tests++;
+  traderDone=CARD_TRADER_GREEN;
+  assert(!handoff_map_mark(AREA_CREAM,8));tests++;
+  traderDone=0;
+  cream->fusion_color=previous;
+  owned[LI_COMPASS]=0;
+  gLegacyInventory.region_tools[AREA_TOOL_MAP]=gLegacyInventory.region_tools[AREA_TOOL_ASTROLABE]=0;
+ }
  handoff_init();gHandoffState.contract_step=0;reachBatches=0;contract_next();assert(reachBatches==1);tests++;
  assert(gHandoffState.contract_kind==HC_EVENT&&gHandoffState.contract_target>=82&&gHandoffState.contract_target<128);tests++;
  {RegionalContentPlan p;assert(decode_site(gHandoffState.contract_target,&p)&&regional_content_reachable(p.area,p.cell));tests++;}
  handoff_init();gHandoffState.contract_step=1;contract_next();assert(gHandoffState.contract_kind==HC_WAVE);assert(gHandoffState.contract_target==34||gHandoffState.contract_target==59);tests+=2;
  handoff_init();gRegionalDiscovery[8].cache=(Spot){5,5};gRegionalDiscovery[8].marks=RC_MARK_CACHE;gRegionalDiscovery[6].cache=(Spot){9,9};gRegionalDiscovery[6].marks=RC_MARK_CACHE;
  gHandoffState.contract_step=2;contract_next();assert(gHandoffState.contract_kind==HC_ITEM&&gHandoffState.contract_target==38);tests++;
+ /* Resume a pre-retirement cache in its existing room. The original seed
+    must yield the same live replacement on every reload. */
+ {
+  int live=gHandoffState.contract_item;
+  assert(eligible(live)&&!eligible(LI_OCARINA)&&!eligible(LI_KINSTONE_RED));tests++;
+  for(i=0;i<ARRAY_COUNT(retired);i++){
+   gHandoffState.contract_item=gHandoffState.inn_reward=gHandoffState.stock[3]=retired[i];
+   gHandoffState.food_mask=retired_effects|(1u<<HF_FLEET);
+   handoff_resume_regional(FALSE);
+   assert(gHandoffState.contract_item==live&&gHandoffState.contract_target==38);
+   assert(gHandoffState.inn_reward==LI_RUPEE50&&eligible(gHandoffState.stock[3]));
+   assert(gHandoffState.food_mask==(1u<<HF_FLEET));tests+=3;
+  }
+  /* Maps and Astrolabes are available at their own regional chests.
+     An old generic promise must resolve to a live, region-neutral prize. */
+  for(i=0;i<2;i++){
+   int id=i?LI_COMPASS:LI_MAP;
+   assert(!eligible(id)&&withdrawn_reward(id));tests++;
+   gHandoffState.stock[5]=gHandoffState.contract_item=gHandoffState.inn_reward=id;
+   gHandoffState.prices[5]=450;
+   handoff_resume_regional(FALSE);
+   int item=gHandoffState.stock[5];
+   assert(eligible(item)&&!withdrawn_reward(item)&&gHandoffState.prices[5]==450);tests++;
+   assert(gHandoffState.contract_item==live&&gHandoffState.contract_target==38);tests++;
+   assert(gHandoffState.inn_reward==LI_RUPEE50);tests++;
+   handoff_resume_regional(FALSE);
+   assert(gHandoffState.stock[5]==item);tests++;
+  }
+  gHandoffState.contract_item=gHandoffState.inn_reward=LI_OCARINA;
+  gHandoffState.stock[1]=LI_BOMBS30;gHandoffState.stock[3]=LI_SHELLS;
+  gHandoffState.stock[4]=LI_RED_SWORD;
+  handoff_resume_regional(FALSE);
+  assert(gHandoffState.contract_item==live&&gHandoffState.contract_target==38&&gHandoffState.contract_step==2);
+  assert(gHandoffState.stock[1]==LI_BOMBS5&&eligible(gHandoffState.stock[3])&&gHandoffState.stock[4]==LI_RED_SWORD);
+  assert(gHandoffState.inn_reward==LI_RUPEE50&&handoff_claim_inn_reward()&&owned[LI_RUPEE50]&&!handoff_claim_inn_reward());tests+=3;
+  gHandoffState.contract_item=HANDOFF_GOLD_LEFT;gHandoffState.inn_reward=HANDOFF_FLEET;
+  handoff_resume_regional(FALSE);
+  assert(gHandoffState.contract_item==HANDOFF_GOLD_LEFT&&gHandoffState.inn_reward==HANDOFF_FLEET);tests++;
+  gHandoffState.contract_item=LI_OCARINA;handoff_resume_regional(FALSE);
+  handoff_notify(HN_ITEM,AREA_FOREST,6,live);
+  assert(gHandoffState.contract_step==3&&owned[LI_WIND_ELEMENT]);tests++;
+ }
  gRegionalDiscovery[6].cache=(Spot){0,0};gHandoffState.contract_step=2;contract_next();assert(gHandoffState.contract_kind==HC_WAVE);tests++;
  handoff_init();for(i=0;i<3;i++){gWorld.key_cell[i]=i;gWorld.cells[i].flags=0;gWorld.myst_flags[i]=0;}
  gHandoffState.contract_step=3;contract_next();assert(!gHandoffState.contract_state&&!gHandoffState.contract_target);tests++;
@@ -134,6 +232,17 @@ int main(void){
   assert(gPl.gilt==(i==0?999:i==1?949:i==2?899:799));assert(gPl.hp==(i<2?64:32));
   assert(i==3?!FOOD(HF_WALK_SPEED):FOOD(HF_WALK_SPEED));tests+=4;
  }
+ /* At the highest stake, a failed quest without a food blessing must
+    neither impose a curse nor consume unrelated upgrades. */
+ handoff_init();gPl.hp=64;gPl.gilt=999;
+ gHandoffState.food_mask=(1u<<HF_FLEET)|(1u<<HF_SWORD_EDGE)|(1u<<HF_BEAM_ANY);
+ gHandoffState.quest.state=2;gHandoffState.quest.stake=3;gHandoffState.quest.kind=HQ_POT;
+ quest_guidance(&gHandoffState.quest,FALSE);
+ assert(strstr(fixtureText,"if you have one")&&!strstr(fixtureText,"curse"));tests++;
+ quest_fail();
+ assert(gPl.gilt==799&&gPl.hp==32&&gHandoffState.quest.state==4);
+ assert(gHandoffState.food_mask==((1u<<HF_FLEET)|(1u<<HF_SWORD_EDGE)|(1u<<HF_BEAM_ANY)));
+ assert(!strstr(fixtureText,"curse"));tests+=3;
  handoff_init();gHandoffState.entitlement_mode=1;
  assert(!handoff_event_unlocked(HS_POTS));assert(!handoff_event_unlocked(HS_FAIRY));assert(!handoff_region_unlocked(AREA_CREAM));assert(handoff_difficulty_cap()==3);tests+=4;
  gHandoffState.score=500;assert(handoff_event_unlocked(HS_POTS));assert(handoff_region_unlocked(AREA_CREAM));assert(!handoff_event_unlocked(HS_BOSS));tests+=3;
@@ -149,7 +258,7 @@ int main(void){
  gHandoffState.score=500;assert(!entitlement_would_strand_cream());gHandoffState.score=0;gHandoffState.quest.state=3;tests++;
  gHandoffState.contract_state=1;gHandoffState.contract_target=59;assert(entitlement_would_strand_cream());gHandoffState.contract_target=34;assert(!entitlement_would_strand_cream());tests+=2;
  for(i=0;i<13;i++){int total=0;for(j=0;j<6;j++)total+=sTierWeights[i][j];assert(total==100);tests++;}
- printf("{\"passed\":%d,\"pool_boards\":1528,\"corrupt_boards_rejected\":2000,\"draft_seeds\":1000,\"reward_draws\":10000,\"HandoffState_bytes\":%u}\n",tests,(unsigned)sizeof(HandoffState));return 0;
+ printf("{\"passed\":%d,\"pool_boards\":1528,\"corrupt_boards_rejected\":2000,\"gift_free_seeds\":1000,\"reward_draws\":10000,\"HandoffState_bytes\":%u}\n",tests,(unsigned)sizeof(HandoffState));return 0;
 }
 '''
 def main():
@@ -165,7 +274,7 @@ def main():
   result=json.loads(raw)
   result['method']=__doc__
   result['scope']='Actual C event/economy/puzzle and adaptive-chain functions with explicit admitted-graph, actor-spawn and UI spies. Native movement, collision, pixels and timing require the separate mGBA tests.'
-  result['source_sha256']={n:hashlib.sha256((GAME/n).read_bytes()).hexdigest() for n in ('src/handoff_events.c','src/handoff_field.inc','src/handoff_events.h','src/legacy_items_metadata.inc')}
+  result['source_sha256']={n:hashlib.sha256((GAME/n).read_bytes()).hexdigest() for n in ('src/handoff_events.c','src/handoff_field.inc','src/handoff_events.h','src/legacy_items_metadata.inc','src/area_tools.h','src/legacy_items.h')}
   result['tool_sha256']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
   out=json.dumps(result,indent=2)+'\n'
   print(out,end='')

@@ -137,20 +137,14 @@ def capture_basic(review, recorder):
     review.w32(c, P.sym('gSeedOverride'), CAPTURE_SEED)
     review.fixtures.append(dict(kind='title run seed', seed=CAPTURE_SEED))
     review.press(c, 'START', 2, 12)
-    for _ in range(200):
-        if review.mode(c) == 1:
-            break
-        if review.value(c, 'gTbActive'):
-            review.press(c, 'A', 2, 14)
-        else:
-            P.run(c, 8)
-    if review.mode(c) != 1:
-        raise AssertionError('The title input did not reach the starting gifts')
-    P.run(c, 38)
-    review.shot(c, '03-starting-gift')
-    review.press(c, 'DOWN', 2, 44)
-    review.press(c, 'UP', 2, 44)
-    recorder.clip(c, 'draft', 'Choose a tool, a supply and a skill', 115)
+    review.settle(c, DRAIN)
+    review.normal(c)
+    review.press(c, 'START', 2, 38)
+    review.shot(c, '03-starting-gear')
+    review.press(c, 'RIGHT', 2, 44)
+    review.press(c, 'LEFT', 2, 44)
+    recorder.clip(c, 'gear', 'Start with a sword, shield and Drain Cap', 115)
+    review.press(c, 'START', 2, 18)
     review.settle(c, DRAIN)
 
     review.walk(c, 248, 270)
@@ -351,7 +345,7 @@ def capture_cream(review, recorder, bundle, work):
 
 def compile_trailer(recorder, output):
     pieces = []
-    order = ('title', 'draft', 'drain', 'forest', 'battle', 'heart', 'climb', 'fall', 'drop', 'atlas',
+    order = ('title', 'gear', 'drain', 'forest', 'battle', 'heart', 'climb', 'fall', 'drop', 'atlas',
              'trophy', 'cards', 'trade', 'summit')
     for name in order:
         clip = recorder.scenes[name]
@@ -385,7 +379,7 @@ def compile_trailer(recorder, output):
 
 def make_overview(gallery):
     selected = [
-        ('01-title', 'Title screen'), ('03-starting-gift', 'Starting gifts'),
+        ('01-title', 'Title screen'), ('03-starting-gear', 'Starting gear'),
         ('04-drain-wizard', 'The Drain Wizard'), ('05-trophy-case', 'Trophy Case'),
         ('07-forest-entry', 'The Blighted Forest'), ('20-forest-heart', 'The Blight Heart'),
         ('09-field-inventory', 'Equipment'), ('10-regional-map', 'Regional atlas'),

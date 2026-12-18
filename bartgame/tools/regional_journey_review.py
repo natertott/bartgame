@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise real regional quests and the four-objective Earth victory in mGBA.
 
-The normal ROM and its exact committed ABI are used. Opening gifts, NPC
+The normal ROM and its exact committed ABI are used. Introductory dialogue, NPC
 acceptance, quest actions, enemy damage, objectives and the Earth pickup use
 real input. No inventory, health, enemy, completion, gate or terrain is assigned.
 Hero position/facing are disclosed navigation fixtures. The isolated quest
@@ -97,6 +97,9 @@ def extra_abi(bundle,out,headers):
         expressions['r_'+f]='offsetof(__typeof__(r),'+f+')'
     for f in ('clock','clean','count','site','kind','board_x','board_y','phase','quota','switch_mask','goal_spawned'):
         expressions['s_'+f]='offsetof(__typeof__(s),'+f+')'
+    if 'watch_grace' in (out/'handoff_events.c').read_text():
+        for f in ('icons','warning','watch_turn','watch_grace'):
+            expressions['r_'+f]='offsetof(__typeof__(r),'+f+')'
     unit=out/'handoff-observe.c'
     unit.write_text((out/'handoff_events.c').read_text()+'\n#include <stddef.h>\n'
         +'__attribute__((used,section(".qa_offsets"))) const unsigned qa_extra[]={\n'
@@ -198,7 +201,7 @@ class Journey:
         self.run.dismiss();self.run.keys([],3)
         self.initial=self.run.snapshot();actual=P.r32(self.c,P.sym('gGame')+self.run.abi['game_seed'])
         if seed==0 or actual!=seed:raise RuntimeError(('native title seed differs from requested positive seed',seed,actual))
-        self.check('three opening gifts chosen with real input',self.initial['draft']['state']==2,self.initial)
+        self.check('ready to explore after the introduction',self.run.opening_ready(self.initial),self.initial)
         return self.initial
 
     def modal(self):
@@ -582,15 +585,23 @@ class Journey:
         def safe_feet(x,y):
             if any(blocked(xx,yy) for xx in (x-5,x+4) for yy in (y-8,y-1)):return False
             return self.tile_type(x//16,(y-4)//16) in (0,12,15,19,20,25)
-        def watched(x,y,clock):
+        # Route around each full warning tile, including oblique rays.
+        # The planner does not rely on the brief grace at a change of face.
+        masks=[set() for _ in range(4)]
+        gx,gy=v['spots']['npc']
+        for turn,mask in enumerate(masks):
             for i,(wx,wy) in enumerate(watchers):
-                face=(clock//120+i)&3;dx,dy=x-wx,y-wy;vx,vy=((0,-1),(1,0),(0,1),(-1,0))[face]
-                forward=dx*vx+dy*vy;side=dx*vy-dy*vx
-                if forward<4 or forward>76 or abs(side)>forward//2+6:continue
-                n=max(abs(dx),abs(dy))//8+1
-                if all(not blocked(wx+int(dx*j/n),wy+int(dy*j/n)) for j in range(1,n)):return True
-            return False
-        def heuristic(x,y):return (max(0,abs(x-goal[0])-15)+max(0,abs(y-goal[1])-15))//5
+                vx,vy=((0,-1),(1,0),(0,1),(-1,0))[(turn+i)&3]
+                for d in range(1,6):
+                    for lateral in range(-(d//2),d//2+1):
+                        dx,dy=d*vx+lateral*vy,d*vy-lateral*vx
+                        tx,ty=wx//16+dx,wy//16+dy
+                        if (tx,ty)==(goal[0]//16,goal[1]//16) or max(abs(tx-gx),abs(ty-gy))<=2:continue
+                        if all(not blocked(wx+int(dx*8*j/d),wy-6+int(dy*8*j/d)) for j in range(1,2*d+1)):
+                            mask.add((tx,ty))
+        def watched(x,y,clock):
+            return (x//16,(y-4)//16) in masks[clock//120]
+        def heuristic(x,y):return (max(0,abs(x-goal[0])-15)+max(0,abs(y-goal[1])-15))//6
         clock=P.r32(self.c,self.s_addr+self.extra['s_clock']);phase=clock%480
         initial=(start[0],start[1],phase);front=[(heuristic(*start),0,initial)];best={initial:0};prev={initial:None};end=None
         actions=(('UP',0,-1),('RIGHT',1,0),('DOWN',0,1),('LEFT',-1,0),(None,0,0))
@@ -602,9 +613,9 @@ class Journey:
             if abs(x-goal[0])<=15 and abs(y-goal[1])<=15:end=state;break
             if cost>=limit:continue
             for key,dx,dy in actions:
-                nx,ny=x+dx*5,y+dy*5;nt=(t+4)%480
+                nx,ny=x+dx*6,y+dy*6;nt=(t+4)%480
                 if not safe_feet(nx,ny):continue
-                if any(watched(int(x+dx*1.25*k),int(y+dy*1.25*k),(t+k)%480) for k in range(1,5)):continue
+                if any(watched(int(x+dx*1.5*k),int(y+dy*1.5*k),(t+k)%480) for k in range(1,5)):continue
                 nxt=(nx,ny,nt);nc=cost+1
                 if nc>=best.get(nxt,1<<30):continue
                 best[nxt]=nc;prev[nxt]=(state,key);heapq.heappush(front,(nc+heuristic(nx,ny),nc,nxt))
@@ -614,7 +625,7 @@ class Journey:
             old,key=prev[state];route.append(key);state=old
         route.reverse();walk_trace=[]
         for key in route:
-            old=self.run.snapshot()['actor'];dx,dy={'UP':(0,-5),'DOWN':(0,5),'LEFT':(-5,0),'RIGHT':(5,0),None:(0,0)}[key]
+            old=self.run.snapshot()['actor'];dx,dy={'UP':(0,-6),'DOWN':(0,6),'LEFT':(-6,0),'RIGHT':(6,0),None:(0,0)}[key]
             self.movie.extend(self.run.keys([] if key is None else key,4,record=True))
             walk_trace.append(self.run.snapshot())
             if self.quest()['state']!=2:break
@@ -656,7 +667,7 @@ class Journey:
         for i,value in enumerate(saved):P.w8(c,0x0e000000+i,value)
         self.run.fixtures.append(dict(kind='cold Continue restores exact genuine SRAM bytes',bytes=len(saved),sha256=hashlib.sha256(saved).hexdigest()))
         self.run.c=c;P.run_to_title(c,45,self.run.keys);self.run.tap('START',6);self.run.settle(0);self.run.dismiss();self.wait_normal()
-        after=self.run.snapshot();self.check('active cross-region courier survives actual save and cold Continue' if q['kind']==6 else 'pending chain survives actual save and cold Continue',self.quest()==q and before['inventory']==after['inventory'] and after['starting_draft']==0 and after['draft']['state']==2,dict(before=before,after=after,quest_before=q,quest_after=self.quest(),sram_sha256=hashlib.sha256(saved).hexdigest()))
+        after=self.run.snapshot();self.check('active cross-region courier survives actual save and cold Continue' if q['kind']==6 else 'pending chain survives actual save and cold Continue',self.quest()==q and before['inventory']==after['inventory'] and self.run.opening_ready(after),dict(before=before,after=after,quest_before=q,quest_after=self.quest(),sram_sha256=hashlib.sha256(saved).hexdigest()))
         self.run.image('courier-cold-continue')
 
     def tiles(self,kind,overlay=False):
@@ -839,11 +850,13 @@ class Journey:
         self.run.tap('START',8)
         for _ in range(2400):
             v=self.run.snapshot()
-            if v['draft']['state']==1 and v['starting_draft'] and v['service_menu']['active']==1:break
+            # Older builds open the gift menu before returning control.
+            if self.run.opening_ready(v) or (v['starting_draft'] and v['service_menu']['active']==1):break
             if v['text']:self.run.dismiss()
             else:self.run.keys([],2)
         v=self.run.snapshot();owned=v['inventory']['owned']
-        self.check('next play starts a fresh run and its three opening choices',v['area']==0 and v['draft']['state']==1 and v['draft']['round']==0 and v['chain']['step']==0 and not(owned[2]&15) and not any(f['won'] or f['claimed'] for f in self.trial_facts()),dict(state=v,new_seed=P.r32(self.c,P.sym('gGame')+self.run.abi['game_seed']),facts=self.trial_facts()))
+        fresh=self.run.opening_ready(v) or (v['starting_draft'] and v['draft']['state']==1)
+        self.check('next play starts a fresh run with the original loadout',fresh and v['area']==0 and v['draft']['round']==0 and owned==[self.run.abi['starter_owned'],0,0,0] and v['chain']['step']==0 and not any(f['won'] or f['claimed'] for f in self.trial_facts()),dict(state=v,new_seed=P.r32(self.c,P.sym('gGame')+self.run.abi['game_seed']),facts=self.trial_facts()))
         self.run.image('fresh-run-after-earth-victory')
 
     def choose_difficulty(self,difficulty):
@@ -856,7 +869,23 @@ class Journey:
         if actual!=difficulty:raise RuntimeError(('actual Trophy difficulty differs',difficulty,actual))
 
     def stakes_case(self,seed=7):
-        self.start(seed,choices='funds');self.choose_difficulty(4)
+        self.start(seed,choices='funds')
+        # New runs begin with zero gilt. Use the same room and position
+        # fixtures as the quest probes to collect actual ten-gilt hoards.
+        # Neither the purse nor the quest's penalty is assigned by the test.
+        if self.run.snapshot()['gilt'] < 50:
+            for cell in range(self.run.abi['forest_cells']):
+                self.request_room(1,cell)
+                hoard=C.find_actor(self.c,4,3)  # AK_PICKUP, PK_GILT_BIG
+                if hoard:
+                    self.nav(hoard['x'],hoard['y'])
+                    self.run.keys([],14)
+                if self.run.snapshot()['gilt'] >= 50:break
+            self.request_room(0,0)
+        if not self.check('actual pickups fund the full quest stake',
+                          self.run.snapshot()['gilt']>=50,self.run.snapshot()):
+            return
+        self.choose_difficulty(4)
         plan=next((p for p in self.plans() if p['quest_kind']==2),None)
         if not plan:raise RuntimeError('stakes case needs actual Hunt seed')
         self.request_room(plan['area'],plan['cell'],plan['cell']*2+plan['terrace'])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Actual mGBA input review; only disclosed loadout/navigation fixtures."""
+"""Actual mGBA input review; loadout, navigation and hostile encounter fixtures."""
 from pathlib import Path
 import sys,re,json,struct,hashlib
 sys.path.insert(0,str(Path(__file__).resolve().parent));import probe as P,critical_path as C,bloom_probe as B
@@ -53,13 +53,33 @@ for i in range(25):c.run_frame();xs.append(P.player_pos(c)[0])
 c.clear_keys(*range(10));P.run(c,5);check('Boots windup then 3px dash',xs[-1]-xs[-2]==3,dict(start=start,x=xs));shot(c,'boots')
 equip(c,4);nav(c);P.hold(c,'B',8);a=P.actor(c,0);check('Cape takes actual jump state and height',a['state']==5 and a['z']>0,a);shot(c,'cape');P.run(c,90)
 equip(c,15);nav(c);P.hold(c,'B',18);check('Mitts keeps standard movement state',P.actor(c,0)['state']==0,P.actor(c,0));shot(c,'mitts');P.run(c,60)
-# Cure actual blast damage, then prove automatic bottled-fairy rescue using
-# real bomb impacts rather than writing a low HP fixture.
-P.w8(c,li+42,0x24);fixtures.append(dict(kind='bottle1 contents loadout',value='Red Potion'));equip(c,2);nav(c);hp0=P.r16(c,pl);P.press(c,'B',1,60);hp1=P.r16(c,pl);check('native impact self damage occurs',hp1==hp0-4,dict(before=hp0,after=hp1));equip(c,19);P.press(c,'B',1,40);check('Red Potion cures real damage and empties bottle',P.r16(c,pl)==hp0 and P.r8(c,li+42)==0,dict(hp=P.r16(c,pl),bottle=P.r8(c,li+42)))
-P.w8(c,li+42,0x28);fixtures.append(dict(kind='bottle1 contents loadout',value='Fairy'));equip(c,2)
-for i in range(6):
- nav(c);P.press(c,'B',1,65)
- if not P.r8(c,li+42):break
-check('Bottled Fairy automatically rescues real lethal blast',P.r8(c,li+42)==0 and P.r16(c,pl)>0,dict(hp=P.r16(c,pl),state=P.actor(c,0)['state']));shot(c,'fairy-rescue')
-(out/'report.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,rom_sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),notes='Only loadout and navigation fixtures. No HP/AI/action/completion/geometry/framebuffer writes.'),indent=2))
+# Verify a tap drop next to Bloom. For healing, draw actual hostile bombs
+# from the developer spawn request rather than writing low HP.
+from bomb_throw_native import hostile_blast
+P.w8(c,li+42,0x24)
+fixtures.append(dict(kind='bottle1 contents loadout',value='Red Potion'))
+equip(c,2);nav(c)
+hp0=P.r16(c,pl);ammo=P.r8(c,pl+7)
+P.press(c,'B',1,60)
+check('Bloom survives a tap drop unhurt',P.r16(c,pl)==hp0 and P.r8(c,pl+7)==ammo-1,
+      dict(hp=P.r16(c,pl),ammo=P.r8(c,pl+7)))
+def enemy_hit():
+    hit=hostile_blast(c)
+    fixtures.append(dict(kind='Bomb Peahat spawn, position Bloom near the falling bomb',**hit))
+    P.run(c,83)
+    return hit
+hit=enemy_hit()
+check('Hostile bomb inflicts real damage',hit['hp_before']-hit['hp_after']==4,hit)
+equip(c,19);P.press(c,'B',1,40)
+check('Red Potion cures real damage and empties bottle',P.r16(c,pl)==hp0 and P.r8(c,li+42)==0,
+      dict(hp=P.r16(c,pl),bottle=P.r8(c,li+42)))
+P.w8(c,li+42,0x28);fixtures.append(dict(kind='bottle1 contents loadout',value='Fairy'))
+for _ in range(6):
+    hit=enemy_hit()
+    if not P.r8(c,li+42):break
+check('Bottled Fairy rescues a lethal hostile blast',hit['hp_before']==4 and P.r8(c,li+42)==0 and P.r16(c,pl)>0,
+      dict(hp=P.r16(c,pl),state=P.actor(c,0)['state']))
+shot(c,'fairy-rescue')
+(out/'report.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,rom_sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),notes='Equipment, navigation, and Bomb Peahat spawn fixtures. No HP/AI/action/completion/geometry/framebuffer writes.'),indent=2))
 print('RESULT',sum(x['passed'] for x in checks),'/',len(checks))
+raise SystemExit(int(not all(row["passed"] for row in checks)))

@@ -15,7 +15,51 @@ sealed case that keeps their names and artwork hidden.
 | Select | Toggle All entries / Found only | |
 | Start | Open Run Options | |
 
-Under **Run Options**, **Save expedition** writes the current gear and route to the cartridge. **Continue** resumes that journey in the Drain. A fresh profile has 127 item exhibits. A returning profile can also display up to twelve retired reward records it had already discovered.
+Under **Run Options**, **Save expedition** writes the current gear and route to the cartridge. **Continue** resumes that journey in the Drain. The case remembers discoveries across expeditions.
+
+## Item discoveries
+
+**All profiles have 80 item exhibits.** Finding any version of an item opens
+its shared page. A ten-arrow bundle and a loose arrow both count toward the
+same discovery. Bloom still receives the amount shown on the pickup.
+
+The Forest Map, Forest Astrolabe, Cream Map and Cream Astrolabe each
+have a page. Find them in separate chests in the region they describe.
+An old map or compass discovery counts toward the matching Forest page.
+
+### Adding a region
+
+Every explorable region has two local discoveries. The Drain is a hub.
+Interiors and trials belong to their parent region. An Astrolabe can be
+found first and marks features in rooms the player already knows.
+
+1. Append the region to `REGIONAL_TOOL_PAIRS` in `src/area_tools.h`.
+   Keep existing slots in save order. The Forest retains its original
+   flags. The next eight pairs use two bytes in the run save, one for
+   Maps and one for Astrolabes. The Pack and Satchel read this table.
+2. Append the Map and Astrolabe IDs together before `JI_COUNT` and add
+   their entries to `sRegionalItems`. Give each a regional name and
+   acquisition text in `tools/player_item_catalog.py`. Regenerate the
+   catalog and append the two records to the review sheet. Journal IDs
+   from 160 onward use reserved space after the creature records.
+3. Give each tool a distinct, reachable chest in the area's generator
+   and fallback layout. Call `area_tool_collect` from those chests only.
+   Keep the pair out of shared rewards and vendors. Use `area_tool_owned`
+   with the atlas's region for outlines and markers.
+4. Test both discovery orders, independent regional effects, and a save
+   and reload in `tools/regional_tools_native.py`. The host check
+   `python3 tools/regional_capacity_host.py` exercises the journal with
+   all nine planned pairs.
+
+The **Four Seals** and **Golden Fusion** pages show a piece Bloom has found.
+Finding the first piece in each set adds one discovery. The contract and statue gate
+still require their individual pieces. Check the pause menu for current
+gear, bottle contents and quest items.
+
+Old discoveries unlock the corresponding shared pages. Retired rewards stay
+out of the index and progress total, even on an older save. See the
+[item catalogue](items/PLAYER_ITEM_CATALOG.md) for every page, variant and
+retired record.
 
 ## Reference study
 

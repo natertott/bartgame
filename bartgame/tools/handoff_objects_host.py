@@ -49,6 +49,7 @@ static const u8 handoff_mechanisms_frame_pal[84]={0};
 static s16 sin_table[256];
 static int clones,clone_x,clone_y,removed,healed,hurts,next_tile;
 static Actor dummy;
+void chamber_inlay(int x,int y,bool8 reward){(void)x;(void)y;(void)reward;}
 
 bool8 textbox_active(void){return FALSE;}
 bool8 legacy_item_owned(int item){(void)item;return TRUE;}

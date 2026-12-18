@@ -439,12 +439,32 @@ def surface(kind,phase=0):
     elif kind=='spring':
         d.ellipse((1,2,14,14),fill=2);d.ellipse((3,4,12,12),fill=1);d.line((5,5,10,5),fill=8);d.ellipse((6,7,9,10),fill=13);d.point((7,7),fill=14)
     elif kind=='minish_portal':
-        d.ellipse((1,2,14,15),fill=1);d.ellipse((3,4,12,13),fill=12);d.ellipse((5,6,10,11),fill=13);d.line((4,4,11,4),fill=11);d.point((7,7),fill=15)
+        d.rectangle((0,0,15,15),fill=2)
+        d.ellipse((0,1,15,15),fill=3,outline=1)
+        d.arc((1,2,14,14),35,148,fill=6)
+        d.ellipse((2,3,13,12),fill=1,outline=11)
+        d.arc((3,4,12,11),28,159,fill=13)
+        d.line((5,6,7,8,8,8,10,6),fill=14)
+        d.line((7,9,8,9),fill=15)
     elif kind=='minish_gap':
-        d.rectangle((0,0,15,15),fill=3);d.line((0,0,15,0),fill=6);d.line((0,3,15,3),fill=2);d.rectangle((5,8,10,15),fill=1);d.line((5,7,10,7),fill=6);d.point((8,11),fill=13)
+        d.rectangle((0,0,15,15),fill=3)
+        d.polygon([(2,15),(2,9),(4,6),(6,5),(9,5),(11,6),(13,9),(13,15)],fill=1)
+        d.line((2,10,2,8,5,5,10,5,13,8,13,10),fill=6)
+        d.line((4,15,4,9,6,7,9,7,11,9,11,15),fill=4)
+        d.line((1,2,6,2,7,3,14,3),fill=2)
+        d.point((6,4),fill=8)
+        d.line((7,10,7,12),fill=14)
+        d.line((6,11,8,11),fill=14)
+        d.point((7,11),fill=15)
     elif kind=='clone_plate':
-        d.rectangle((1,1,14,14),fill=2);d.rectangle((2,2,13,13),fill=6);d.rectangle((3,3,12,12),fill=3)
-        for x,y in ((4,4),(9,4),(4,9),(9,9)):d.rectangle((x,y,x+2,y+2),fill=13);d.point((x,y),fill=15)
+        d.rounded_rectangle((0,0,15,15),radius=3,fill=2,outline=1)
+        d.rounded_rectangle((1,1,14,13),radius=3,fill=12,outline=6)
+        d.line((2,3,4,1,10,1),fill=8)
+        d.line((3,12,12,12),fill=13)
+        for x,y in ((5,5),(10,5),(5,9),(10,9)):
+            d.polygon([(x-2,y),(x,y-2),(x+2,y),(x,y+2)],fill=14)
+            d.point((x,y),fill=15)
+        d.line((6,14,9,14),fill=14)
     elif kind=='crumble':
         for x,y in ((0,0),(8,0),(0,8),(8,8)):d.rectangle((x,y,x+6,y+6),fill=5);d.line((x,y,x+6,y),fill=7)
         d.line((6,0,5,5,9,8,7,13,8,15),fill=1)

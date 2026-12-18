@@ -16,6 +16,7 @@ enum { MY_CAVE, MY_HOLLOW, MY_THICKET };
 #define MF_DONE 1 /* the reward is taken */
 #define MF_SEEN 2 /* the room was entered */
 #define MF_WON 4 /* event won: an unclaimed reward survives leaving and saving */
+#define MF_CENSER(i) (8u << (i)) /* MK_TORCHES only, per-bowl progress */
 #define SIDE_MOUTH 4 /* a from_side for load_forest: at the mouth */
 
 void myst_build(int cell);           /* the room, from the cell's mystery */
@@ -28,6 +29,7 @@ void myst_tile_cleared(int tx, int ty); /* a pot or a boulder lifted or broken *
 bool8 myst_stranger_trade(void);     /* the stranger's deal; TRUE when it paid */
 bool8 myst_done(void);
 int myst_kind(void);
+void myst_censer_pos(int i, int* tx, int* ty);
 u16 myst_ground(int x, int y);       /* the plain floor at a spot, shaded by the walls beside it */
 
 #endif

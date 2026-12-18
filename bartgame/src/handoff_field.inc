@@ -84,9 +84,9 @@ static void field_wave_begin(void){
  field_refill(MIN(3,gHandoffState.remaining[n]));
 }
 static void field_reward(int tier){
- int item=random_reward(tier),x=sx(gRegionalSpots.cache.x),y=sy(gRegionalSpots.cache.y);
- if(!gRegionalSpots.has_cache){x=sx(r.giver.x);y=sy(r.giver.y);}
- if(!legacy_item_spawn(item,x,y))give(item);
+ /* The caller has committed the one-shot completion bit. Credit the prize
+    in the same update, before leaving the field can unload its actors. */
+ award(random_reward(tier));
  sfx_play(SFX_CHEST);
 }
 static void field_quest_win(void){
@@ -109,11 +109,17 @@ static void field_board_setup(void){
 static void field_quest_start(void){
  HandoffQuest*q=&gHandoffState.quest;int kind=r.plan.quest_kind;
  if(!kind||kind==RC_NONE)return;
+ int destination=gGame.area==AREA_FOREST?AREA_CREAM:AREA_FOREST;
+ if(kind==HQ_COURIER&&!handoff_region_unlocked(destination)){
+  say("The parcel is for Curdled Cream. Unlock its ladder with 500 remembrance or one win, or turn off restrictions at the Trophy Case. Then come back.");
+  return;
+ }
+ if(kind==HQ_STEALTH)r.watch_turn=0;
  clear_bytes(q,sizeof(*q));q->kind=kind;q->state=1;q->difficulty=gHandoffState.difficulty;
  q->stake=q->difficulty<4?0:q->difficulty<8?1:q->difficulty<12?2:3;
  q->origin_area=gGame.area;q->origin_cell=gGame.cell;q->quota=kind==HQ_HUNT?7+rng_range(&s.rng,7):kind==HQ_POT?MAX(1,r.point_count):1;
  q->timer=kind==HQ_HUNT?1800:kind==HQ_STEALTH?2400:kind==HQ_SCAV?2700:0;
- q->target_area=kind==HQ_COURIER?(gGame.area==AREA_FOREST?AREA_CREAM:AREA_FOREST):gGame.area;
+ q->target_area=kind==HQ_COURIER?destination:gGame.area;
  q->target_cell=kind==HQ_COURIER?(q->target_area==AREA_FOREST?gWorld.entry:cream_cell(gCreamWorld.entry_node)):gGame.cell;
  q->cargo_x=sx(r.point_count?r.points[0].x:r.giver.x);q->cargo_y=sy(r.point_count?r.points[0].y:r.giver.y);q->cargo_ground=1;
  q->receiver_x=sx(r.receiver.x);q->receiver_y=sy(r.receiver.y);s.clean=0;q->mode=hash32(s.seed,41)%3;
@@ -142,7 +148,7 @@ static void field_icons(void){
  if(r.plan.fusion_color==0){field_icon_load(HA_GOLD);field_icon_load(HA_GOAL);}
  if(kind==HQ_POT||kind==HQ_CARRY){field_icon_load(HA_POT);field_icon_load(HA_RECIPIENT);}
  if(kind==HQ_SCAV){field_icon_load(HA_TOKEN);field_icon_load(HA_LEAF);field_icon_load(HA_GOAL);}
- if(kind==HQ_STEALTH){for(int i=0;i<4;i++)field_icon_load(HA_WATCH_N+i);field_icon_load(HA_GOAL);}
+ if(kind==HQ_STEALTH){field_icon_load(HA_WARNING);field_icon_load(HA_GOAL);for(int i=0;i<4;i++)field_icon_load(HA_WATCH_N+i);}
  if(kind==HQ_COURIER)field_icon_load(HA_PARCEL);
  if(kind==HQ_BLOCKS){for(int i=HA_BLOCK_FREE;i<=HA_RESET;i++)field_icon_load(i);}
 }
@@ -228,13 +234,13 @@ static bool8 regional_interact(void){
  if(!regional_scene())return FALSE;
  bool8 in_field=field_has(PX(gPlayer->x)/16,PX(gPlayer->y)/16);
  if(in_field&&gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&gHandoffState.contract_target==site&&gRegionalSpots.has_cache&&near(sx(gRegionalSpots.cache.x),sy(gRegionalSpots.cache.y),18)){
-  int item=gHandoffState.contract_item;if(gHandoffState.contract_step==4)materialize_goal();else give(item);sfx_play(SFX_CHEST);return TRUE;
+  int item=gHandoffState.contract_item;if(gHandoffState.contract_step==4)materialize_goal();else award(item);sfx_play(SFX_CHEST);return TRUE;
  }
  if(in_field&&q->state==2&&q->kind==HQ_COURIER&&q->target_area==gGame.area&&q->target_cell==gGame.cell&&near(sx(r.giver.x),sy(r.giver.y),18)){
   q->state=3;q->cargo_held=0;RegionalContentPlan origin;
   if(regional_content_get(q->origin_area,q->origin_cell,&origin))HSET(gHandoffState.completed,origin.field_site);
-  gHandoffState.score+=30;refresh_rank();give(random_reward(1));sfx_play(SFX_CHEST);
-  handoff_notify(HN_QUEST,q->origin_area,q->origin_cell,0);say("Parcel delivered. Reward received.");return TRUE;
+  gHandoffState.score+=30;refresh_rank();field_reward(1);
+  handoff_notify(HN_QUEST,q->origin_area,q->origin_cell,0);return TRUE;
  }
  /* A thrown pot or its receiver can overlap an entrance's interaction
     radius. Finish the interaction with the carried object first. */
@@ -269,7 +275,7 @@ static bool8 regional_interact(void){
  if(!in_field)return FALSE;
  if(r.plan.fusion_color==0&&gRegionalSpots.has_cache&&near(sx(gRegionalSpots.cache.x),sy(gRegionalSpots.cache.y),24)){
   if(!(gHandoffState.fusion_flags&1)){say("The Moss Archivist's card trade opens this cache.");return TRUE;}
-  if(!(gHandoffState.remaining[site]&0x4000)){gHandoffState.remaining[site]|=0x4000;give(LI_RUPEE100);sfx_play(SFX_CHEST);}else say("The little cache is empty.");return TRUE;
+  if(!(gHandoffState.remaining[site]&0x4000)){gHandoffState.remaining[site]|=0x4000;award(LI_RUPEE100);sfx_play(SFX_CHEST);}else say("The little cache is empty.");return TRUE;
  }
  if(regional_quest_local()&&q->state==2){
   if(q->kind==HQ_POT)for(int i=0;i<r.point_count;i++)if(!(s.clean&(1u<<i))&&near(sx(r.points[i].x),sy(r.points[i].y),18)){s.clean|=1u<<i;q->count=s.clean;sfx_play(SFX_HIT);if(i==s.count)field_quest_win();return TRUE;}
@@ -345,7 +351,7 @@ static void regional_tick(void){
    if(q->kind==HQ_HUNT&&r.cadence==0&&field_has(PX(gPlayer->x)/16,PX(gPlayer->y)/16))field_refill(MIN(4,(int)q->quota-q->count));
    if(q->kind==HQ_SCAV&&q->mode==0&&r.point_count)field_scav_move();
    if(q->kind==HQ_STEALTH){
-    for(int i=0;!near(sx(r.giver.x),sy(r.giver.y),32)&&i<MIN(3,r.point_count);i++){Spot p=r.points[i];if(watcher_sees(sx(p.x),sy(p.y),((s.clock/120)+i)&3)){quest_fail();break;}}
+    if(watcher_alarm(q->receiver_x,q->receiver_y))quest_fail();
     if(q->state==2&&near(q->receiver_x,q->receiver_y,15))field_quest_win();
    }
    if(q->kind==HQ_CARRY){
@@ -358,13 +364,15 @@ static void regional_tick(void){
  }
  if(r.plan.has_wave&&field_has(PX(gPlayer->x)/16,PX(gPlayer->y)/16)){
   if(r.pause){if(!--r.pause)field_wave_begin();}
+  else if(!s.cast_count)field_wave_begin(); /* First entry from a different terrace. */
   else if(!gHandoffState.remaining[r.wave_site]&&!field_alive()){
    HSET(gHandoffState.won,r.plan.field_site);
    if(!HBIT(gHandoffState.completed,r.wave_site)){HSET(gHandoffState.completed,r.wave_site);field_reward(1);}
    handoff_notify(HN_WAVE,gGame.area,gGame.cell,0);
-   gHandoffState.wave[r.wave_site]++;r.pause=180;
+   /* wave[] identifies the active wave, starting at one. */
    if(gHandoffState.wave[r.wave_site]==5&&!FOOD(HF_FLEET)){give(HANDOFF_FLEET);say("Five field waves. A golden croissant grants Fleet.");}
-  }else if(!r.cadence){if(!gHandoffState.remaining[r.wave_site]||!s.cast_count)field_wave_begin();else if(field_alive()<3)field_refill(MIN(3,gHandoffState.remaining[r.wave_site]));}
+   gHandoffState.wave[r.wave_site]++;r.pause=180;
+  }else if(!r.cadence){if(!gHandoffState.remaining[r.wave_site])field_wave_begin();else if(field_alive()<3)field_refill(MIN(3,gHandoffState.remaining[r.wave_site]));}
  }
  int x0,y0,x1,y1;
  if(player_lamp_box(&x0,&y0,&x1,&y1))regional_tool(LE_HIT_LANTERN,x0,y0,x1,y1);
@@ -391,7 +399,7 @@ static void regional_draw(void){
  if(regional_quest_local()&&(q->state==1||q->state==2)){
   if(q->kind==HQ_POT)for(int i=0;i<r.point_count;i++)if(!(s.clean&(1u<<i)))field_prop(HA_POT,sx(r.points[i].x),sy(r.points[i].y),1);
   if(q->kind==HQ_SCAV)field_prop(q->mode==0?HA_TOKEN:q->mode==1?HA_LEAF:HA_GOAL,q->cargo_x,q->cargo_y,1);
-  if(q->kind==HQ_STEALTH){for(int i=0;i<MIN(3,r.point_count);i++){Spot p=r.points[i];int face=((s.clock/120)+i)&3;field_prop(HA_WATCH_N+face,sx(p.x),sy(p.y),1);for(int j=1;j<4;j++)if(field_has(p.x+sDX[face]*j,p.y+sDY[face]*j))field_prop(HA_GOAL,sx(p.x+sDX[face]*j),sy(p.y+sDY[face]*j),2);}field_prop(HA_GOAL,q->receiver_x,q->receiver_y,1);}
+  if(q->kind==HQ_STEALTH)watcher_draw(q->receiver_x,q->receiver_y);
   if(q->kind==HQ_CARRY){if(q->cargo_ground)field_prop(HA_POT,q->cargo_x,q->cargo_y,1);field_prop(HA_RECIPIENT,q->receiver_x,q->receiver_y,1);}
   if(q->kind==HQ_COURIER)field_prop(HA_PARCEL,sx(r.giver.x),sy(r.giver.y),1);
   if(q->kind==HQ_BLOCKS&&r.board){

@@ -17,7 +17,6 @@ typedef struct {
 } GameState;
 
 extern GameState gGame;
-extern u8 gStartingDraft;
 
 #if BART_FOREST_VARIANT >= 31
 /* Developer camera-only panorama fixture. Zero in ordinary gameplay. The

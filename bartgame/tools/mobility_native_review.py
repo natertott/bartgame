@@ -15,6 +15,8 @@ def main():
  P.ROM=str(bundle/'bartgame.gba');P.MAP=str(bundle/'bartgame.map');P._syms=None;fields={};private={}
  with (bundle/'bartgame.elf').open('rb') as f:
   elf=ELFFile(f)
+  pages=elf.get_section_by_name('.symtab').get_symbol_by_name('sItemPage')
+  item_count=pages[0]['st_size'] if pages else 146
   private={s.name:s['st_value'] for s in elf.get_section_by_name('.symtab').iter_symbols() if s.name in ('sHandoffSite','sHandoffKind')}
   for cu in elf.get_dwarf_info().iter_CUs():
    for d in cu.iter_DIEs():
@@ -120,16 +122,24 @@ def main():
   if a.catalogue:
    # An explicit complete catalogue fixture proves native high-index artwork
    # and scrolling without claiming those memories were earned this session.
+   grouped=bool(pages)
    known=bytearray([255])*32768
-   data=struct.pack('<IHHI',0x324e524a,2,64,77)+((1<<146)-1).to_bytes(20,'little')+((1<<84)-1).to_bytes(12,'little')+bytes(16)
+   data=struct.pack('<IHHI',0x324e524a,2,64,77)+((1<<item_count)-1).to_bytes(20,'little')+((1<<84)-1).to_bytes(12,'little')+bytes(16)
    known[0x7e40:0x7e80]=data+struct.pack('<I',fnv(data));known[0x7f00:0x7f0c]=pref
-   fixtures.append(dict(kind='complete JRN2 catalogue UI fixture',items=146,enemies=84,earned=False))
+   fixtures.append(dict(kind='complete JRN2 catalogue UI fixture',items=item_count,enemies=84,earned=False))
    cat=fresh(known,start=True);cx=P.r16(cat,P.sym('gCabinetX'));cy=P.r16(cat,P.sym('gCabinetY'));tp(cat,cx,cy+20);P.run(cat,3);drive(cat,'UP',2);P.press(cat,'A',2,4)
    check('cabinet opens actualcomplete catalogue',status(cat)['gs']==7,status(cat))
-   for _ in range(25):P.press(cat,'RIGHT',2,3)
-   check('catalogue reaches appended goldhalf146',P.r8(cat,P.sym('gArcadePreviewFrame'))==121)
+   # The Trophy Case opens on milestones. New regional tools follow
+   # the grouped gold pieces, so return to that exhibit after the last row.
+   if grouped:P.press(cat,'R',2,5)
+   jumps=(P.r8(cat,P.sym('gArcadeCount'))+4)//5 if grouped else 25
+   for _ in range(jumps):P.press(cat,'RIGHT',2,3)
+   for entry in range(item_count-1,145,-1):
+    check('catalogue reaches regional tool %d'%entry,P.r8(cat,P.sym('gArcadeEntry'))==entry and P.r8(cat,P.sym('gArcadeSeen')))
+    P.press(cat,'UP',2,3)
+   check('catalogue reaches gold exhibit',P.r8(cat,P.sym('gArcadePreviewFrame'))==(118 if grouped else 121))
    shot(cat,'gold-half-index');P.press(cat,'A',2,3);shot(cat,'gold-half-notes');P.press(cat,'B',2,3);P.press(cat,'R',2,4)
-   for _ in range(14):P.press(cat,'RIGHT',2,3)
+   for _ in range(17 if grouped else 14):P.press(cat,'RIGHT',2,3)
    check('catalogue reaches enemy84withnativebossframe',P.r8(cat,P.sym('gArcadeCursor'))==83 and P.r8(cat,P.sym('gArcadePreviewFrame'))==2 and (P.r16(cat,P.sym('gArcadePreviewTiles'))&65535)>0)
    shot(cat,'peak-boss-index');P.press(cat,'A',2,3);shot(cat,'peak-boss-notes');P.press(cat,'B',2,3);P.press(cat,'B',2,3);check('catalogue returns to liveDrain',status(cat)['gs']==1 and status(cat)['area']==0)
 

@@ -35,6 +35,7 @@ import sewer_concepts as SC  # noqa: E402
 import ui_studies as UI_STUDIES  # noqa: E402
 import forest_concepts as FOREST_CONCEPTS  # noqa: E402
 import forest_cohesion_mystery  # noqa: E402
+import reboot_chambers  # noqa: E402
 import cream_terrain  # noqa: E402
 import handoff_items  # noqa: E402
 import trading_card_assets  # noqa: E402
@@ -285,9 +286,9 @@ for si, (sname, pred) in enumerate(SETS):
     area_metatiles = tiles.METATILES
     if protected31 and sname != 'forest':
         area_metatiles = [
-            # Mystery rooms share the same liftable objects with the forest.
+            # Mystery rooms share liftables and interactive censers with the Forest.
             mt if sname == 'myst' and (forest_cohesion_mystery.owns(mt['name'])
-                                       or mt['name'] in ('myst_pot', 'boulder'))
+                                       or mt['name'] in ('myst_pot', 'boulder', 'torch', 'torch_lit'))
             else protected31['by_name'].get(mt['name'], mt)
             for mt in area_metatiles
         ]
@@ -295,6 +296,8 @@ for si, (sname, pred) in enumerate(SETS):
                                else palettes.BG_PALETTES)
     if sname == 'cream':
         area_palette_colors.update(cream_terrain.PALETTES)
+    if sname == 'myst':
+        area_palette_colors.update(reboot_chambers.PALETTES)
     if sname in ('forest','cream','myst'):
         area_palette_colors.update(handoff_items.BGPALETTES)
     ts = Tileset(limit=896 if cream_terrain.VARIANT >= 7 and sname == 'cream' else

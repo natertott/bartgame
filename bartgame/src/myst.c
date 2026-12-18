@@ -20,6 +20,7 @@
 #include "video.h"
 #include "util.h"
 #include "room.h"
+#include "chambers.h"
 #include "actor.h"
 #include "player.h"
 #include "sound.h"
@@ -62,6 +63,11 @@ static int cy(void) { return sH / 2; }
 static u8 flags(void) { return gWorld.myst_flags[sCell]; }
 bool8 myst_done(void) { return (flags() & MF_DONE) != 0; }
 int myst_kind(void) { return sKind; }
+
+void myst_censer_pos(int i, int* tx, int* ty) {
+    *tx = cx() + (i - 1) * 3;
+    *ty = i == 1 ? MAX(2, cy() - 3) : cy();
+}
 
 static int clue_x(void) { return cx() - 2; }
 static int clue_y(void) { return sH - 3; }
@@ -116,9 +122,7 @@ static const char* clue_text(void) {
                 return "Stand on every raised brass plate. Each stays down. Open the chest for the Blightseeds.";
             return "Stand on every raised brass plate. Each stays down. The last plate reveals the chest.";
         case MK_TORCHES:
-            return (gPl.items & ITEM_LAMP)
-                ? "Equip the Grail Lamp. Face each of the three dark censers and use it. The final flame reveals the chest."
-                : "Bring a flame to all three censers. Earn the Grail Lamp in the Forest wave trial.";
+            return "Find three hollow sparks. Face each censer with the Grail Lamp or aim the Fire Rod.|The last flame reveals a chest. The Forest wave trial holds the Lamp.";
         case MK_BOULDERS:
             return (gPl.items & ITEM_GAUNTLET)
                 ? "Face each heavy stone and press R to lift it. Throw it away with R again. Lift them all to reveal the chest."
@@ -179,6 +183,10 @@ void myst_build(int cell) {
     rng_seed(&sR, hash32(gWorld.seed, cell * 131 + 7));
     sPhase = sTimer = sWave = sCount = sTotal = sProgress = 0;
     sBriefing = !done && !won && !(gWorld.myst_flags[cell] & MF_SEEN);
+    int layout = sKind==MK_FAIRY ? CH_POOL :
+                 (sKind==MK_WAVES || sKind==MK_SURVIVE || sKind==MK_MINIBOSS) && sSize!=MS_SMALL ?
+                 CH_ARENA : CH_ALTAR;
+    chamber_begin(sStyle,layout,hash32(gWorld.seed,cell));
     room_clear(sW, sH, st->wall);
     for (y = 0; y < sH; y++)
         for (x = 0; x < sW; x++) {
@@ -255,10 +263,14 @@ void myst_build(int cell) {
             break;
         }
         case MK_TORCHES: {
-            static const s8 at[3][2] = { { -3, 0 }, { 0, -3 }, { 3, 0 } };
             sTotal = 3;
-            for (i = 0; i < 3; i++)
-                room_set(cx() + at[i][0], MAX(2, cy() + at[i][1]), resolved ? MT_TORCH_LIT : MT_TORCH);
+            for (i = 0; i < sTotal; i++) {
+                myst_censer_pos(i, &x, &y);
+                bool8 lit = resolved || (flags() & MF_CENSER(i));
+                room_set(x, y, lit ? MT_TORCH_LIT : MT_TORCH);
+                if (lit)
+                    room_set_overlay(cx() - 1 + sProgress++, clue_y(), MT_MYST_PROGRESS_LIT);
+            }
             break;
         }
         case MK_BOULDERS: {
@@ -527,6 +539,14 @@ void myst_chest_opened(int tx, int ty) {
 void myst_tile_cleared(int tx, int ty) {
     if (sPhase == 9 || myst_done())
         return;
+    if (sKind == MK_TORCHES) {
+        for (int i = 0; i < sTotal; i++) {
+            int x, y;
+            myst_censer_pos(i, &x, &y);
+            if (x == tx && y == ty && room_get(x, y) == MT_TORCH_LIT)
+                gWorld.myst_flags[sCell] |= MF_CENSER(i);
+        }
+    }
     if (sKind == MK_POTS && tx == sPrizeX && ty == sPrizeY)
         finish();
     if (sKind == MK_BOULDERS) {

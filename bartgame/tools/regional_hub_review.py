@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reach ordinary Drain services and both ladders using real game controls.
 
-The title seed and fresh private SRAM are the only fixtures. The test chooses
-the opening gifts, walks, interacts and returns without assigning position,
+The title seed and fresh private SRAM are the only fixtures. The test
+walks, interacts and returns without assigning position,
 facing, health, inventory, camera, menus, progression, terrain or pixels.
 """
 import argparse
@@ -24,7 +24,7 @@ def main():
         print(('PASS ' if ok else 'FAIL ')+name,flush=True)
     def fresh(name):
         r=NativeRun(a.bundle,a.out/name);r.start(0xb4a7);r.finish_draft(choices=(0,0,2));r.dismiss();r.keys([],12)
-        check(name+': three gifts chosen through real opening',r.snapshot()['draft']['state']==r.abi['enum_draft_done'],r.snapshot())
+        check(name+': ready in the Drain after the introduction',r.opening_ready(r.snapshot()),r.snapshot())
         return r
     def walk(r,x,y,limit=1000):
         for _ in range(limit):

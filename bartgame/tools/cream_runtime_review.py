@@ -9,7 +9,8 @@ VRAM, palette or framebuffer is assigned during progression. The Cape bypass
 and optional wall probes branch from the run with disclosed fixtures and restore
 the pre-probe emulator state. A separate cold core
 replays SRAM produced by the summit victory. Navigation fixtures select the
-approaches to the tested mechanics.
+approaches to the tested mechanics. The stationary attack test restores the
+third trial entrance after sending button inputs only.
 
 Use --stop-after-long-drop to qualify the chosen seed’s two- or three-row fall.
 """
@@ -105,13 +106,21 @@ def dismiss(limit=800):
 def gp():return P.sym('gPl')
 def reward():return P.r8(c,P.sym('gCreamProgress')+32)
 def owned(item):return bool(P.r32(c,P.sym('gLegacyInventory')+(item//32)*4)&(1<<(item%32)))
+# Read the cartridge's actual filtered Satchel. Some tools are inherited
+# through the base inventory alone and several upgrades share a slot.
+def satchel_address(name):
+ pattern=rf'\.bss\.{name}\s+0x([0-9a-f]+)\s+0x[0-9a-f]+\s+\S*/gear_menu\.o'
+ return int(re.search(pattern,Path(P.MAP).read_text())[1],16)
+satchel_items,satchel_size=satchel_address('sList'),satchel_address('sCount')
 def equip(item,key='A'):
  P.press(c,'START',2,4);P.press(c,'SELECT',2,4)
- inv=[i for i in range(1,118) if owned(i) and not(P.r8(c,P.sym('gLegacyItemDefs')+i*16+12)&2)]
+ inv=list(raw(c,satchel_items,P.r8(c,satchel_size)))
  check('earned item is present in real satchel',item in inv,dict(item=item,possessions=inv))
  if item not in inv:return False
  for _ in range(inv.index(item)):P.press(c,'RIGHT',2,3)
  P.press(c,key,2,4);shot(c,'equip-%02x'%item);P.press(c,'START',2,6)
+ expected=P.r8(c,P.sym('gLegacyItemDefs')+item*16+8)
+ check('selected tool is bound to the requested button',P.r8(c,gp()+9+'ABL'.index(key))==expected,dict(item=item,equip=expected,key=key))
  return True
 def face(f):
  P.w8(c,P.sym('gActors')+7,f);fixtures.append(dict(kind='hero facing navigation',facing=f,frame=P.r32(c,P.sym('gGame')+8)))
@@ -402,9 +411,31 @@ def mission(which):
 def enemies():return [(i,P.actor(c,i)) for i in range(1,96) if P.r8(c,P.sym('gActors')+i*64)==2]
 def task_done(site):return bool(P.r8(c,P.sym('gHandoffState')+completed_offset+(site>>3))&(1<<(site&7)))
 
+def probe_guard():
+ # Reproduce the former stationary win from the actual entry, after the clue.
+ entry=c.save_raw_state()
+ if entry is None:raise RuntimeError('mGBA could not snapshot the guard')
+ try:
+  P.run(c,22)
+  index,guard=next((i,e) for i,e in enemies() if e['type']==74)
+  hp=P.r16(c,gp())
+  for _ in range(10):P.press(c,'B',2,22)
+  after=P.actor(c,index)
+  check('guard lunges into the doorway and parries stationary cuts',
+        status(c)['area']==4 and after['kind']==2 and after['hp']==guard['hp']
+        and 0<P.r16(c,gp())<hp and not task_done(162),
+        dict(before=guard,after=after,initial_hp=hp,status=core_status()))
+  shot(c,'guard-doorway')
+ finally:
+  if not c.load_raw_state(entry):raise RuntimeError('mGBA could not restore the guard')
+
 def combat(kind,limit=600):
  damage=[]
+ banners=[]
  for iteration in range(limit):
+  if kind=='trial2-wave':
+   state=[trial_overlay(x,16) for x in (12,16,20)]
+   if not banners or state!=banners[-1]:banners.append(state)
   if task_done(161 if kind=='trial2-wave' else 162):break
   es=enemies()
   if not es:
@@ -427,6 +458,10 @@ def combat(kind,limit=600):
   if status(c)['actor']['state']==7:raise AssertionError(('player died in real combat',kind,iteration,e,damage))
  check(kind+' defeated by actual attacks',task_done(161 if kind=='trial2-wave' else 162),dict(hits=damage,remaining=enemies(),status=core_status()));shot(c,kind+'-finished')
  if not task_done(161 if kind=='trial2-wave' else 162):raise AssertionError(('combat stalled',kind,enemies()))
+ if kind=='trial2-wave':
+  off,active,won=(DEFS['MT_MYST_CREAM_SIGNAL_'+mark] for mark in ('OFF','ACTIVE','LIT'))
+  check('sword banners earn one gold check per wave and all three after the final victory',
+        not enemies() and banners==[[active,off,off],[won,active,off],[won,won,active],[won,won,won]],banners)
 def panorama(name):
  from PIL import Image
  folder=out/name;folder.mkdir(exist_ok=True);views=[];images={};clock=256
@@ -491,11 +526,9 @@ mission(0);claim_trial(0);return_from_trial()
 check('first real trial earns Blightseeds',bool(reward()&1) and owned(7) and bool(P.r8(c,gp()+8)&2),core_status());shot(c,'earned-bombs');equip(7,'A')
 
 mission(1);combat('trial2-wave')
-check('all three wicks latch only after the waves are finished',
-      not enemies() and all(trial_overlay(12+i*4,14)==DEFS['MT_MYST_CREAM_SIGNAL_LIT'] for i in range(3)))
 claim_trial(1);return_from_trial();check('second real trial earns Lamp',bool(reward()&2) and bool(P.r8(c,gp()+8)&4),core_status());shot(c,'earned-lamp')
 if args.panoramas:panorama('sick-room')
-mission(2);combat('trial3-darknut');claim_trial(2);return_from_trial();check('third real trial earns Cape and Pacci',reward()==7 and owned(0x12) and bool(P.r8(c,gp()+8)&8),core_status());shot(c,'earned-cape-pacci')
+mission(2);probe_guard();combat('trial3-darknut');claim_trial(2);return_from_trial();check('third real trial earns Cape and Pacci',reward()==7 and owned(0x12) and bool(P.r8(c,gp()+8)&8),core_status());shot(c,'earned-cape-pacci')
 go(w.goal_node);check('real route reaches peak with three earned gifts',status(c)['area']==3 and P.r8(c,P.sym('gCreamNode'))==w.goal_node,core_status());shot(c,'peak-real-arrival')
 if 'TT_CREAM_WALL' in DEFS:
  check('real summit route uses a rock face',wall_steps>0,dict(wall_steps=wall_steps))
@@ -505,6 +538,7 @@ if args.panoramas:panorama('peak-room')
 (out/'progression.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),final=core_status()),indent=2))
 # The final encounter uses its real painted-head Pacci target and raised back.
 equip(0x12,'A');boss_trace=[];boss_frames=[];exposed=False;mounted=False
+openings=[];countered=False;never_extended=True
 for attack in range(180):
  es=[(i,e) for i,e in enemies() if e['type']==83]
  if not es:break
@@ -517,7 +551,12 @@ for attack in range(180):
   e=P.actor(c,i);hx=e['x']+(6 if e['facing']==1 else -5 if e['facing']==3 else 1);hy=e['y']-48
   tp(c,hx,hy-20);face(2);P.press(c,'A',2,20)
   now=P.actor(c,i);exposed|=now['state']==7
-  if now['state']==7:shot(c,'peak-pacci-exposes-core')
+  if now['state']==7:
+   openings.append(0)
+   shot(c,'peak-pacci-exposes-core')
+  if e['state']==4 and now['state']==3:
+   countered=True
+   shot(c,'peak-counter')
  else:
   tp(c,e['x'],e['y']+8);face(0);P.run(c,2);mounted|=P.actor(c,0)['z']>=12
   P.hold(c,'B',2)
@@ -525,11 +564,16 @@ for attack in range(180):
    c.run_frame()
    if f%3==0:boss_frames.append(c.bg_video.to_pil().convert('RGB').copy())
   now=P.actor(c,i)
+  openings[-1]+=before-(now['hp'] if now['kind']==2 else 0)
+  if now['kind']==2 and now['state']==7 and now['timer']>=e['timer']:never_extended=False
   if now['kind']!=2 or now['hp']!=before:shot(c,'peak-core-hit-%03d'%attack)
  boss_trace.append(dict(attack=attack,before=e,after=now,player=P.actor(c,0),health=P.r16(c,gp())))
  if P.r16(c,gp())==0:break
 check('Pacci genuinely opens the painted peak head',exposed)
 check('Bloom genuinely mounts the exposed back',mounted)
+check('core hits respect the fixed deadline and 12 HP opening limit',
+      never_extended and len(openings)>=3 and max(openings)<=12,dict(damage_by_opening=openings))
+check('the Wyrm completes a counterattack between Pacci openings',countered)
 check('peak defeated through actual Pacci and raised sword hits',not any(e['type']==83 for _,e in enemies()),dict(status=core_status(),trace=boss_trace))
 P.run(c,80);shot(c,'peak-result')
 if boss_frames:boss_frames[0].save(out/'peak-core-combat.gif',save_all=True,append_images=boss_frames[1:],duration=50,loop=0,optimize=False)
@@ -550,7 +594,7 @@ w32(cold,P.sym('gSeedOverride'),0xc0ffee);P.press(cold,'START',2,4)
 for _ in range(3000):
  P.run(cold,1)
  if P.r8(cold,P.sym('gGame'))==1 and P.r8(cold,P.sym('gActors'))==1 and (not opening_pending or P.r8(cold,opening_pending)):break
-check('actual Start after summit victory creates a fresh run and opening draft',P.r8(cold,P.sym('gGame'))==1 and P.r8(cold,P.sym('gGame')+1)==0 and P.r32(cold,P.sym('gWorld'))==0xc0ffee and (not opening_pending or P.r8(cold,opening_pending)))
+check('actual Start after summit victory creates a fresh run in the Drain',P.r8(cold,P.sym('gGame'))==1 and P.r8(cold,P.sym('gGame')+1)==0 and P.r32(cold,P.sym('gWorld'))==0xc0ffee and (not opening_pending or P.r8(cold,opening_pending)))
 flags=RB.world_flags(cold)
 new_facts=dict(cream_rewards=P.r8(cold,P.sym('gCreamProgress')+abi['cream_rewards']),chain_step=P.r8(cold,P.sym('gHandoffState')+abi['handoff_contract_step']),forest_claimed=[f&8 for f in flags['flags']],forest_trials=[f&4 for f in flags['myst_flags']])
 check('new run after summit win resets regional rewards, chain and required trials',not new_facts['cream_rewards'] and not new_facts['chain_step'] and not any(new_facts['forest_claimed']) and not any(new_facts['forest_trials']),new_facts)

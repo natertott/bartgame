@@ -60,9 +60,9 @@ def run_to_title(c, frames, step=None):
 def boot(rom=ROM, frames=30, seed=0xB4A7, start=True, finish_draft=True):
     """Boot to the title, pin the run seed, press Start, and wait for the
     sewer. seed=None leaves the title's own roll. start=False stays on the
-    title screen. New regional builds choose the first offer in each opening
-    round through real A inputs; finish_draft=False leaves that flow to a test.
-    Older ROMs without the opening sentinel retain their original inputs."""
+    title screen. Legacy builds with a gift menu choose the first offer in
+    each round through real A inputs unless finish_draft=False. Current
+    builds go directly from the introduction to the Drain."""
     img = mgba.image.Image(240, 160)
     c = mgba.core.load_path(rom)
     c.set_video_buffer(img)
