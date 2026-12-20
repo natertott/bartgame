@@ -21,14 +21,18 @@ import release_boundary_review as boundary
 from regional_save_native import Review, SHA, SRAM
 
 
-CARD_COUNT = 16
+CARD_COUNT = 16  # Unchanged save width, including four retired slots.
+ALBUM_IDS = (*range(10), 12, 13)
 PICKUP_CARD = 10
 TRADE_OPEN = 3
 TRADER_REQUESTS = (2, 7, 8, 12)
 
 
-def loot_roll(card):
-    """Find a loot roll for each identity using the game's documented thresholds."""
+def loot_roll(card, retired_slot=False):
+    """Force either the original identity or its retired neighbour's roll."""
+    if card not in ALBUM_IDS or (retired_slot and card < 8):
+        raise ValueError(card)
+    slot = card + 2 if retired_slot else card
     mask = 0xffffffff
     for roll in range(1 << 24):
         mixed = ((roll * 0x9e3779b1) & mask) ^ (0x43415244 + 0x7f4a7c15)
@@ -39,7 +43,7 @@ def loot_roll(card):
             continue
         rarity_draw = ((mixed >> 8) & 0xffff) % 100
         rarity = sum(rarity_draw >= threshold for threshold in (56, 81, 94))
-        if rarity * 4 + (mixed & 3) == card:
+        if rarity * 4 + (mixed & 3) == slot:
             return roll
     raise AssertionError(f'No defined drop roll for card {card}')
 
@@ -580,10 +584,10 @@ class CardReview(Review):
         self.check('the crossing awards one event card', sum(self.progress(c)['counts']) == cards + 1)
         if self.args.seed == 4:
             receipt = boundary.text_message(c)
-            level = P.r8(c, self.address('LegacyInventory', 'sword_level'))
-            self.check('the crossing receipt matches the Red Sword upgrade',
-                       'Red Sword' in receipt and level == 2 and unpaid['inventory'] != prize['inventory'],
-                       dict(receipt=receipt, sword_level=level))
+            self.check('the crossing receipt matches the 100 gilt payout',
+                       '100 Gilt' in receipt and prize['wallet'] == min(999, unpaid['wallet'] + 100)
+                       and unpaid['inventory'] != prize['inventory'],
+                       dict(receipt=receipt, before=unpaid['wallet'], after=prize['wallet']))
             P.run(c, 70)
         self.shot(c, 'red-island-reward')
         self.settle(c)

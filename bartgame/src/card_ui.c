@@ -267,7 +267,7 @@ void card_ui_open_collection(void) {
 }
 
 void card_ui_open_trade(int trader, int request_card, int portrait, const char* name) {
-    if ((unsigned)request_card >= CARD_COUNT || (unsigned)portrait >= ARRAY_COUNT(trading_portrait_art)) return;
+    if (!trading_card_active(request_card) || (unsigned)portrait >= ARRAY_COUNT(trading_portrait_art)) return;
     sTrader = trader;
     sPortrait = portrait;
     sTraderName = name;

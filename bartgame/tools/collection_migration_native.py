@@ -26,7 +26,7 @@ from trophy_case_native import CREATURES, DRAIN, ITEMS, SHA, SRAM, TrophyReview
 
 SEED = 0xb4a7
 STARTERS = {0, 1, 8, 25, 37}  # Three starter pages plus old sword/shield bits.
-LAMP, PROOFS, HALVES = 4, 88, 142
+LAMP = 4
 CREATURE_IDS = {1, 8, 42, 83}
 # Fixed IDs from the previous cartridge. Keep the expected migration separate
 # from the current implementation's metadata flags.
@@ -55,8 +55,8 @@ def catalog(abi):
     pages = set(range(ids['JI_COUNT'])) - merges.keys() - retired - reserved
     # Old profiles cannot contain the two appended Cream pages. Include
     # them in the expected list but leave them sealed in every old fixture.
-    if ids['JI_COUNT'] != 146:
-        raise ValueError('Use an earlier 146-ID cartridge for --prior')
+    if ids['JI_COUNT'] not in (146, 148):
+        raise ValueError('Use a 146- or 148-ID pre-review cartridge for --prior')
     return merges, retired, pages | {146, 147}
 
 
@@ -126,7 +126,7 @@ class Migration(TrophyReview):
         self.select_page(c, ITEMS)
         return c
 
-    def shelves(self, c, label, listing, known, raw=(), notes=None, lamp=False):
+    def shelves(self, c, label, listing, known, lamp=False):
         # Compare every raw ID, including sealed entries, to catch a repeated
         # row displacing a different item without changing the total.
         rows = []
@@ -139,29 +139,18 @@ class Migration(TrophyReview):
             rows.append((row['Entry'], row['Seen'], row['PreviewTiles']))
             if lamp and row['Entry'] == LAMP:
                 self.shot(c, '02-lamp-merged')
-            if raw and row['Entry'] in (PROOFS, HALVES):
-                base = row['Entry']
-                pieces = sorted(raw & set(range(base, base + 4)))
-                kind = 'proofs' if base == PROOFS else 'halves'
-                self.check(f'{label} • {kind} preview uses the first discovered piece',
-                           bool(pieces) and row['PreviewFrame'] == pieces[0] - 24,
-                           dict(discovered=pieces, frame=row['PreviewFrame']))
-                if notes:
-                    self.press(c, 'A')
-                    self.shot(c, notes + '-' + kind)
-                    self.press(c, 'B')
         expected = [(item, int(item in known), 56 if item in known else 0)
                     for item in sorted(listing)]
         self.check(label, rows == expected, dict(rows=rows, expected=expected if rows != expected else None))
 
-    def upgraded(self, saved, label, items, full=False, notes=None):
+    def upgraded(self, saved, label, items, full=False):
         c = self.resume(saved, label, items)
         found = {self.merges.get(i, i) for i in items} & self.pages
         self.check(f'{label} lists {len(self.pages)} pages', self.catalogue(c)['Count'] == len(self.pages))
         if full:
             self.shelves(c, label + ' has one page per item and only known art', self.pages, found, lamp=True)
         self.set_filter(c, True)
-        self.shelves(c, label + ' has exactly the expected discoveries', found, found, items, notes)
+        self.shelves(c, label + ' has exactly the expected discoveries', found, found)
         if full:
             self.select_page(c, CREATURES)
             self.shelves(c, 'Unrelated creature discoveries survive', CREATURE_IDS, CREATURE_IDS)
@@ -235,7 +224,7 @@ class Migration(TrophyReview):
         bottles = bytes([33, 37, 36, 38])  # Butter, Blue, Red, Water
         equipped = bytes([19, 20, 21])  # Physical bottles 1, 2 and 3
         stock = (99, 93, 94, 33, 37, 79)
-        controls = {21, 28, 29, 30, 31, 36, 38, 72, 76, 104}
+        controls = {17, 28, 29, 30, 31, 36, 38, 72, 76, 104}
         self.fixtures.append(dict(label='prior loadout', retired=sorted(REVIEW_ITEMS),
                                   controls=sorted(controls), bottles=list(bottles),
                                   equipment=list(equipped), stock=stock, inn_reward=97,
@@ -312,7 +301,7 @@ class Migration(TrophyReview):
             # physical bottles, checked above by contents and button.
             old_rows = REVIEW_ITEMS - {33, 37} if prior else set()
             self.check(label + ' Satchel shows the expected tools and effects',
-                       {21, 28, 29, 30, 31, 72, 76, 104} <= set(satchel)
+                       {17, 28, 29, 30, 31, 72, 76, 104} <= set(satchel)
                        and (set(satchel) & REVIEW_ITEMS) == old_rows, satchel)
             self.shot(c, '07-loadout-' + label)
             self.press(c, 'START', 2, 30)
@@ -337,14 +326,79 @@ class Migration(TrophyReview):
                 self.check(label + ' loses health to rot only in the old cartridge',
                            P.r16(c, hp) == before + 40 - int(prior), P.r16(c, hp))
 
+    def reviewed_loadout(self):
+        # Slot IDs are frozen from the shipped 04e0c592 ABI. Seed the old
+        # cartridge only and prove it can still use the original controls.
+        self.configure(self.args.prior)
+        withdrawn = {6, 19, 21, *range(41, 50), 55, 60, *range(64, 68), 82}
+        retained = {4, 17, 18, 28, 29, 30, 31, 36, 113, 116}
+        bits = {24+i for i in withdrawn | retained} | set(range(142, 148))
+        c = self.start('reviewed-loadout', fixture(b'\xff' * 32768, bits), SEED)
+        self.open_case(c)
+
+        def inv(field):
+            return self.address('LegacyInventory', field)
+
+        def event(field):
+            return self.address('HandoffState', field)
+
+        for field in ('owned','seen'):
+            original = int.from_bytes(self.raw(c, inv(field), 16), 'little')
+            self.write(c, inv(field), (original | int.from_bytes(mask(withdrawn | retained, 16), 'little')).to_bytes(16, 'little'))
+        self.write(c, self.address('PlayerState', 'equip'), bytes([15, 26, 16]))
+        self.write(c, inv('bottles'), bytes([41, 46, 49, 36]))
+        self.write(c, inv('region_tools'), bytes([1, 1]))
+        P.w16(c, inv('skills'), 0x500)
+        P.w8(c, inv('sword_level'), 4)
+        P.w8(c, event('gold_owned'), 15)
+        P.w8(c, event('charm_mask'), 7)
+        self.write(c, event('stock'), struct.pack('<6H', 99, 93, 94, 6, 19, 21))
+        saved = self.save(c, 'Pre-review loadout')
+        for label in ('original', 'converted', 'reloaded'):
+            if label == 'converted':
+                self.configure(self.args.bundle)
+            old = label == 'original'
+            c = self.fresh('review-' + label, saved, start=False)
+            self.check(label + ' offers Continue', P.r8(c, self.has_checkpoint))
+            self.press(c, 'START', 2, 12)
+            self.settle(c, DRAIN)
+            eq = list(self.raw(c, self.address('PlayerState', 'equip'), 3))
+            self.check(label + ' handles both removed bindings and the sword', eq == ([15,26,16] if old else [0,1,0]), eq)
+            bottles = list(self.raw(c, inv('bottles'), 4))
+            self.check(label + ' keeps potion in slot four', bottles == ([41,46,49,36] if old else [0,0,0,36]), bottles)
+            self.check(label + ' preserves Blue Sword and Quick Flip', P.r8(c, inv('sword_level')) == (4 if old else 3)
+                       and P.r16(c, inv('skills')) == (0x500 if old else 0x400))
+            self.check(label + ' preserves both Cream tools', self.raw(c, inv('region_tools'), 2) == bytes([1,1]))
+            self.check(label + ' clears legacy golden halves and charms',
+                       (P.r8(c, event('gold_owned')), P.r8(c, event('charm_mask'))) == ((15,7) if old else (0,0)))
+            goods = struct.unpack('<6H', self.raw(c, event('stock'), 12))
+            self.check(label + ' updates only withdrawn stock', goods[:3] == (99,93,94) and
+                       (goods[3:] == (6,19,21) if old else all(x and x+24 not in self.retired for x in goods)), goods)
+            seen = int.from_bytes(self.raw(c, P.sym('gJournalItemBits'), 20), 'little')
+            self.check(label + ' preserves historic discovery bits', all(seen & (1<<i) for i in bits))
+            self.press(c, 'START', 2, 30)
+            self.press(c, 'SELECT', 2, 30)
+            size, _ = self.abi.variable('gear_menu.c', 'sCount')
+            items, _ = self.abi.variable('gear_menu.c', 'sList')
+            satchel = set(self.raw(c, items, P.r8(c, size)))
+            self.check(label + ' retains Gust Jar and renamed gear, filters retired items',
+                       {17,18,28,29,30,31,113,116,120,121} <= satchel and
+                       ({6,19,21,64,118} <= satchel if old else not (satchel & (withdrawn | {118}))), sorted(satchel))
+            self.shot(c, 'satchel-' + label)
+            self.press(c, 'START', 2, 30)
+            if label == 'converted':
+                self.open_case(c)
+                saved = self.save(c, 'Converted gear')
+
     def run(self):
         self.configure(self.args.prior)
         self.merges, retired, self.pages = catalog(self.abi)
         self.retired = retired
         self.prior_merged = ('journal.c', 'sItemPage') in self.abi.variables
         self.check('Prior IDs resolve to unique visible targets',
-                   len(self.pages) == 80 and set(self.merges.values()) <= self.pages
+                   len(self.pages) == 63 and len(retired) == 53 and len(self.merges) == 31 and set(self.merges.values()) <= self.pages
                    and REVIEW_BITS <= retired and not (self.pages & REVIEW_BITS))
+        previous_regions = 'area_tool_collect' in P._syms
         sram = bytearray(b'\xff' * 32768)
         sram[0x7f00:0x7f0c] = preferences(2, 1)
         history = set(self.merges) | retired
@@ -354,7 +408,7 @@ class Migration(TrophyReview):
         self.select_page(c, ITEMS)
         self.select_entry(c, LAMP)
         self.check('Prior cartridge shows the expected lamp state and catalogue size',
-                   self.catalogue(c)['Count'] == (90 if self.prior_merged else 139)
+                   self.catalogue(c)['Count'] == (80 if previous_regions else 90 if self.prior_merged else 139)
                    and bool(self.catalogue(c)['Seen']) == self.prior_merged)
         self.shot(c, '01-lamp-prior')
         old = self.save(c, 'Prior ROM')
@@ -362,7 +416,7 @@ class Migration(TrophyReview):
         self.resume(old, 'prior-continue', all_bits)
 
         self.configure(self.args.bundle)
-        c = self.upgraded(old, 'upgraded', all_bits, full=True, notes='04-three-of-four')
+        c = self.upgraded(old, 'upgraded', all_bits, full=True)
         new = self.save(c, 'Upgraded ROM')
         self.upgraded(new, 'resaved', all_bits)
         # Leave starter bits out to exercise publication of new generations
@@ -378,12 +432,14 @@ class Migration(TrophyReview):
             groups[target].append(source)
         for index in range(max(map(len, groups.values()))):
             bits = STARTERS | {g[index] for g in groups.values() if index < len(g)}
-            self.upgraded(fixture(old, bits), f'variant-{index + 1}', bits,
-                          notes='05-one-of-four' if not index else None)
+            self.upgraded(fixture(old, bits), f'variant-{index + 1}', bits)
         both = all_bits | set(self.merges.values())
-        self.upgraded(fixture(old, both), 'aliases-and-originals', both, notes='06-complete')
+        self.upgraded(fixture(old, both), 'aliases-and-originals', both)
         self.equipment()
-        self.retired_loadout()
+        if previous_regions:
+            self.reviewed_loadout()
+        else:
+            self.retired_loadout()
 
 
 def main():

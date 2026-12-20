@@ -18,7 +18,7 @@ import critical_path as C
 import probe as P
 
 BOTTLE1, EQ_BOTTLE1, EMPTY, MILK, HALF, RED, MINERAL, FAIRY, DIN = 28, 19, 32, 34, 35, 36, 39, 40, 49
-RETIRED_DRINKS = {33, 37}  # Butter Bottle and Blue Potion
+RETIRED_DRINKS = {33, 37, *range(41, DIN+1)}  # Butter, Blue Potion, Picolytes and charms
 EQUIPMENT, CONTENTS, HUD_TILE, JOURNAL_BASE = 9, 42, 876, 24
 STARTER = [1, 13, 119]  # Sword, Bark Shield, menu-only Drain Cap
 BOTTLES = list(range(BOTTLE1, BOTTLE1+4))
@@ -56,7 +56,7 @@ def run(rom, out):
     def matches(slot, content):
         # 16x16 native icons occupy four consecutive 4bpp tiles.
         vram = 0x06010000 + HUD_TILE*32 + slot*128
-        return read(vram, 128) == read(graphics + (content or EMPTY)*128, 128)
+        return read(vram, 128) == read(graphics + (content or BOTTLE1)*128, 128)
 
     def hud(values):
         return all(matches(i*4, item) and P.r16(c, hud_count+2*i) ==

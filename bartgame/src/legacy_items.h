@@ -207,7 +207,6 @@ int legacy_player_incoming_damage(int damage);
 int legacy_player_outgoing_damage(int damage);
 bool8 legacy_player_minish(void);
 bool8 legacy_player_submerged(void);
-int legacy_player_clone_count(void);
 bool8 legacy_player_draw_override(void);
 
 enum { LPS_SLOW, LPS_SILENCE, LPS_FREEZE, LPS_BURN, LPS_SHOCK,
@@ -218,7 +217,6 @@ int legacy_player_status(int kind);
 void legacy_player_status_clear(int kind);
 void legacy_player_on_hurt(void);
 bool8 legacy_player_try_roll_sword(void);
-bool8 legacy_clone_position(int index,int* x,int* y);
 bool8 legacy_minish_gap_at(int px,int py);
 
 /* Surface mechanics supplied by new terrain sets; logical floor types keep

@@ -50,8 +50,8 @@ allocated. No earlier OBJ palette is changed.
 
 ## Graph-to-room agreement
 
-The logical graph has 50 nodes: two separated terrace components in each of
-25 rooms. A room is 32×24 metatiles. Four profile families vary upper shelf width,
+The logical graph has 32 nodes, two separate terraces in each of
+16 rooms. A room is 32×24 metatiles. Four profile families vary upper shelf width,
 headroom and ledge contours. The lower terrace starts at varying heights. Their
 horizontal walk ports meet neighbouring rooms at consistent heights. Climb
 shafts share a column coordinate across vertically adjacent rooms and extend
@@ -62,7 +62,7 @@ Each physical route derives from a graph edge. Missing edges remain solid.
 A local climb uses actual climbable metatiles between its two floors. North
 climbs enter the northern room's lower component. Reverse downward routes
 enter the southern room's upper component. Long drops have distinct notches
-and target an explicit lower landing two to four rows below. Cave mouths are
+and target an explicit lower landing two or three rows below. Cave mouths are
 paired only where the graph provides a cave edge. Room traversal never assumes
 that a screen's centre identifies the right terrace.
 
@@ -73,7 +73,7 @@ reloading enemies. Its initial height is exactly landingY minus takeoffY;
 other-screen arrivals enter from the top of the final room. A quadratic
 downward acceleration and existing tucked descent pose avoid an upward pop or
 an idle standing pose during the fall. Death state is never replaced by landing
-recovery. Cleared physical gate bits persist independently for all 50
+recovery. Cleared physical gate bits persist independently for all 32
 nodes; clearing a paired gate updates its reciprocal face. Existing
 `gRoom.underlay` retains native substrates, avoiding a duplicate room-sized RAM
 buffer. Enemy clear state, chests, caches and healing use the new area state.
@@ -84,7 +84,9 @@ feature coordinates and actual exits as the live room.
 
 ## Summit combat
 
-Each Pacci opening has a fixed deadline and a 12 HP damage limit. The
+Fire the Spatula at the Wyrm’s head, climb the lowered neck and strike
+the exposed core. Each opening has a fixed deadline and a 12 HP damage
+limit. The
 32 HP Wyrm raises its neck to aim a counter between openings. Step out of
 its lane, then move back into position for another cast. The third trial
 guard protects its front even as it recovers. Dodge the lunge and flank it.
@@ -92,6 +94,10 @@ Walk down through the trial stairs to leave. Knockback alone keeps Bloom
 inside the trial.
 
 ## Verification and evidence
+
+The room and combat counts below describe the earlier 5×5 build. The
+[current graph](GRAPH.md) documents the 4×4 layout and the Spatula now
+performs the flip previously assigned to the cane.
 
 Run `python tools/cream_room_review.py --out <directory> --seeds 256` after the
 normal asset build. The host adapter executes the actual `cream_room.c` and

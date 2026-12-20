@@ -17,7 +17,7 @@ the next visit places the Grail at the center. A death or settings change
 before pickup saves that pending state. Continue reminds the player where
 to collect the prize.
 
-Only collecting the Grail awards this victory. The summit and Earth Element
+Only collecting the Grail awards this victory. The summit and Guardian's Pact
 remain separate routes. All three endings record the result and retire the
 checkpoint before the victory screen. The next warm or cold title offers
 New Game and Options. Victories preserve statistics on the results screen,

@@ -19,7 +19,7 @@ Under **Run Options**, **Save expedition** writes the current gear and route to 
 
 ## Item discoveries
 
-**All profiles have 80 item exhibits.** Finding any version of an item opens
+**All profiles have 63 item exhibits.** Finding any version of an item opens
 its shared page. A ten-arrow bundle and a loose arrow both count toward the
 same discovery. Bloom still receives the amount shown on the pickup.
 
@@ -27,7 +27,26 @@ The Forest Map, Forest Astrolabe, Cream Map and Cream Astrolabe each
 have a page. Find them in separate chests in the region they describe.
 An old map or compass discovery counts toward the matching Forest page.
 
-### Adding a region
+The Trophy Case keeps discoveries across expeditions. The pause menu
+shows current gear, bottle contents and quest progress. The Guardian's
+Pact and Twin Locks track their objectives directly. A saved proof or
+gold half no longer adds a discovery. See the
+[item catalogue](items/PLAYER_ITEM_CATALOG.md) for each saved item ID
+and its current use.
+
+## Trading Cards
+
+There are **12 illustrated cards**. Collect all four common, four
+uncommon, two rare and two ultra-rare prints to earn the Complete Card
+Album milestone. The four trades still use the Blightseeds, Quill Moth,
+Blighted Tree and Blight Heart prints. The Golden Rope encounter and
+its milestone survive the retirement of its card.
+
+Older saves keep the same card numbers. The Moth Confessor, Pacci Cane,
+Grip Bracelet and Golden Rope prints no longer appear or count toward
+album progress. The Grip Bracelet itself still lets Bloom climb.
+
+## Adding a region
 
 Every explorable region has two local discoveries. The Drain is a hub.
 Interiors and trials belong to their parent region. An Astrolabe can be
@@ -39,8 +58,8 @@ found first and marks features in rooms the player already knows.
    Maps and one for Astrolabes. The Pack and Satchel read this table.
 2. Append the Map and Astrolabe IDs together before `JI_COUNT` and add
    their entries to `sRegionalItems`. Give each a regional name and
-   acquisition text in `tools/player_item_catalog.py`. Regenerate the
-   catalog and append the two records to the review sheet. Journal IDs
+   acquisition text in `tools/player_item_catalog.py`. Append the two
+   records to the review sheet and regenerate the catalog. Journal IDs
    from 160 onward use reserved space after the creature records.
 3. Give each tool a distinct, reachable chest in the area's generator
    and fallback layout. Call `area_tool_collect` from those chests only.
@@ -50,16 +69,6 @@ found first and marks features in rooms the player already knows.
    and reload in `tools/regional_tools_native.py`. The host check
    `python3 tools/regional_capacity_host.py` exercises the journal with
    all nine planned pairs.
-
-The **Four Seals** and **Golden Fusion** pages show a piece Bloom has found.
-Finding the first piece in each set adds one discovery. The contract and statue gate
-still require their individual pieces. Check the pause menu for current
-gear, bottle contents and quest items.
-
-Old discoveries unlock the corresponding shared pages. Retired rewards stay
-out of the index and progress total, even on an older save. See the
-[item catalogue](items/PLAYER_ITEM_CATALOG.md) for every page, variant and
-retired record.
 
 ## Reference study
 
@@ -80,7 +89,7 @@ Options is a secondary action in the index, and B backs out to the case.
 ## Records and saves
 
 The case records 14 milestones from gameplay, including the Grail, summit and
-Four Seals endings, all four trades, the Golden Rope victory, and completing the
+Guardian's Pact endings, all four trades, the Golden Rope victory, and completing the
 card collection. Rank and challenge qualifications use the actual profile
 requirements. Items and creatures read the existing discovery journal. Cards
 stay discovered after a trade or a new run, while inspection shows how many

@@ -35,7 +35,13 @@ static const int retired[]={
     LI_KINSTONE_BLUE,LI_KINSTONE_GREEN,
     LI_BOTTLE_BUTTER,LI_BOTTLE_BLUE_POTION,LI_SKILL_DASH_ATTACK,
     LI_SKILL_PERIL_BEAM,LI_SHELLS30,LI_QST_DOGFOOD,LI_QST_MUSHROOM,
-    LI_PIE,LI_UNUSED_SWORD,LI_ORB_GREEN,LI_ORB_BLUE,LI_ORB_RED
+    LI_PIE,LI_UNUSED_SWORD,LI_ORB_GREEN,LI_ORB_BLUE,LI_ORB_RED,
+    LI_FOURSWORD,LI_MOLE_MITTS,LI_PEGASUS_BOOTS,LI_BOTTLE_PICOLYTE_RED,
+    LI_BOTTLE_PICOLYTE_ORANGE,LI_BOTTLE_PICOLYTE_YELLOW,LI_BOTTLE_PICOLYTE_GREEN,
+    LI_BOTTLE_PICOLYTE_BLUE,LI_BOTTLE_PICOLYTE_WHITE,LI_CHARM_NAYRU,
+    LI_CHARM_FARORE,LI_CHARM_DIN,LI_QST_LONLON_KEY,LI_QST_GRAVEYARD_KEY,
+    LI_BIG_KEY,LI_FIRE_ELEMENT,LI_WATER_ELEMENT,LI_WIND_ELEMENT,LI_EARTH_ELEMENT,
+    LI_32,LI_33,LI_5A
 };
 
 int main(void) {
@@ -92,9 +98,26 @@ int main(void) {
     gPl.items2|=ITEM2_ASTROLABE;
     assert(legacy_item_owned(LI_COMPASS));
 
+    /* Weapons and garments removed from a loaded run never take a slot.
+       Keep the best earned sword tier and the original Spatula binding. */
+    legacy_item_grant(LI_PACCI_CANE,1);
+    legacy_item_grant(LI_SKILL_FAST_SPLIT,1);
+    assert(gLegacyInventory.skills&1024);
+    gPl.equip[SLOT_A]=EQ_MOLE_MITTS;
+    gPl.equip[SLOT_B]=EQ_FOUR_SWORD;
+    gPl.equip[SLOT_L]=EQ_PEGASUS_BOOTS;
+    gLegacyInventory.sword_level=4;
+    legacy_items_restore_equipment();
+    assert(gPl.equip[SLOT_A]==EQ_NONE && gPl.equip[SLOT_B]==EQ_SWORD && gPl.equip[SLOT_L]==EQ_NONE);
+    assert(gLegacyInventory.sword_level==3 && !legacy_equip_sword(EQ_FOUR_SWORD));
+    gPl.equip[SLOT_A]=EQ_FOUR_SWORD;
+    gPl.equip[SLOT_L]=EQ_PACCI_CANE;
+    legacy_items_restore_equipment();
+    assert(gPl.equip[SLOT_A]==EQ_NONE && gPl.equip[SLOT_B]==EQ_SWORD && gPl.equip[SLOT_L]==EQ_PACCI_CANE);
+
     /* Live bundles and the empty-vessel label still work. */
     legacy_item_grant(LI_BOTTLE1,1);
-    assert(legacy_gear_def(LI_BOTTLE1)==legacy_item_def(LI_BOTTLE_EMPTY));
+    assert(legacy_gear_def(LI_BOTTLE1)==legacy_item_def(LI_BOTTLE1));
     legacy_item_grant(LI_RUPEE20,1);legacy_item_grant(LI_RUPEE50,1);
     legacy_item_grant(LI_RUPEE100,1);legacy_item_grant(LI_RUPEE200,1);
     legacy_item_grant(LI_BOMBS5,1);legacy_item_grant(LI_ARROWS5,1);legacy_item_grant(LI_ARROWS10,1);
@@ -107,6 +130,13 @@ int main(void) {
     gPl.equip[SLOT_A]=EQ_BOTTLE1;
     gPl.equip[SLOT_B]=EQ_BOTTLE2;
     gPl.equip[SLOT_L]=EQ_BOTTLE3;
+    for(int drink=LI_BOTTLE_PICOLYTE_RED;drink<=LI_CHARM_DIN;drink++){
+        gLegacyInventory.bottles[0]=drink;
+        gLegacyInventory.bottle_charm=1;
+        legacy_items_restore_equipment();
+        assert(gPl.equip[SLOT_A]==EQ_BOTTLE1 && !gLegacyInventory.bottles[0] && !gLegacyInventory.bottle_charm);
+        assert(legacy_gear_def(LI_BOTTLE1)==legacy_item_def(LI_BOTTLE1));
+    }
     gLegacyInventory.bottles[0]=LI_BOTTLE_BUTTER;
     gLegacyInventory.bottles[1]=LI_BOTTLE_BLUE_POTION;
     gLegacyInventory.bottles[2]=LI_BOTTLE_MILK;
@@ -124,12 +154,12 @@ int main(void) {
         legacy_items_restore_equipment();
         assert(gPl.equip[SLOT_A]==EQ_BOTTLE1&&gPl.equip[SLOT_B]==EQ_BOTTLE2&&gPl.equip[SLOT_L]==EQ_BOTTLE3);
         assert(gLegacyInventory.bottles[0]==0&&legacy_bottle_uses(EQ_BOTTLE1)==0);
-        assert(legacy_gear_def(LI_BOTTLE1)==legacy_item_def(LI_BOTTLE_EMPTY));
+        assert(legacy_gear_def(LI_BOTTLE1)==legacy_item_def(LI_BOTTLE1));
         assert(gLegacyInventory.bottles[1]==LI_BOTTLE_HALF_MILK&&legacy_bottle_uses(EQ_BOTTLE2)==1);
         assert(legacy_gear_def(LI_BOTTLE2)==legacy_item_def(LI_BOTTLE_HALF_MILK));
         assert(gLegacyInventory.bottles[2]==LI_BOTTLE_MILK&&legacy_bottle_uses(EQ_BOTTLE3)==2);
         assert(gLegacyInventory.bottles[3]==LI_BOTTLE_FAIRY&&legacy_bottle_uses(EQ_BOTTLE4)==1);
-        assert(gLegacyInventory.skills==(0xfff&~(4|128))&&gLegacyInventory.shells==60);
+        assert(gLegacyInventory.skills==(0xfff&~(4|128|256))&&gLegacyInventory.shells==60);
         assert(legacy_item_owned(LI_SKILL_SWORD_BEAM)&&handoff_beam_any_health());
         for(unsigned i=0;i<sizeof(retired)/sizeof(*retired);i++){
             int id=retired[i];

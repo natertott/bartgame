@@ -52,7 +52,6 @@ int main(void){
  n.legacy_item=LI_COUNT-1;CHECK(!world_tokens_meet(&n));gLegacyInventory.owned[(LI_COUNT-1)>>5]|=1u<<((LI_COUNT-1)&31);CHECK(world_tokens_meet(&n));
  n.keys=3;gPl.keys=2;CHECK(!world_tokens_meet(&n));gPl.keys=3;CHECK(world_tokens_meet(&n)&&gPl.keys==3);
  n.fusions=5;gHandoffState.fusion_flags=4;CHECK(!world_tokens_meet(&n));gHandoffState.fusion_flags=5;CHECK(world_tokens_meet(&n));
- n.gold=9;gHandoffState.gold_fused=1;CHECK(!world_tokens_meet(&n));gHandoffState.gold_fused=9;CHECK(world_tokens_meet(&n));
  n.switch_site=HS_SWITCHES;n.switch_mask=5;switches[HS_SWITCHES]=4;CHECK(!world_tokens_meet(&n));switches[HS_SWITCHES]=5;CHECK(world_tokens_meet(&n));
  n.puzzle_site=HS_BLOCK_MAZE;CHECK(!world_tokens_meet(&n));gHandoffState.completed[HS_BLOCK_MAZE>>3]|=1u<<(HS_BLOCK_MAZE&7);CHECK(world_tokens_meet(&n));
  n.boss_flags=WT_BOSS_HEART|WT_BOSS_CREAM;CHECK(!world_tokens_meet(&n));gWorld.goal=CELLS;CHECK(!world_tokens_meet(&n));gWorld.goal=0;gWorld.cells[0].flags=CF_CLEARED;CHECK(!world_tokens_meet(&n));gCreamProgress.boss_dead=1;CHECK(world_tokens_meet(&n));n.boss_flags=128;CHECK(!world_tokens_meet(&n));

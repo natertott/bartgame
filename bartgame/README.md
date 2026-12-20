@@ -146,8 +146,17 @@ Map reveals rooms in that region and the Astrolabe adds markers.
 
 New runs begin with a sword on B, a shield on L and the Drain Cap in the pack.
 A remains free. Find all other gear during play. Both regions host escalating
-waves and once-only initial rewards. Four regional objectives provide an Earth Element win
-route, with the final seal requiring three actual Forest or Cream trials.
+waves and once-only initial rewards. The Guardian's Pact tracks four regional
+objectives. Complete three trials in either region, defeat the guardian and
+open its chest for the Pact ending. Check the current objective in the Drain.
+
+The Spatula fires a curling shot that flips vulnerable enemies, lifts soft
+soil and activates spring holes. Quick Flip halves its cooldown. Tools,
+quest milestones and upgrades now occupy 63 pages in the Trophy Case.
+The card album has 12 designs. Existing saves keep discoveries for the
+remaining items and cards. Old Fourfold bindings revert to the sword, empty
+mitt and boot slots can be reassigned, and retired drinks leave free bottles.
+
 The original Heart and summit victories remain available. See
 [events and run flow](docs/handoff-restoration/EVENTS.md),
 [regional placement](docs/handoff-restoration/REGIONAL_CONTENT.md) and
@@ -178,11 +187,16 @@ then generates the new maps and clears old room-specific history.
 
 ## Trading Cards
 
-Collect 16 illustrated cards showing BARTGAME's characters, equipment,
-creatures, and places. Enemies drop them at random, and chests, quests, and
-events can award cards. Common cards are green, uncommon cards are bright
-blue, rare cards are deep blue, and ultra-rare cards are gold. Regional waves
-offer repeat chances to find a particular card.
+Collect 12 illustrated cards. Defeated enemies can drop cards, and chests,
+quests and events can award them directly. Regional waves give you another
+chance at a missing card.
+
+| Rarity | Cards |
+| --- | --- |
+| Common · green | Bloom, Billious Peddler, Blightseeds, Healthy Tree |
+| Uncommon · bright blue | Pale Gatekeeper, Grail Lamp, Thorn Bow, Quill Moth |
+| Rare · deep blue | Blighted Tree, Petal Cloak |
+| Ultra-rare · gold | Blight Heart, Summit Guardian |
 
 A thought bubble appears above an available trader as Bloom approaches.
 Press **Select** nearby to see their request, browse your collection, and
@@ -192,8 +206,11 @@ open a cache or pocket door, or release the Golden Rope. Defeating it earns
 or a quiet moment.
 
 From **Start**, open **Key Items** and choose **Cards** to browse your holdings.
-Press **A** to inspect a card's illustration and description. Card counts
-and completed trades are saved with the current run.
+Press **A** to inspect the art and **Left** or **Right** to browse at full size.
+Card counts and completed trades belong to the current expedition. The Trophy
+Case remembers cards across runs, even after you trade away the last copy.
+Older saves keep their discoveries for all 12 cards. Retired cards stay
+hidden and play no part in the Complete Card Album milestone.
 
 ## Controls
 

@@ -6,8 +6,15 @@ The Forest includes cool stone grottos, warm hollow trunks and thickets
 with flowering roots. Curdled Cream uses violet stone and blue crystals.
 The south stairs and their paired lamps mark the way back. Lecterns carry
 the task. A water lily marks the healing pool. The four matching brass
-rings link the Learn and Recall rooms. In Echo Roots, charge the Fourfold
-Sword on a pink pad to form copies. Use R at the jar to change size.
+rings link the Learn and Recall rooms.
+
+- In Echo Roots, push the two statues onto the outer plates, then stand
+  on the middle plate. Use R at the jar to change size.
+- In Three Vaults, strike the marked lever with your sword to open the vault.
+- In Lever Crypt, hit the side switches with your sword and pull the heavy
+  levers with R and the Root Gauntlet.
+- In Twin Locks, press A at both stands in either order, then open the chest.
+  Progress stays with the room when you leave.
 
 The Confessor draws back before a cut. Sidestep across its line of attack.
 The Heart locks its aim for 24 updates before lunging. Move across its path
@@ -23,7 +30,7 @@ explains how Continue works.
   uses 768 of 1,024 hardware tiles and all 12 world palette slots.
 - `src/chambers.c` chooses pictures at map drawing time. The renderer
   retains the logical tiles used by puzzles, saves and collision. Special
-  surfaces such as conveyors, water, clone plates and ice keep their own
+  surfaces such as conveyors, water, pressure plates and ice keep their own
   pictures. Machine inlays follow the real positions after mirroring.
 - `src/myst.c` and `src/handoff_events.c` choose the material and room
   arrangement. `src/handoff_objects.c` supplies the machinery locations.

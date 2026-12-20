@@ -179,7 +179,7 @@ def capture_basic(review, recorder):
 def capture_forest(review, recorder, c):
     boss = review.forest_boss(c)
     world = C.world(c)
-    cells = sorted((i for i in range(25) if i != boss),
+    cells = sorted((i for i in range(len(world['cells'])) if i != boss),
                    key=lambda i: (world['cells'][i]['stage'] not in (1, 2), i))
     for cell in cells:
         review.load_room(c, FOREST, cell)
@@ -308,7 +308,7 @@ CREAM_BEATS = {
     'wall-hit': ('16-wall-fall', None, '', 0),
     'wall-hit-landing': (None, 'fall', 'A hit can knock Bloom off the face', 125),
     'long-drop-landed': ('17-cream-descent', 'drop', 'Commit to a descent across several rooms', 185),
-    'peak-pacci-exposes-core': ('18-summit-pacci', None, '', 0),
+    'peak-pacci-exposes-core': ('18-summit-spatula', None, '', 0),
     'peak-core-hit': ('19-summit-fight', 'summit', 'Find a way onto the summit guardian', 126),
 }
 

@@ -64,11 +64,6 @@ World gWorld;
 u16 gKeysHeld,gKeysDown,gKeysUp;
 #include "legacy_items_metadata.inc"
 @PURE@
-@GOLD@
-bool8 journal_entry(int page,int id,JournalEntry* out) {
-    if(page || id<JI_GOLD_FLOW || id>=JI_GOLD_FLOW+4)return FALSE;
-    *out=sGoldHalves[id-JI_GOLD_FLOW];return TRUE;
-}
 static int checks,failed;
 static void check(const char* name,int pass,int actual,int expected) {
     checks++;if(!pass)failed++;
@@ -112,7 +107,6 @@ static void full_inventory(void) {
             if(alias(i)||(d->flags&(LIF_HIDDEN|LIF_ARCHIVE))||((d->equip!=EQ_NONE)!=(p==PG_ITEMS)))continue;
             expected[base+i]=1;want++;
         }
-        if(p==PG_KEYS){expected[base+MI_GOLD]=1;want++;}
         sPage=p;n=ms_gather(p,output.ids);
         check(p?"full keepsake count":"full tool count",n==want,n,want);
         for(i=0;i<n;i++) {int id=output.ids[i];if(!expected[id]||seen[id]++)ok=0;}
@@ -151,11 +145,6 @@ static void full_inventory(void) {
             }
             check("every populated slot can navigate back to first",ok,ok,1);
         }
-        if(p==PG_KEYS)for(i=0;i<4;i++) {
-            gHandoffState.gold_owned=1u<<i;
-            const MenuItem* item=ms_item(PG_KEYS,KEY_COUNT+MI_GOLD);
-            check("gold half resolves its real journal frame",item&&item->icon==118+i&&item->eq==EQ_NONE,item?item->icon:-1,118+i);
-        }
     }
 }
 static void independent_bits(void) {
@@ -178,14 +167,14 @@ static void independent_bits(void) {
 }
 static void focus_and_counters(void) {
     u8 ids[MS_LIST_MAX];int n,i,found=0;const MenuItem* item;
-    reset();gPl.items=ITEM_SWORD|ITEM_SHIELD;grant_host(LI_MOLE_MITTS);
+    reset();gPl.items=ITEM_SWORD|ITEM_SHIELD;grant_host(LI_PACCI_CANE);
     ms_owned_snapshot(TRUE);n=ms_gather(sPage,ids);ms_focus_cursor(sPage,ids,n);
     item=ms_item(sPage,ids[sCursor]);
-    check("first pause focuses newly awarded noncore tool",sPage==PG_ITEMS&&item->legacy==LI_MOLE_MITTS,item->legacy,LI_MOLE_MITTS);
+    check("first pause focuses newly awarded noncore tool",sPage==PG_ITEMS&&item->legacy==LI_PACCI_CANE,item->legacy,LI_PACCI_CANE);
     grant_host(LI_SKILL_DOWN_THRUST);ms_owned_snapshot(FALSE);n=ms_gather(sPage,ids);ms_focus_cursor(sPage,ids,n);item=ms_item(sPage,ids[sCursor]);
     check("new passive immediately selects its owned page",sPage==PG_KEYS&&item->legacy==LI_SKILL_DOWN_THRUST,item->legacy,LI_SKILL_DOWN_THRUST);
     gHandoffState.gold_owned=8;ms_owned_snapshot(FALSE);n=ms_gather(sPage,ids);ms_focus_cursor(sPage,ids,n);item=ms_item(sPage,ids[sCursor]);
-    check("new gold half immediately selects its grouped page",sPage==PG_KEYS&&item->legacy==MI_GOLD,item->legacy,MI_GOLD);
+    check("old gold bits leave focus on the skill",sPage==PG_KEYS&&item->legacy==LI_SKILL_DOWN_THRUST,item->legacy,LI_SKILL_DOWN_THRUST);
     reset();gLegacyInventory.kinstones[1]=3;n=ms_gather(PG_KEYS,ids);
     for(i=0;i<n;i++)if(ids[i]==KEY_COUNT+LI_KINSTONE)found++;
     check("old colored trade counters never add a keepsake",found==0,found,0);
@@ -198,11 +187,12 @@ static void bottles(void) {
     reset();int counters=ms_gather(PG_KEYS,ids);
     for(i=LI_BOTTLE1;i<=LI_CHARM_DIN;i++)grant_host(i);
     for(i=0;i<4;i++)for(j=LI_BOTTLE_EMPTY;j<=LI_CHARM_DIN;j++){
-        if(j==LI_BOTTLE_BUTTER||j==LI_BOTTLE_BLUE_POTION)continue;
+        if(j!=LI_BOTTLE_EMPTY && !legacy_item_active(j))continue;
+        int shown=j==LI_BOTTLE_EMPTY?LI_BOTTLE1:j;
         gLegacyInventory.bottles[i]=j==LI_BOTTLE_EMPTY?0:j;
         const MenuItem* m=ms_item(PG_ITEMS,ITEM_COUNT+LI_BOTTLE1+i);
         if(m->eq!=EQ_BOTTLE1+i || m->legacy!=LI_BOTTLE1+i ||
-           m->icon!=gLegacyItemDefs[j].frame || m->name!=gLegacyItemDefs[j].name ||
+           m->icon!=gLegacyItemDefs[shown].frame || m->name!=gLegacyItemDefs[shown].name ||
            ms_count(m)!=(j==LI_BOTTLE_EMPTY?0:j==LI_BOTTLE_MILK?2:1))valid=0;
     }
     check("all four vessel controls keep identity while exposing every content and count",valid,valid,1);
@@ -211,7 +201,7 @@ static void bottles(void) {
     n=ms_gather(PG_KEYS,ids);
     check("stored or spent bottle contents do not become keepsakes",n==counters,n,counters);
     gHandoffState.charm_mask=2;n=ms_gather(PG_KEYS,ids);
-    check("a consumed charm stays visible as an active effect",n==counters+1&&ids[counters]==KEY_COUNT+LI_CHARM_FARORE,n,counters+1);
+    check("a retired charm leaves no effect row",n==counters,n,counters);
 }
 static void merged_equipment(void) {
     u8 ids[MS_LIST_MAX];int i,n,ok;
@@ -225,7 +215,7 @@ static void merged_equipment(void) {
     grant_host(LI_BLUE_SWORD);grant_host(LI_FOURSWORD);gPl.items2|=ITEM2_SHIELD_UPGRADE;
     n=ms_gather(PG_ITEMS,ids);
     m=ms_item(PG_ITEMS,0);
-    check("Blue replaces Red and keeps Fourfold separate",n==4&&m->icon==LI_BLUE_SWORD&&m->eq==EQ_SWORD&&ids[3]==ITEM_COUNT+LI_FOURSWORD,n,4);
+    check("Blue replaces Red and an old Fourfold stays hidden",n==3&&m->icon==LI_BLUE_SWORD&&m->eq==EQ_SWORD&&!menu_gear_visible(LI_FOURSWORD),n,3);
     m=ms_item(PG_ITEMS,1);
     check("Pack and Satchel replace Bark Shield with working Mirror Shield",m->eq==EQ_MIRROR_SHIELD&&menu_gear(LI_SHIELD).equip==EQ_MIRROR_SHIELD&&!menu_gear_visible(LI_MIRROR_SHIELD),m->eq,EQ_MIRROR_SHIELD);
     grant_host(LI_SKILL_SWORD_BEAM);ms_owned_snapshot(FALSE);
@@ -235,45 +225,28 @@ static void merged_equipment(void) {
     grant_host(LI_BOOMERANG);grant_host(LI_MAGIC_BOOMERANG);
     gPl.items|=ITEM_BOMBS;grant_host(LI_REMOTE_BOMBS);
     n=ms_gather(PG_ITEMS,ids);
-    check("short, steerable, ordinary and remote controls remain separate",n==8&&menu_gear(LI_BOOMERANG).equip==EQ_BOOMERANG&&menu_gear(LI_MAGIC_BOOMERANG).equip==EQ_MAGIC_BOOMERANG&&menu_gear(LI_REMOTE_BOMBS).equip==EQ_REMOTE_BOMBS,n,8);
-    static const int archived[]={
-        LI_BOTTLE_BUTTER,LI_BOTTLE_BLUE_POTION,LI_SKILL_DASH_ATTACK,LI_SKILL_PERIL_BEAM,
-        LI_SHELLS30,LI_QST_DOGFOOD,LI_QST_MUSHROOM,LI_PIE,LI_UNUSED_SWORD,
-        LI_ORB_GREEN,LI_ORB_BLUE,LI_ORB_RED,
-        LI_OCARINA,LI_BOTTLE_EMPTY,LI_SHELLS,LI_DUNGEON_MAP,LI_SMALL_KEY,LI_RUPEE1,
-        LI_RUPEE5,LI_KINSTONE,LI_HEART,LI_KINSTONE_BAG,LI_BOMBS10,LI_BOMBS30,LI_ARROWS30
-    };
+    check("short, steerable, ordinary and remote controls remain separate",n==7&&menu_gear(LI_BOOMERANG).equip==EQ_BOOMERANG&&menu_gear(LI_MAGIC_BOOMERANG).equip==EQ_MAGIC_BOOMERANG&&menu_gear(LI_REMOTE_BOMBS).equip==EQ_REMOTE_BOMBS,n,7);
     ok=1;
-    for(i=0;i<sizeof(archived)/sizeof(*archived);i++) {
-        grant_host(archived[i]);
-        if(menu_gear_visible(archived[i]))ok=0;
+    int archived=0;
+    for (i=1;i<LI_COUNT;i++) if(gLegacyItemDefs[i].flags&LIF_ARCHIVE) {
+        grant_host(i);
+        archived++;
+        if(menu_gear_visible(i))ok=0;
     }
-    check("all archived physical IDs stay out of the Satchel",ok,ok,1);
+    check("all archived physical IDs stay out of the Satchel",ok&&archived==49,archived,49);
     grant_host(LI_RUPEE200);grant_host(LI_ARROWS5);grant_host(LI_BOMBS5);
     n=ms_gather(PG_KEYS,ids);
-    check("old awards and refills add no phantom possessions",n==3&&ms_gather(PG_ITEMS,ids)==8&&!menu_gear_visible(LI_OCARINA)&&!menu_gear_visible(LI_KINSTONE),n,3);
-    ok=1;
-    for(i=0;i<4;i++) {
-        grant_host(i<3?LI_FIRE_ELEMENT+i:LI_EARTH_ELEMENT);
-        gHandoffState.gold_owned|=1u<<i;
-        ms_owned_snapshot(FALSE);n=ms_gather(PG_KEYS,ids);
-        if(n!=5||ids[2]!=KEY_COUNT+LI_EARTH_ELEMENT||ids[4]!=KEY_COUNT+MI_GOLD||sStudyFocus[PG_KEYS]!=KEY_COUNT+MI_GOLD||seal_bits()!=((1<<(i+1))-1))ok=0;
-    }
-    check("four seals and four gold pieces use two progress rows",ok,ok,1);
+    check("old awards and refills add no phantom possessions",n==3&&ms_gather(PG_ITEMS,ids)==7&&!menu_gear_visible(LI_OCARINA)&&!menu_gear_visible(LI_KINSTONE),n,3);
     ok=1;
     for(i=1;i<16;i++){
-        int count=0,j;
         reset();
         gHandoffState.gold_owned=i;
-        for(j=0;j<4;j++)if(i&(1<<j)){
-            grant_host(j<3?LI_FIRE_ELEMENT+j:LI_EARTH_ELEMENT);count++;
-        }
-        MenuGear seals=menu_gear(LI_EARTH_ELEMENT);
-        if(seals.description[0]!='0'+count||!legacy_item_owned(seals.frame))ok=0;
-        MenuGear gold=menu_gear(MI_GOLD);
-        if(gold.description[0]!='0'+count||gold.frame<118||gold.frame>121||!(i&(1<<(gold.frame-118))))ok=0;
+        for(int j=0;j<4;j++)if(i&(1<<j))grant_host(LI_EARTH_ELEMENT+j);
+        ms_owned_snapshot(TRUE);
+        n=ms_gather(PG_KEYS,ids);
+        if(n!=2||menu_gear_visible(LI_EARTH_ELEMENT))ok=0;
     }
-    check("all partial sets show an earned icon and live progress",ok,ok,1);
+    check("no partial seal or gold set adds a page",ok,ok,1);
 }
 int main(void) {
     full_inventory();independent_bits();focus_and_counters();bottles();merged_equipment();
@@ -291,7 +264,6 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     legacy = (ROOT/'src/legacy_items.c').read_text()
-    journal = (ROOT/'src/journal.c').read_text()
     pure = '\n'.join(block(legacy, marker) for marker in (
         'static bool8 valid(int item)', 'static bool8 bottle_content(int item)', 'bool8 legacy_item_owned(int item)',
         'const LegacyItemDef* legacy_item_def(int item)', 'const LegacyItemDef* legacy_gear_def(int item)',
@@ -300,7 +272,7 @@ def main():
     handoff = (ROOT/'src/handoff_events.c').read_text()
     pure += '\n' + next(line for line in handoff.splitlines() if line.startswith('#define FOOD('))
     pure += '\n' + block(handoff, 'bool8 handoff_beam_any_health(void)')
-    unit = HARNESS.replace('@PURE@', pure).replace('@GOLD@', block(journal, 'static const JournalEntry sGoldHalves[4]'))
+    unit = HARNESS.replace('@PURE@', pure)
     (out/'fixture.c').write_text(unit)
     shutil_header = out/'assets.h'
     shutil_header.write_bytes(args.assets.read_bytes())

@@ -9,7 +9,7 @@ enum { WT_BOSS_HEART=1, WT_BOSS_CREAM=2 };
    zero masks/counts and WT_NO_SITE mean that fact is not required. */
 typedef struct {
     u16 old_items;
-    u8 legacy_item, keys, fusions, gold;
+    u8 legacy_item, keys, fusions;
     u8 switch_site, switch_mask, puzzle_site, boss_flags;
 } WorldTokenNeed;
 WorldTokenNeed world_tokens_empty(void);

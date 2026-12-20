@@ -5,7 +5,8 @@
 
 enum CardRarity { CARD_COMMON, CARD_UNCOMMON, CARD_RARE, CARD_ULTRA_RARE, CARD_RARITY_COUNT };
 
-/* Order is shared with the published artwork and the saved inventory. */
+/* The 16 slots still index the artwork and old save data. Retired slots
+   stay reserved so the bosses at 12 and 13 keep their original IDs. */
 enum TradingCardId {
     CARD_BLOOM, CARD_BILLIOUS_PEDDLER, CARD_BLIGHTSEEDS, CARD_HEALTHY_TREE,
     CARD_PALE_GATEKEEPER, CARD_GRAIL_LAMP, CARD_THORN_BOW, CARD_SPORE_BAT,
@@ -13,6 +14,15 @@ enum TradingCardId {
     CARD_BLIGHT_HEART, CARD_GLEEROK, CARD_GRIP_BRACELET, CARD_GOLDEN_ROPE,
     CARD_COUNT
 };
+
+#define CARD_SAVE_MASK ((1u << CARD_COUNT) - 1u)
+#define CARD_RETIRED_MASK ((1u << CARD_THORN_KNIGHT) | (1u << CARD_PACCI_CANE) | \
+                           (1u << CARD_GRIP_BRACELET) | (1u << CARD_GOLDEN_ROPE))
+#define CARD_ALBUM_MASK (CARD_SAVE_MASK & ~CARD_RETIRED_MASK)
+
+static inline bool8 trading_card_active(int id) {
+    return (unsigned)id < CARD_COUNT && (CARD_ALBUM_MASK & (1u << id)) != 0;
+}
 
 enum CardRewardSource { CARD_REWARD_CHEST, CARD_REWARD_QUEST, CARD_REWARD_EVENT };
 

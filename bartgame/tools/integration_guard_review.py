@@ -2,7 +2,7 @@
 """Native mGBA counterprobes for cross-system damage and modal boundaries.
 
 Fixtures supply only player health, ownership, equipment, bottle contents,
-Nayru ownership, navigation/facing and a Bomb Peahat spawn request.
+old charm bits, navigation/facing and a Bomb Peahat spawn request.
 Real hostile bombs supply damage and a Sage interaction supplies dialogue. No enemy HP/state, completion,
 terrain, VRAM or framebuffer is changed. This is an isolated private SRAM core.
 """
@@ -45,8 +45,9 @@ class Review:
         # bottle[0] is42; HandoffState's first food word starts16 and charms20.
         for name, charm, initial_hp, expected_hp, expected_fairy in (
             ('unmitigated lethal damage invokes Fairy', 0, 4, 24, 0),
-            ('Nayru nonlethal damage preserves Fairy', 1, 4, 3, 0x28),
-            ('Nayru lethal remainder still invokes Fairy', 1, 1, 24, 0),
+            ('a saved Nayru bit cannot prevent a lethal hit', 1, 4, 24, 0),
+            ('all retired charm flags still allow a full hit', 7, 8, 4, 0x28),
+            ('a one-HP hit still invokes Fairy', 1, 1, 24, 0),
         ):
             c = self.fresh()
             pl, inv, hs = (P.sym(n) for n in ('gPl', 'gLegacyInventory', 'gHandoffState'))

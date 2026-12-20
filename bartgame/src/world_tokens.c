@@ -9,7 +9,7 @@
 #include "world.h"
 
 WorldTokenNeed world_tokens_empty(void) {
-    WorldTokenNeed n={0,0,0,0,0,WT_NO_SITE,0,WT_NO_SITE,0};
+    WorldTokenNeed n={0,0,0,0,WT_NO_SITE,0,WT_NO_SITE,0};
     return n;
 }
 bool8 world_tokens_meet(const WorldTokenNeed* n) {
@@ -18,7 +18,6 @@ bool8 world_tokens_meet(const WorldTokenNeed* n) {
     items=(u16)(gPl.items|((u16)gPl.items2<<8));
     if((items&n->old_items)!=n->old_items || gPl.keys<n->keys ||
        (gHandoffState.fusion_flags&n->fusions)!=n->fusions ||
-       (gHandoffState.gold_fused&n->gold)!=n->gold ||
        (n->legacy_item&&!legacy_item_owned(n->legacy_item)))return FALSE;
     if(n->switch_mask && (n->switch_site==WT_NO_SITE ||
        (handoff_switch_facts(n->switch_site)&n->switch_mask)!=n->switch_mask))return FALSE;

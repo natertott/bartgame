@@ -99,17 +99,12 @@ class Cartridge:
         mapping = self.addr('sItemPage', slots)
         regional_count = slots - 146
         assert regional_count >= 2 and regional_count % 2 == 0
-        groups = self.addr('sItemGroups', 16)
         items, retired = [], []
         def add(raw, entry):
             status = self.data[mapping + raw]
             if status == 255:
                 retired.append(entry)
             elif status == 0:
-                if raw in (24 + 0x40, 142):  # Earth Element and Flow Gold Half
-                    offset = groups + (8 if raw == 142 else 0)
-                    title, notes = struct.unpack_from('<II', self.data, offset)
-                    entry = (self.string(title), self.string(notes), entry[2])
                 items.append(entry)
 
         for i, entry in enumerate(self.exhibits('sItems', 24)):
@@ -137,8 +132,13 @@ class Cartridge:
 
     def cards(self):
         cards = []
-        for i in range(16):
-            name, desc, rarity = struct.unpack_from('<IIB', self.data, self.addr('gTradingCards')+i*12)
+        # A retired card leaves a hole at its original inventory / artwork ID.
+        size, = (length for name, length in self.symbols if name == 'gTradingCards')
+        table = self.addr('gTradingCards', size)
+        for i in range(size // 12):
+            name, desc, rarity = struct.unpack_from('<IIB', self.data, table+i*12)
+            if not name:
+                continue
             cards.append((self.string(name), self.string(desc), self.art('card', i), rarity))
         return cards
 
@@ -326,15 +326,14 @@ def contents(b, item_pages, creature_pages):
 
 def plate_cards(b, cards):
     for spread in range(2):
-        b.start('The card album','Card plates',('Green and bright blue inks.','Deep blue and gold inks.')[spread])
-        for j,(name,_,im,r) in enumerate(cards[spread*8:spread*8+8]):
-            row,col=divmod(j,4); x=22+89*col; y=87+141*row
-            b.rect(x,y,80,95,('#314C36','#244C60','#343D69','#6A4F27')[r])
-            b.image(im,x+4,y+10,72,72,native=True)
-            b.label(x+5,y+91,['COMMON','UNCOMMON','RARE','ULTRA-RARE'][r],'Bold',6.6,WHITE)
-            b.para(x,y+109,83,name,'Bold',9.2,11,INK)
+        b.start('The card album','Card plates',('The woods and their keepers.','Tools, creatures and guardians.')[spread])
+        for j,(name,_,im,r) in enumerate(cards[spread*6:spread*6+6]):
+            row,col=divmod(j,3); x=22+121*col; y=85+143*row
+            b.rect(x,y,110,116,('#314C36','#244C60','#343D69','#6A4F27')[r])
+            b.image(im,x+7,y+5,96,96,native=True)
+            b.label(x+7,y+111,['COMMON','UNCOMMON','RARE','ULTRA-RARE'][r],'Bold',7,WHITE)
+            b.label(x,y+129,name,'Bold',9.2,INK)
         b.end()
-
 
 
 def field_lessons(b,items):
@@ -349,17 +348,17 @@ def field_lessons(b,items):
             ('Roll Attack','Attack out of movement','With Roll Attack learned, press the sword button during a roll to thrust. Down Thrust turns a descending cloak jump into a strike.'),
             ('Sword Beam','Choose the right opening','Sword Beam fires at full health. The Enduring Blade lets a learned beam fire at any health.')]),
         ('Crossings','Look for the object that makes the crossing possible.',[
-            ('Cane of Pacci','Springs and shells','Point the cane at a marked spring hole. It can also tip armored creatures so the soft part is exposed. Along the Cream summit route, save a slot for the cane.'),
+            ('Spatula','Springs and shells','Fire a shot to flip a pot, tip an armored creature or wake a spring hole. Quick Flip cuts the time between shots in half. Aim at a glint on soft soil to turn it over.'),
             ('Flippers','Water, wind and rails','With Flippers, press A in deep water to dive briefly. In a rail chamber, A boards the minecart and requests a stop at the next station. Directional input steers a silk parachute.'),
-            ('Fourfold Sword','Heavy mechanisms','Charge the Fourfold Sword on split pads to form companions. Line them up with broad switches. The Root Gauntlet helps with heavy obstacles elsewhere.')]),
+            ('Root Gauntlet','Heavy mechanisms','In Lever Crypt, pull all three handles with R. The heavy one needs the Gauntlet. Strike the side handles with the sword. In Echo Roots, push the statues onto the outer plates and stand in the middle.')]),
         ('Tricks of the trade','Tools keep working between fights.',[
             ('Boomerang','Recover from a distance','Throw a boomerang across the room to stun, work a switch or fetch loose pickups. The sword also collects hearts and gilt within the blade’s reach.'),
             ('Glass Bottle','Keep a second chance','Equip an empty bottle beside water or a loose fairy. Stored water feeds a marked sprout. A bottled fairy can rescue Bloom when he falls. Milk provides two drinks.'),
             ('Gust Jar','Open the path','Hold the jar on dust or webs. Release a charged gust to shove. For a cracked wall, tap Blightseeds to drop one, or hold and release to throw it. Save the Grail Lamp for silk and censers.')]),
         ('Shared discoveries','The Trophy Case remembers finds across expeditions.',[
             ('Glass Bottle','One page, four bottles','Each Glass Bottle award adds a vessel until you have four. Open your Satchel to see what each holds. Assign a bottle to a button and check the number of servings left.'),
-            ('Four Seals','Follow the contract','Your first proof opens the Four Seals page. It records each proof you have ever earned. For the current expedition, open Key Items and check which seals you carry.'),
-            ('Golden Fusion','Read the gold pieces','The Flow piece opens a gate. The statue seal needs Left, Middle and Right together. The Golden Fusion page records each find. Check Key Items before visiting a seal.')])]
+            ('Gilt','Count every coin','Loose gilt and treasure purses share a single page. Bloom can carry up to 999 gilt. The Peddler in the Drain sells supplies and Healing Petals.'),
+            ('Blightseed Refill','One entry for refills','After finding the seed bag, collect loose drops to add three Blightseeds. The Peddler sells five for 25 gilt. Both amounts count toward the same discovery.')])]
     for idx,(title,intro,rows) in enumerate(units):
         b.start('Field techniques',title,intro,{0:'lessons',4:'discoveries'}.get(idx))
         for i,(item,head,desc) in enumerate(rows):
@@ -376,10 +375,10 @@ def field_lessons(b,items):
 def checklist(b):
     b.start('Beyond the endings','Milestones','Fourteen brass plaques. A single profile carries them across expeditions.','milestones')
     data=[('First Victory','Finish any route.'),('The Grail','Take the Grail from the fallen Heart.'),
-          ('Summit Guardian','Defeat the Peak Curd Wyrm.'),('Four-Seal Champion','Claim the Earth Element.'),
+          ('Summit Guardian','Defeat the Peak Curd Wyrm.'),("Guardian’s Pact","Open the guardian’s chest."),
           ("Peddler’s Exchange",'Give the Peddler Blightseeds.'),('Moss Archivist','Give the Archivist Quill Moth.'),
           ('Brook Locksmith','Trade the Blighted Tree card.'),('Rind Collector','Trade the Blight Heart card.'),
-          ('Golden Rope','Defeat the summoned Golden Rope.'),('Complete Card Album','Discover all sixteen designs.'),
+          ('Golden Rope','Defeat the summoned Golden Rope.'),('Complete Card Album','Discover all twelve designs.'),
           ('Cream Access','Earn 500 points or win once.'),('Hidden Pot Trials','Earn 500 points.'),
           ('Advanced Trials','Earn 1,500 points or win twice.'),('Rank IV','Accumulate 2,000 points.')]
     for i,(name,how) in enumerate(data):
@@ -392,7 +391,7 @@ def checklist(b):
 
 def create(b):
     cart=b.cart; items,retired=cart.items(); creatures=cart.creatures();cards=cart.cards()
-    assert len(items) >= 80 and (len(retired),len(creatures),len(cards))==(25,84,16)
+    assert len(items) >= 63 and (len(retired),len(creatures),len(cards))==(48,84,12)
     item_pages, creature_pages = (len(items)+9)//10, (len(creatures)+9)//10
     b.page=1; b.c.bookmarkPage('cover'); b.c.addOutlineEntry('Cover','cover',0)
     b.image(b.cover,0,0,SIZE,SIZE); b.rect(0,365,SIZE,31,INK)
@@ -419,14 +418,14 @@ def create(b):
     b.topic('Second region','The Curdled Cream','Every room can hold a lower route and an upper shelf.',
             'grip-bracelet','Press Up against marked rock to grip it. Move in all four directions and swing while climbing. A hit knocks you loose.',
             [('Read the cliff','Ladders and rock faces join shelves. Caves can link distant rooms. A worn lip marks a committed drop, sometimes across several rooms. Check the atlas for the landing.'),
-             ('Work toward the peak','The three trials award Blightseeds, the Grail Lamp, then the Petal Cloak and Cane of Pacci. At the summit, turn the guardian’s head with the cane and strike the exposed core.')],'cream')
+             ('Work toward the peak','The trials award Blightseeds, the Grail Lamp, then the Petal Cloak and Spatula. Fire the Spatula at the guardian’s head, climb its back and strike the exposed core.')],'cream')
     b.topic('Exploration','Side paths & trials','A new seed deals its favors and hazards into different rooms.',
             'regional-map','Select an explored room on the map. Its discovered features help you retrace a useful detour.',
             [('Seven field jobs','A regional giver may ask for a pot search, hunt, scavenger search, unseen crossing, delivery of a carried pot, courier run, or block puzzle. Listen for the stakes and the destination.'),
              ('Waves and chambers','A wave site keeps sending tougher groups. Five clears earn the Golden Croissant, which protects you briefly on room entry. Elsewhere, watch for matching memory runes, pressure plates, cisterns and locked caches.')],'trials')
     b.people('On the road','Listen from the front with A. Some favors take a second conversation.',[
         ('Bloom','A flower-and-root wanderer with a sword, a Bark Shield and a way home. Choose the rest of his tools as the expedition unfolds.',cart.art('portrait',0)),
-        ('The Drain Wizard','The pale keeper with a lit staff. Ask about your next trial and the regional seals.',cart.face('GATEKEEPER')),
+        ('The Drain Wizard','The pale keeper with a lit staff. Ask about your next trial and the Guardian’s Pact.',cart.face('GATEKEEPER')),
         ('The Hermit Knight','His rusting sword can no longer clear his glade. Talk again after the last beast falls for a key and gilt.',cart.face('HERMIT')),
         ('The Weeping Nun','Return her lost relic from another chamber. She gives Bloom a Heart Container.',cart.face('NUN')),
         ('The Blind Gardener','Light his four censers with the Grail Lamp and return to collect a key.',cart.face('GARDENER'))],'people')
@@ -435,7 +434,7 @@ def create(b):
         ('Moss Archivist','After four kills, bring a Quill Moth print. The Archivist pays 100 gilt and opens a nearby cache.',cart.art('portrait',2)),
         ('Brook Locksmith','Return when the brook is quiet. The Blighted Tree print opens a real door to a hidden pocket.',cart.art('portrait',3)),
         ('Rind Collector','After fifteen kills, bring the Blight Heart print to this Cream shelf. The Golden Rope it summons pays 200 gilt and a Heart Piece.',cart.art('portrait',4))])
-    b.topic('Collection','Trading Cards','Sixteen original prints. Spare copies belong to the current expedition.',
+    b.topic('Collection','Trading Cards','Twelve original prints. Spare copies belong to the current expedition.',
             'billious-trader','Read the request, scroll to an owned card and press A to offer. A wrong guess keeps your card.',
             [('Where to look','Enemy defeats, chests, quests and events can award cards. Regional waves provide repeat chances. Green means common, bright blue uncommon, deep blue rare and gold ultra-rare.'),
              ('Other people to seek','The Stranger in a hollow sells a Heart Piece for 10 gilt. Mountain folk share advice about shelves and trials. Field givers set the terms of a job, and a courier’s recipient waits in the named region.')],'album')
@@ -447,7 +446,7 @@ def create(b):
     b.topic('Objectives','Three ways to win','Any ending completes the expedition. The Trophy Case survives it.',
             'forest-heart','Watch the Heart’s pulse. Its spores and lunges change as it weakens. Stay for the Grail when it falls.',
             [('The Grail and the summit','Defeat the Blight Heart and take its Grail. Or earn the three ascent tools, reach the high peak and defeat the Peak Curd Wyrm. Each route has its own trophy.'),
-             ('The Four Seals','Find the current regional objective on your atlas or ask the Wizard. Earn Fire, Water and Wind proofs. Finish the three trials in either region to reach the last guardian, then collect the Earth Element.')],'goals')
+             ('The Guardian’s Pact','Follow four objectives on your atlas or ask the Wizard. Finish all three trials in either region to reach the last guardian. Defeat it and open its chest to win.')],'goals')
     field_lessons(b,items)
     b.catalogue(items,'Item register','items')
     b.catalogue(creatures,'Creature register','creatures')

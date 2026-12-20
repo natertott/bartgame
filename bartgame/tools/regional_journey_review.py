@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Exercise real regional quests and the four-objective Earth victory in mGBA.
+"""Exercise real regional quests and the four-objective Guardian's Pact in mGBA.
 
 The normal ROM and its exact committed ABI are used. Introductory dialogue, NPC
-acceptance, quest actions, enemy damage, objectives and the Earth pickup use
+acceptance, quest actions, enemy damage, objectives and the guardian chest use
 real input. No inventory, health, enemy, completion, gate or terrain is assigned.
 Hero position/facing are disclosed navigation fixtures. The isolated quest
 suite additionally requests the game's ordinary regional room-load path; the
@@ -95,7 +95,7 @@ def extra_abi(bundle,out,headers):
     expressions.update({'quest_'+f:'offsetof(HandoffQuest,'+f+')' for f in QUEST_FIELDS})
     for f in ('points','point_count','giver','receiver','owned','board','plan','wave_site','component'):
         expressions['r_'+f]='offsetof(__typeof__(r),'+f+')'
-    for f in ('clock','clean','count','site','kind','board_x','board_y','phase','quota','switch_mask','goal_spawned'):
+    for f in ('clock','clean','count','site','kind','board_x','board_y','phase','quota','switch_mask','prize'):
         expressions['s_'+f]='offsetof(__typeof__(s),'+f+')'
     if 'watch_grace' in (out/'handoff_events.c').read_text():
         for f in ('icons','warning','watch_turn','watch_grace'):
@@ -524,7 +524,9 @@ class Journey:
                     self.run.keys([],30)
             elif q['mode']==1:
                 self.wait_normal();self.nav(q['cargo_x'],q['cargo_y']+22,0);self.run.tap('B',20)
-            else:raise RuntimeError('dig Scavenger mode needs real Mitts assignment reviewer support')
+            else:
+                self.equip(18)  # Spatula
+                self.nav(q['cargo_x'],q['cargo_y']+32,0);self.run.tap('A',32)
         elif kind==4:
             self.walk_stealth()
         elif kind==5:
@@ -772,6 +774,9 @@ class Journey:
         elif kind==12:
             self.equip(15)
             for i in range(3):self.wait_normal();self.nav((8+i*8)*16+8,10*16+36,0);self.run.tap('A',32)
+        elif kind==26:
+            for x in (12,19):
+                self.wait_normal();self.nav(x*16+8,10*16+14,0);self.run.tap('A',8);self.run.dismiss()
         elif kind==27:self.finish_traversal(plan['traversal_variant'])
         elif kind==28 and plan['mechanism_variant']==2:self.ride_ferry(site)
         else:raise RuntimeError(('unimplemented reviewer for real chain event family',kind,plan))
@@ -819,34 +824,30 @@ class Journey:
             self.run.keys([],34);v=self.run.snapshot();facts=self.trial_facts()
             self.check('three early regional objectives cannot bypass the original trials',v['chain']['step']==3 and v['chain']['state']==0 and v['chain']['kind']==3 and v['chain']['target']==0 and v['state']==1 and not any(f['won'] or f['claimed'] for f in facts),dict(state=v,facts=facts))
             self.run.image('original-trials-still-required');self.return_hub();self.courier_checkpoint();self.scope_complete=all(c['passed'] for c in self.checks);return
-        # Last boss created a tangible actor. Wait before moving onto the
-        # element and establish that the four objectives alone did not win.
-        before=self.run.snapshot();earth=[]
-        for i in range(1,96):
-            actor=P.actor(self.c,i)
-            if actor['kind']==6 and actor['type']==22 and P.r8(self.c,P.sym('gActors')+64*i+48)==0x40:earth.append(actor)
-        self.check('four objectives leave physical Earth pickup pending',before['state']==1 and before['chain']['step']==4 and before['chain']['state']==1 and len(earth)==1,dict(state=before,actors=earth))
-        self.run.image('earth-waiting')
-        if not earth:
-            # The fixed visible native center is the source materialization
-            # point; still check the real pickup inventory/state transition.
-            x,y=(264,190) if self.area()==4 else tuple(v*16+d for v,d in zip(before['spots']['cache'],(8,14)))
-        else:x,y=earth[0]['x'],earth[0]['y']
-        self.wait_normal();self.nav(x,y,0);self.run.keys([],25);self.run.dismiss();self.run.image('earth-victory')
-        after=self.run.snapshot();self.check('physical Earth Element pickup wins the new run path',after['state']==6 and after['chain']['state']==2,dict(before=before,after=after))
+        # The last guardian leaves a normal closed chest. Walk up to it
+        # before pressing A to check the old auto-pickup path is gone.
+        self.wait_normal();self.nav(16*16+8,12*16+14,0);self.run.keys([],25)
+        before=self.run.snapshot()
+        self.check('four objectives leave the guardian chest awaiting A',before['state']==1 and before['chain']['step']==4 and before['chain']['state']==1 and self.private('s_prize')==1 and self.run.u16('gHandoffState',self.extra['handoff_contract_item'])==0,before)
+        self.run.image('pact-waiting')
+        self.run.tap('A',12);self.run.dismiss();self.run.image('pact-victory')
+        after=self.run.snapshot()
+        self.check('opening the guardian chest wins the pact',after['state']==6 and after['chain']['state']==2,dict(before=before,after=after))
+        owned=after['inventory']['owned']
+        self.check('no Fourfold or elemental items earned',not (owned[0]&(1<<6) or owned[2]&15),owned)
         if after['state']==6:self.new_run_after_chain_win()
         self.scope_complete=all(c['passed'] for c in self.checks)
 
     def new_run_after_chain_win(self):
-        """Cold boot only the exact SRAM produced by the genuine Earth win."""
-        saved=self.read(0x0e000000,32768);(self.out/'earth-victory-private.bin').write_bytes(saved)
-        self.run.keys([],150);self.run.image('earth-victory-panel')
+        """Cold boot only the exact SRAM produced by the genuine Pact win."""
+        saved=self.read(0x0e000000,32768);(self.out/'pact-victory-private.bin').write_bytes(saved)
+        self.run.keys([],150);self.run.image('pact-victory-panel')
         private=self.out/'cold-after-win';private.mkdir(exist_ok=True);rom=private/'bartgame.gba';shutil.copy2(self.bundle/'bartgame.gba',rom)
         c=mgba.core.load_path(str(rom));c.bg_video=mgba.image.Image(240,160);c.set_video_buffer(c.bg_video);c.reset()
         for i,value in enumerate(saved):P.w8(c,0x0e000000+i,value)
-        self.run.c=c;self.run.fixtures.append(dict(kind='cold boot from exact Earth-victory SRAM',bytes=len(saved),sha256=hashlib.sha256(saved).hexdigest()))
+        self.run.c=c;self.run.fixtures.append(dict(kind='cold boot from exact Pact-victory SRAM',bytes=len(saved),sha256=hashlib.sha256(saved).hexdigest()))
         P.run_to_title(c,45,self.run.keys);has_save=P.r8(self.c,B.static('sTitleHasSave','game.o'))
-        self.check('Earth victory retires the finished run on a cold title',has_save==0,dict(title_has_continue=has_save,sram_sha256=hashlib.sha256(saved).hexdigest()))
+        self.check('Pact victory retires the finished run on a cold title',has_save==0,dict(title_has_continue=has_save,sram_sha256=hashlib.sha256(saved).hexdigest()))
         self.run.tap('START',8)
         for _ in range(2400):
             v=self.run.snapshot()
@@ -857,7 +858,7 @@ class Journey:
         v=self.run.snapshot();owned=v['inventory']['owned']
         fresh=self.run.opening_ready(v) or (v['starting_draft'] and v['draft']['state']==1)
         self.check('next play starts a fresh run with the original loadout',fresh and v['area']==0 and v['draft']['round']==0 and owned==[self.run.abi['starter_owned'],0,0,0] and v['chain']['step']==0 and not any(f['won'] or f['claimed'] for f in self.trial_facts()),dict(state=v,new_seed=P.r32(self.c,P.sym('gGame')+self.run.abi['game_seed']),facts=self.trial_facts()))
-        self.run.image('fresh-run-after-earth-victory')
+        self.run.image('fresh-run-after-pact-victory')
 
     def choose_difficulty(self,difficulty):
         if self.area()!=0:raise RuntimeError('difficulty change must use actual Drain trophy')

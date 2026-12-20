@@ -159,43 +159,16 @@ static int gear_slot(int item) {
         case LI_RED_SWORD: case LI_BLUE_SWORD: return LI_SMITH_SWORD;
         case LI_MIRROR_SHIELD: return LI_SHIELD;
         case LI_GREEN_SWORD: return LI_SKILL_SWORD_BEAM;
-        case LI_FIRE_ELEMENT: case LI_WATER_ELEMENT: case LI_WIND_ELEMENT: return LI_EARTH_ELEMENT;
         default: return item;
     }
-}
-
-static int seal_bits(void) {
-    return legacy_item_owned(LI_FIRE_ELEMENT) | (legacy_item_owned(LI_WATER_ELEMENT)<<1) |
-           (legacy_item_owned(LI_WIND_ELEMENT)<<2) | (legacy_item_owned(LI_EARTH_ELEMENT)<<3);
 }
 
 bool8 menu_gear_visible(int item) {
     if (item>=MI_REGION_FIRST && item<MI_COUNT)
         return owned(&sKeys[KEY_COUNT-(MI_COUNT-item)]);
     if (item==MI_DRAIN_CAP) return (gPl.items2 & ITEM2_HUBCAP)!=0;
-    if (item==MI_GOLD) return (gHandoffState.gold_owned & 15)!=0;
     if (item==LI_NONE || gear_slot(item)!=item) return FALSE;
-    if (item==LI_EARTH_ELEMENT) return seal_bits()!=0;
     return legacy_gear_owned(item);
-}
-
-/* Short enough for the 76-pixel two-line Pack detail. List exactly what
-   the player has, even if puzzle pieces arrived in an unusual order. */
-static const char* proof_text(int item) {
-    static const char* const parts[2][4]={{"Fire","Water","Wind","Earth"},{"Flow","Left","Middle","Right"}};
-    static char text[32];
-    int gold=item==MI_GOLD, bits=gold?gHandoffState.gold_owned:seal_bits(),i;
-    char* p=text;
-    if (gold && (gHandoffState.gold_fused&15)==15) return "Both seals fused.";
-    *p++='0'; *p++='/'; *p++='4';
-    for (i=0;i<4;i++) if (bits&(1<<i)) {
-        const char* name=parts[gold][i];
-        text[0]++;
-        *p++=' ';
-        while (*name) *p++=*name++;
-    }
-    *p=0;
-    return text;
 }
 
 MenuGear menu_gear(int item) {
@@ -205,13 +178,6 @@ MenuGear menu_gear(int item) {
         return (MenuGear){key->name,key->desc,EQ_NONE,key->icon==F_ICON32_MAP?LI_MAP:LI_COMPASS};
     }
     if (item==MI_DRAIN_CAP) return (MenuGear){"Drain Cap","Return to the Drain.",EQ_HUBCAP,F_HUDITEMS_HUBCAP};
-    if (item==MI_GOLD) {
-        JournalEntry entry;
-        int half=0;
-        while (half<3 && !(gHandoffState.gold_owned&(1<<half))) half++;
-        journal_entry(0,JI_GOLD_FLOW+half,&entry);
-        return (MenuGear){"Golden Fusion",proof_text(item),EQ_NONE,entry.frame};
-    }
     if (item==LI_SHIELD && legacy_item_owned(LI_MIRROR_SHIELD)) item=LI_MIRROR_SHIELD;
     d=legacy_gear_def(item);
     if (item==LI_SMITH_SWORD) {
@@ -221,11 +187,6 @@ MenuGear menu_gear(int item) {
     }
     if (item==LI_SKILL_SWORD_BEAM && handoff_beam_any_health())
         return (MenuGear){d->name,"Fire beams at any health.",EQ_NONE,d->frame};
-    if (item==LI_EARTH_ELEMENT) {
-        int proof=LI_EARTH_ELEMENT;
-        while (proof<LI_WIND_ELEMENT && !legacy_item_owned(proof))proof++;
-        return (MenuGear){"Four Seals",proof_text(item),EQ_NONE,legacy_item_def(proof)->frame};
-    }
     int eq=legacy_item_def(item)->equip;
     const char* desc=legacy_bottle_uses(eq)==0?"Use near a fairy or face water to fill this bottle.":d->description;
     return (MenuGear){d->name,desc,eq,d->frame};
@@ -863,7 +824,6 @@ static int ms_gather(int page,u8* out){
         if((legacy_item_def(i)->equip!=EQ_NONE)!=(page==PG_ITEMS))continue;
         out[n++]=base+i;
     }
-    if(page==PG_KEYS && menu_gear_visible(MI_GOLD))out[n++]=base+MI_GOLD;
     return n;
 }
 static const MenuItem* ms_item(int page,int index){
@@ -900,12 +860,6 @@ static void ms_owned_snapshot(bool8 first){
             else if(slot!=LI_NONE && legacy_item_def(slot)->equip!=EQ_NONE)new_tool=ITEM_COUNT+slot;
             else if(slot!=LI_NONE && !first)new_key=KEY_COUNT+slot;
         }
-        if(current)sStudyOwned[word]|=mask;else sStudyOwned[word]&=~mask;
-    }
-    for(item=0;item<4;item++){
-        int id=LI_COUNT+item,word=id>>5;u32 mask=1u<<(id&31);
-        bool8 current=(gHandoffState.gold_owned&(1u<<item))!=0;
-        if(current&&!(sStudyOwned[word]&mask)&&!first)new_key=KEY_COUNT+MI_GOLD;
         if(current)sStudyOwned[word]|=mask;else sStudyOwned[word]&=~mask;
     }
     if(new_key>=0)sStudyFocus[PG_KEYS]=new_key;
@@ -1051,9 +1005,7 @@ static const char* ms_use(const MenuItem* item){
         case EQ_MAGIC_BOOMERANG: return "Steer in flight. Fetch loot.";
         case EQ_MIRROR_SHIELD: return "Hold to reflect shots and beams.";
         case EQ_GUST_JAR: return "Hold to pull. Release to blow.";
-        case EQ_PACCI_CANE: return "Flip foes. Wake spring holes.";
-        case EQ_MOLE_MITTS: return "Hold near soft soil to dig.";
-        case EQ_PEGASUS_BOOTS: return "Hold. Dash over sinking ground.";
+        case EQ_PACCI_CANE: return "Fire a shot to flip foes or soil.";
         case EQ_FIRE_ROD: return "Light torches and melt ice.";
         case EQ_BOTTLE1:
         case EQ_BOTTLE2:
@@ -1066,18 +1018,8 @@ static const char* ms_use(const MenuItem* item){
                 case LI_BOTTLE_WATER:return "Pour onto a sprout.";
                 case LI_BOTTLE_MINERAL_WATER:return "Water plants or melt ice.";
                 case LI_BOTTLE_FAIRY:return "Heal 4 hearts or save a life.";
-                case LI_BOTTLE_PICOLYTE_RED:return "More hearts for 30 sec.";
-                case LI_BOTTLE_PICOLYTE_ORANGE:return "Hearts & gilt for 30 sec.";
-                case LI_BOTTLE_PICOLYTE_YELLOW:return "More gilt for 30 sec.";
-                case LI_BOTTLE_PICOLYTE_GREEN:return "More loot for 30 sec.";
-                case LI_BOTTLE_PICOLYTE_BLUE:return "More cards for 30 sec.";
-                case LI_BOTTLE_PICOLYTE_WHITE:return "More purses for 30 sec.";
-                case LI_CHARM_NAYRU:return "Take a quarter of damage.";
-                case LI_CHARM_FARORE:return "Hit harder. Take half.";
-                case LI_CHARM_DIN:return "Double attack damage.";
                 default:return "Catch a fairy or fill at water.";
             }
-        case EQ_FOUR_SWORD: return "Charge on split pads. Release.";
         default: return item->desc;
     }
 }

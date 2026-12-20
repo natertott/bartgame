@@ -88,11 +88,6 @@ DIRECT = {
     'LI_BOTTLE4': ('Further Glass Bottle awards add the fourth vessel.', 'src/legacy_items.c', 'if(item==LI_BOTTLE1&&previously_owned)'),
     'LI_BOTTLE_WATER': ('Fill an equipped empty bottle beside water or in the shallows.', 'src/legacy_items.c', 'gLegacyInventory.bottles[slot]=LI_BOTTLE_WATER'),
     'LI_BOTTLE_HALF_MILK': ('Drink the first serving of Fresh Milk.', 'src/legacy_items.c', 'gLegacyInventory.bottles[slot]=content==LI_BOTTLE_MILK'),
-    'LI_EARTH_ELEMENT': ('Collect the final reward from the Four-Seal contract.', 'src/handoff_events.c', 'legacy_item_spawn(LI_EARTH_ELEMENT'),
-    'LI_FIRE_ELEMENT': ('First completed step of the optional Four-Seal contract.', 'src/handoff_events.c', 'if(step<3){give(LI_FIRE_ELEMENT+step)'),
-    'LI_WATER_ELEMENT': ('Second completed step of the optional Four-Seal contract.', 'src/handoff_events.c', 'if(step<3){give(LI_FIRE_ELEMENT+step)'),
-    'LI_WIND_ELEMENT': ('Third completed step of the optional Four-Seal contract.', 'src/handoff_events.c', 'if(step<3){give(LI_FIRE_ELEMENT+step)'),
-    'LI_BIG_KEY': ('Physical pickup in a generated regional mechanism interior, pattern1.', 'src/handoff_objects.c', 'sObj.pattern==1&&'),
     'LI_RUPEE20': ('Regional mechanism or traversal reward.', 'src/handoff_mobility.c', 'legacy_item_grant(LI_RUPEE20'),
     'LI_BOMBS5': ('Sold by the Billious Peddler in the Drain.', 'src/npc.c', 'legacy_item_grant(LI_BOMBS5'),
     'LI_ARROWS10': ('Sold by the Billious Peddler in the Drain.', 'src/npc.c', 'legacy_item_grant(LI_ARROWS10'),
@@ -110,8 +105,8 @@ EXTRA = {
     'LI_POWER_BRACELETS': 'Also original Root Gauntlet chests and Cream chests.',
     'LI_BOOMERANG': 'Also Cream chests and the Billious Peddler card trade.',
     'LI_GUST_JAR': 'Also Cream chests.',
-    'LI_MOLE_MITTS': 'Also Cream chests.',
-    'LI_PEGASUS_BOOTS': 'Also Cream chests.',
+    'LI_BOTTLE1': 'Also found in Cream chests.',
+    'LI_RUPEE50': 'Also found in Cream chests.',
     'LI_FLIPPERS': 'Also Cream chests.',
     'LI_HEART_PIECE': 'Also original heart-piece rewards, quests, Cream chests and the Golden Rope card encounter.',
     'LI_RUPEE100': 'Also paid by the Moss Archivist and found in the cache their trade opens.',
@@ -125,22 +120,33 @@ PREREQ = {
     'LI_ARROW_BUTTERFLY': 'Thorn Bow owned.',
     'LI_MAGIC_BOOMERANG': 'Boomerang owned.',
     'LI_BLUE_SWORD': 'Red Sword owned.',
-    'LI_FOURSWORD': 'Requires Blue Sword in the random pool. Also awarded for completing Four Seals.',
     'LI_GREEN_SWORD': 'Requires Sword Beam. Available once per run.',
     'LI_BOMBBAG': 'Bombs owned and bag below upgrade3.',
     'LI_LARGE_QUIVER': 'Thorn Bow owned and quiver below upgrade3.',
-    'LI_DIG_BUTTERFLY': 'Mole Mitts owned.',
+    'LI_DIG_BUTTERFLY': 'Spatula owned.',
+    'LI_SKILL_FAST_SPLIT': 'Spatula owned.',
     'LI_SWIM_BUTTERFLY': 'Flippers owned.',
     'LI_SKILL_DOWN_THRUST': 'Petal Cloak owned.',
     'LI_SKILL_GREAT_SPIN': 'Spin Attack learned.',
     'LI_SKILL_FAST_SPIN': 'Spin Attack learned.',
-    'LI_SKILL_FAST_SPLIT': 'Requires Spin Attack and the Fourfold Sword.',
     'LI_SKILL_LONG_SPIN': 'Requires Spin Attack.',
 }
 
 NO_ROUTE = {
+    'LI_FOURSWORD': 'Echo Roots now uses two statues. Continue restores the regular sword on the same button.',
+    'LI_MOLE_MITTS': 'Shoot the Spatula at soft soil. Continue clears old mitt bindings.',
+    'LI_PEGASUS_BOOTS': 'Continue clears boot bindings and disables the old dash.',
+    'LI_QST_LONLON_KEY': 'The left vault in Lever Crypt opens with a sword strike on its handle.',
+    'LI_QST_GRAVEYARD_KEY': 'The right vault in Lever Crypt opens with a sword strike on its handle.',
+    'LI_BIG_KEY': 'In Three Vaults, strike the handle in the alcove to open the large door.',
+    **{f'LI_BOTTLE_PICOLYTE_{color}': 'Continue clears the temporary bonus and leaves the bottle empty.'
+       for color in ('RED', 'ORANGE', 'YELLOW', 'GREEN', 'BLUE', 'WHITE')},
+    **{f'LI_CHARM_{charm}': 'Continue clears the charm effect and leaves the bottle empty.'
+       for charm in ('NAYRU', 'FARORE', 'DIN')},
+    **{f'LI_{element}_ELEMENT': "The Guardian's Pact tracks objectives directly. Open the guardian's chest to win."
+       for element in ('FIRE', 'WATER', 'WIND', 'EARTH')},
     'LI_OCARINA': 'The starting Drain Cap returns Bloom to the Drain.',
-    'LI_KINSTONE': 'Trading cards replaced ordinary shaped halves. Gold seals still use their own pieces.',
+    'LI_KINSTONE': 'Trading cards replaced shaped halves. Twin Locks uses two stands in the same room.',
     'LI_KINSTONE_BAG': 'The card album replaced the shaped-half pouch.',
     'LI_BOTTLE_EMPTY': 'Glass Bottle awards supply empty vessels.',
     'LI_SHELLS': 'The single protective shell had no current source.',
@@ -154,7 +160,7 @@ NO_ROUTE = {
     'LI_ARROWS30': 'This 30-arrow refill had no current source.',
     'LI_BOTTLE_BUTTER': 'An older bottle of butter becomes an empty vessel and keeps its assigned button.',
     'LI_BOTTLE_BLUE_POTION': 'An older Blue Potion becomes one serving of Fresh Milk with the same five-heart heal.',
-    'LI_SKILL_DASH_ATTACK': 'Pegasus Boots still dash and break marked walls. Dashing no longer adds a sword hit.',
+    'LI_SKILL_DASH_ATTACK': 'The dash and its attack have both retired.',
     'LI_SKILL_PERIL_BEAM': 'Low health alone no longer grants a beam. Enduring Blade still extends Sword Beam to any health.',
     'LI_SHELLS30': 'Saved shell counts remain intact. They no longer improve reward tiers or gilt drops.',
     'LI_QST_DOGFOOD': 'Removed the enemy movement speed penalty.',
@@ -199,16 +205,12 @@ EFFECT = {
     'LI_GREEN_SWORD': 'Allows the learned Sword Beam to fire at any health. The blessing leaves the sword level unchanged.',
     'LI_RED_SWORD': 'Sets sword level to at least 2. Charged spin damage becomes 6. Ordinary sword cuts retain their base damage before other blessings.',
     'LI_BLUE_SWORD': 'Sets sword level to at least 3. Charged spin damage becomes 8. Ordinary sword cuts retain their base damage before other blessings.',
-    'LI_FOURSWORD': 'Sets sword level4 and enables split-pad charging for up to three companions. They copy real attacks and activate clone mechanisms.',
     'LI_BOTTLE_WATER': 'Fill a vessel from water, then pour it on marked sprouts/features. Filling also records this discovery.',
     'LI_BOTTLE_HALF_MILK': 'Drink the second serving to recover 40 HP, or five hearts. Both uses share one Trophy Case entry.',
-    'LI_CHARM_NAYRU': 'Award fills an empty vessel. Drink to activate run-long incoming-damage/4, rounded with a minimum of1.',
-    'LI_CHARM_FARORE': 'Award fills an empty vessel. Drink to activate half incoming damage and1.5× outgoing damage for the run.',
-    'LI_CHARM_DIN': 'Award fills an empty vessel. Drink to activate double outgoing damage for the run.',
     'LI_SKILL_LONG_SPIN': 'Doubles charged spin duration from34to68ticks after learning Spin Attack.',
     'LI_ARROW_BUTTERFLY': 'Cuts ordinary bow recovery from16to8ticks.',
+    'LI_SKILL_FAST_SPLIT': 'Quick Flip halves Spatula recovery from 16 updates to 8.',
     'LI_SKILL_FAST_SPIN': 'Lowers spin-charge threshold from80to40ticks.',
-    'LI_SKILL_FAST_SPLIT': 'Lowers clone split-pad charge threshold from 80 to 40 ticks. Requires Fourfold Sword to produce companions.',
 }
 
 
@@ -217,6 +219,36 @@ def normalize(text):
     text = re.sub(r'(?<=[A-Za-z])(?=\d)', ' ', text)
     text = re.sub(r'(?<=\d)(?=[A-Za-z])', ' ', text)
     return re.sub(r':(?=\d)', ': ', text)
+
+
+def validate_review(records):
+    """Check applied changes against the game. Suggestions are historical."""
+    with (OUT / 'ITEM_REVIEW.csv').open(newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    codes = {r['Token']: r['Code'] for r in rows}
+    assert len(rows) == len(codes) == len(set(codes.values()))
+    by_token = {e['source_token']: e for e in records}
+    header = read('src/trading_cards.h')
+    cards = set(enums(header, 'enum TradingCardId {')) - {'CARD_COUNT'}
+    mask = header.split('#define CARD_RETIRED_MASK', 1)[1].split('#define', 1)[0]
+    retired_cards = set(re.findall(r'CARD_\w+', mask))
+    album = set(re.findall(r'\[(CARD_\w+)\]\s*=\s*\{\s*"', read('src/trading_cards.c')))
+    assert album == cards - retired_cards, 'Card names must match the playable album.'
+    drop_codes = {'LI_KINSTONE_RED', 'LI_KINSTONE_BLUE', 'LI_KINSTONE_GREEN'}
+    assert set(codes) == set(by_token) | cards | drop_codes | {'HANDOFF_FLEET'}
+    retired = {k for k, v in by_token.items() if v['catalogue_status'] == 'retired'}
+    retired |= retired_cards | drop_codes
+    for row in rows:
+        token, applied = row['Token'], row['Applied']
+        entry = by_token.get(token, {})
+        assert (applied == 'Retired') == (token in retired), row['Code']
+        assert (applied == 'Merged') == (entry.get('catalogue_status') == 'merged'), row['Code']
+        if applied == 'Merged':
+            assert row['Destination'] == codes[entry['canonical_token']] + ' ' + entry['page_name'], row['Code']
+        if applied == 'Renamed':
+            assert row['Name'] == entry['page_name'], row['Code']
+    return dict(album_cards=len(album), retired_cards=len(retired_cards),
+                retired_drop_codes=len(drop_codes), retired_review_records=len(retired))
 
 
 def main():
@@ -277,7 +309,7 @@ def main():
                 acquire += ' '+EXTRA[token]
             if token in PREREQ:
                 acquire += ' '+PREREQ[token]
-            if ids['LI_BOTTLE_MILK'] <= ids[token] <= ids['LI_CHARM_DIN']:
+            if ids['LI_BOTTLE_MILK'] <= ids[token] <= ids['LI_BOTTLE_FAIRY']:
                 acquire += ' Needs an empty owned vessel.'
             pool_start=read('src/handoff_events.c').index('static const Reward sRewards[]={')+len('static const Reward sRewards[]={')
             pool_line=read('src/handoff_events.c')[:pool_start+pool_text.index('{'+token+',')].count('\n')+1
@@ -295,7 +327,7 @@ def main():
             acquire_ref = ref('src/item_catalog.inc', 'RETIRE_ITEM(JI_LEGACY_BASE + '+token+')')
             status = 'defined_only_no_current_award'
         mode = 'Equip on A, B or L' if d['equip']!='EQ_NONE' else 'No equipment needed'
-        if ids['LI_BOTTLE_EMPTY'] <= ids[token] <= ids['LI_CHARM_DIN']:
+        if ids['LI_BOTTLE_EMPTY'] <= ids[token] <= ids['LI_BOTTLE_FAIRY']:
             mode = 'Use through a bottle' if token!='LI_BOTTLE_EMPTY' else 'Empty-vessel award alias'
         if token.startswith('LI_SKILL_'):
             mode = 'Learned passive action'
@@ -311,26 +343,20 @@ def main():
     gold = read('src/journal.c').split('static const JournalEntry sGoldHalves', 1)[1].split('};', 1)[0]
     halves = re.findall(rf'\{{\s*({STRING}),\s*({STRING}),', gold)
     assert len(halves) == 4
-    for i, token in enumerate(('HANDOFF_GOLD_FLOW','HANDOFF_GOLD_LEFT','HANDOFF_GOLD_MIDDLE','HANDOFF_GOLD_RIGHT')):
+    gold_tokens = ('HANDOFF_GOLD_FLOW','HANDOFF_GOLD_LEFT','HANDOFF_GOLD_MIDDLE','HANDOFF_GOLD_RIGHT')
+    assert not pool.keys() - metadata.keys(), 'Unexpected or retired rewards in the regional pool.'
+    for i, token in enumerate(gold_tokens):
         name, detail = map(ast.literal_eval, halves[i])
         entries.append(dict(journal_id=jid['JI_GOLD_FLOW']+i, source_namespace='gold_half', source_id=0x100+i, source_token=token,
-            name=name, effect=detail, mode='Seal key possession', acquisition_status='available',
-            acquisition='Eligible tier 1 regional rewards for the optional gold seals.',
+            name=name, effect='No active effect.', mode='Retired', acquisition_status='defined_only_no_current_award',
+            acquisition='Activate both stands in Twin Locks. The room needs no gold pieces.',
             duplicate_of='', metadata_description=detail, source_ref=ref('src/journal.c','static const JournalEntry sGoldHalves'),
-            acquisition_ref=ref('src/handoff_events.c','{'+token+',')))
+            acquisition_ref=ref('src/item_catalog.inc','RETIRE_ITEM('+token.replace('HANDOFF_', 'JI_')+')')))
     entries.sort(key=lambda e:e['journal_id'])
     by_id = {e['journal_id']: e for e in entries + hidden}
     assert len(entries) + len(hidden) == jid['JI_COUNT']
     assert set(by_id) == set(range(jid['JI_COUNT']))
     assert changes.keys() <= by_id.keys()
-    # Two sets share a heading regardless of which piece was discovered first.
-    group_text = read('src/journal.c').split('sItemGroups[2][2] = {', 1)[1].split('};', 1)[0]
-    groups = re.findall(rf'\{{\s*({STRING}),\s*({STRING})\s*\}}', group_text)
-    assert len(groups) == 2
-    group_ids = (jid['JI_LEGACY_BASE'] + ids['LI_EARTH_ELEMENT'], jid['JI_GOLD_FLOW'])
-    for raw, (name, detail) in zip(group_ids, groups):
-        by_id[raw]['page_name'] = ast.literal_eval(name)
-        by_id[raw]['page_description'] = ast.literal_eval(detail)
     pages = {e['journal_id']: e for e in entries if e['journal_id'] not in changes}
     for i, entry in enumerate(pages.values(), 1):
         entry['visible_ordinal'] = i
@@ -348,7 +374,7 @@ def main():
             entry['page_name'] = pages[canonical]['page_name']
         entry.setdefault('visible_ordinal', None)
     retired = {e['source_token'] for e in entries if e['catalogue_status']=='retired'}
-    assert retired == archived, (retired, archived)
+    assert retired == archived | set(gold_tokens), (retired, archived)
     summary = dict(raw_journal_slots=jid['JI_COUNT'], original_entries=jid['JI_BASE_COUNT'],
         legacy_slots_including_none=ids['LI_COUNT'], hidden_legacy_slots=len(hidden),
         visible_legacy_entries=sum(e['source_namespace']=='legacy' for e in pages.values()),
@@ -359,16 +385,17 @@ def main():
         current_acquisition_or_state_entries=sum(e['acquisition_status'].startswith('available') for e in entries),
         saved_map_aliases=sum(e['acquisition_status']=='save_alias' for e in entries),
         defined_only_visible_entries=0, fresh_profile_item_records=len(pages),
-        archived_item_records=len(archived),
+        archived_item_records=len(retired),
         unique_legacy_ids_in_reward_pool=len(set(pool)&set(metadata)), reward_pool_rows=sum(map(len,pool.values())))
-    assert len(pages)==78+len(tools) and jid['JI_COUNT']==146+len(tools)
-    assert (summary['merged_journal_ids'], summary['retired_journal_ids'], summary['reserved_journal_ids']) == (37, 27, 4)
+    assert len(pages)==61+len(tools) and jid['JI_COUNT']==146+len(tools)
+    assert (summary['merged_journal_ids'], summary['retired_journal_ids'], summary['reserved_journal_ids']) == (31, 53, 1)
+    summary.update(validate_review(by_id.values()))
     paths=['src/area_tools.h','src/area_tools.c','src/world.c','src/run_extension.c','src/item_catalog.inc','src/legacy_items.h','src/legacy_items.c','src/legacy_items_metadata.inc','src/journal.h','src/journal.c',
            'src/handoff_events.c','src/handoff_field.inc','src/handoff_objects.c','src/handoff_mobility.c',
            'src/cream_runtime.c','src/cream_world.c','src/objects.c','src/player.c','src/npc.c','src/game.c','src/regional_content.c',
-           'src/enemy.c','src/trading_cards.c','src/card_traders.c']
+           'src/enemy.c','src/trading_cards.c','src/trading_cards.h','src/card_traders.c','docs/items/ITEM_REVIEW.csv']
     sources={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in paths}
-    result=dict(audit_date='2026-12-18', method='Static current-source definitions and acquisition-path audit of the ordinary item journal.',
+    result=dict(audit_date='2026-12-20', method='Static current-source definitions and acquisition-path audit of the ordinary item journal.',
         summary=summary, entries=entries, hidden_legacy_slots=hidden,
         extra_available_effects=[dict(token='HANDOFF_FLEET',value=0x104,name='Fleet / Golden Croissant',
             acquisition='Complete five regional field waves.',storage='gHandoffState.food_mask bit HF_FLEET',
@@ -404,29 +431,27 @@ def write_markdown(entries, hidden, summary):
     lines = ['# Player items and Trophy Case discoveries','',
         f"**{len(pages)} item pages** appear on both fresh and returning profiles. Bloom starts with Sword, Bark Shield and Drain Cap.",'',
         '[CSV](PLAYER_ITEM_CATALOG.csv) · [JSON with source hashes](PLAYER_ITEM_CATALOG.json) · [Review list](ITEM_REVIEW.csv)','',
+        'The review list keeps the original assessment under Suggestion, Finding, Reason and Source. Check Applied, Destination and Current behavior for the result. '
+        f"The {summary['retired_review_records']} retired review entries cover {summary['retired_journal_ids']} journal IDs, {summary['retired_drop_codes']} old drop codes and {summary['retired_cards']} cards.",'',
         '| Count | What it means |','|---:|---|',
-        f"|{summary['raw_journal_slots']}|Saved IDs, including {summary['original_entries']} original records, {summary['legacy_slots_including_none']} legacy slots, four gold halves and {summary['regional_entries']} additional regional tools.|",
+        f"|{summary['raw_journal_slots']}|Saved IDs, including {summary['original_entries']} original records, {summary['legacy_slots_including_none']} legacy slots, four retired gold halves and {summary['regional_entries']} additional regional tools.|",
         f"|{len(pages)}|Pages in the unfiltered item index.|",
         f"|{summary['merged_journal_ids']}|IDs grouped under another page, including the hidden lit-lamp state.|",
-        f"|{summary['retired_journal_ids']}|Retired IDs, including {len(retired)} historical records and two hidden helpers.|",
-        f"|{summary['reserved_journal_ids']}|Reserved values, including the empty slot.|",'',
+        f"|{summary['retired_journal_ids']}|Retired IDs, including {len(retired)} historical records and five hidden slots.|",
+        f"|{summary['reserved_journal_ids']}|Reserved empty slot.|",'',
         'Each region has its own Map and Astrolabe. Open their separate chests in that region. The Map reveals rooms and the Astrolabe adds markers. Each tool works only in its own region.','',
         'Look for the Forest Map early in the woods and the Forest Astrolabe farther from the entrance. In Curdled Cream, try the lower part of the climb for the Map and the first gate for the Astrolabe. Exact rooms vary with the seed. See the '+ref('src/world.c','static void place_field_roles','Forest placement')+' and '+ref('src/cream_world.c','static bool8 place_tool_chests','Cream placement')+' rules.','',
         'The journal keeps the original save IDs. Finding any variant reveals its shared page. A page records discovery across runs. To check equipment, bottle contents, ammunition or quest progress in this run, use the pause menu.','',
         '## Item index','',
-        'The first column matches the full Trophy Case order, starting at 1. The ID is the permanent save number. The [variant table](#shared-pages) lists additional ways to discover these pages. For Four Seals and Golden Fusion the item in parentheses is the first piece in save order. Any piece reveals its page.','',
+        'The first column matches the full Trophy Case order, starting at 1. The ID is the permanent save number. The [variant table](#shared-pages) lists additional ways to discover these pages.','',
         '|#|ID|Page|Use or effect|Where to find it|','|---:|---:|---|---|---|']
     for e in pages.values():
         name = name_link(e)
         effect = e['mode'] + '. ' + e['effect']
-        if 'page_description' in e:
-            name = ref('src/journal.c', '"'+e['page_name']+'"', e['page_name'])
-            effect = e['page_description']
-            name += ' (' + name_link(e) + ')'
         lines.append(f"|{e['visible_ordinal']}|{e['journal_id']}|{name}|{effect}|{e['acquisition']} {e['acquisition_ref']}|")
 
     lines += ['', '## Shared pages','',
-        'These variants share discoveries. Old map and compass IDs point to the Forest tools. Upgrades, doses, bundle sizes, gold pieces and contract steps still matter individually. The lit-lamp helper appears under internal slots below.','',
+        'These variants share discoveries. Old map and compass IDs point to the Forest tools. Upgrades, doses and bundle sizes still matter individually. The lit-lamp helper appears under internal slots below.','',
         '|Page|ID|Variant|Effect|How to obtain it|','|---|---:|---|---|---|']
     for e in sorted(merged, key=lambda v: v['canonical_journal_id']):
         page = pages[e['canonical_journal_id']]
@@ -447,13 +472,15 @@ def write_markdown(entries, hidden, summary):
 
     lines += ['', '## Related mechanics','',
         '- **Golden Croissant** grants brief protection on room entry after five regional field waves. The run tracks this blessing separately from the item journal. See '+ref('src/handoff_field.inc','give(HANDOFF_FLEET)')+'.',
-        '- **Trading cards** have their own album. The three old colored-half drop codes (0xFC through 0xFE) are retired. Code 0xFF spawns a beetle.',
-        '- **Bottles** hold water, fairies and drinks. Charms activate on drinking. Picolytes last 1,800 active ticks, about 30 seconds. Red favors hearts, orange favors hearts and gilt, yellow favors gilt, blue favors cards, green boosts all categories and white favors larger gilt drops.',
+        f"- **Trading cards** have a separate album with {summary['album_cards']} designs. The three old colored-half drop codes (0xFC through 0xFE) are retired. Code 0xFF spawns a beetle.",
+        '- **Bottles** hold water, mineral water, fairies, milk and Red Potion. Continue empties vessels that held charms or Picolytes.',
+        '- **Spatula** fires a flipping projectile. Quick Flip cuts the delay between shots in half. Dig Butterfly improves the rewards from turning over soft soil.',
+        '- **Echo Roots** uses two statues on the outer plates. Stand on the center plate. In **Lever Crypt** and **Three Vaults**, strike the handles with the sword to unlock bonus doors.',
         '- **Capacity** rises from 30 to 50, 70 and 99 seeds, or from 50 to 65, 80 and 99 arrows. Existing stock above an old capacity is preserved.',
         '- **Sword skills** include Long Spin, which requires Spin Attack and doubles its duration from 34 to 68 ticks. Enduring Blade extends the learned Sword Beam to any health. Red and Blue Sword affect charged spin damage.',
         '- **Equipment** can bind to A, B or L. Passive skills and counters work without assignment. Carried world objects such as bushes and rocks stay outside the item index.','',
         '## Reproduce the audit','',
-        f"The shared reward pool contains {summary['unique_legacy_ids_in_reward_pool']} distinct legacy IDs and four gold pieces across {summary['reward_pool_rows']} rows. Glass Bottle has two rows. Seed, choices, progression and optional entitlement settings affect availability.",'',
+        f"The shared reward pool contains {summary['unique_legacy_ids_in_reward_pool']} distinct legacy IDs across {summary['reward_pool_rows']} rows. Glass Bottle has two rows. Seed, choices, progression and optional entitlement settings affect availability.",'',
         'Run `python3 tools/player_item_catalog.py` from the game directory to rebuild the Markdown, CSV and JSON files. The generator checks the '+ref('src/item_catalog.inc','MERGE_ITEM','page mappings')+', '+ref('src/legacy_items_metadata.inc','const LegacyItemDef','item definitions')+' and '+ref('src/handoff_events.c','static const Reward sRewards','reward pool')+' against the annotated direct award paths. This is a source audit. Recheck the annotations when a reward path changes.','']
     (OUT/'PLAYER_ITEM_CATALOG.md').write_text('\n'.join(lines))
 

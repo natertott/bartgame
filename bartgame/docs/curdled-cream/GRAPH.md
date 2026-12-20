@@ -44,7 +44,7 @@ placement own the physical fighting floor and approach clearances.
    candidate constructions; after that copy a solved ROM certificate and run
    the same validator. There is no unbounded fallback generation loop.
 
-The capability bits are Bombs, Lamp, and Cape **plus Pacci**. The runtime maps
+The capability bits are Blightseeds, Grail Lamp and Petal Cloak **plus Spatula**. The runtime maps
 actual ownership to these bits; a Forest cape alone does not satisfy the last
 proof. A player already carrying a tool may use it normally. Mission sites
 still carry their content and grant missing capabilities. `cream_collect_tokens`

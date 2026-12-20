@@ -192,13 +192,33 @@ def icon(name):
         d.polygon([(3,2),(10,2),(10,5),(13,7),(13,12),(10,14),(4,14),(2,11),(2,8),(5,5)],fill=1)
         d.polygon([(4,3),(9,3),(8,6),(11,8),(11,11),(9,12),(5,12),(4,10),(4,8),(6,6)],fill=13)
         d.line((5,8,5,10,8,11),fill=14);d.rectangle((3,2,10,3),fill=10)
-    elif name=='PACCI_CANE' or name=='FIRE_ROD':
+    elif name=='PACCI_CANE':
+        # Slot 18 is the Spatula. Two long cutouts in the polished blade,
+        # a gold ferrule, berry enamel and a hanging eye in the grip.
+        for y,row in enumerate((
+            '0000000001100000',
+            '000000001cc10000',
+            '00000001cccc1000',
+            '0000001cc1ccb100',
+            '0000001c1cc1ba10',
+            '0000001ccc1ba910',
+            '00000001ecba9100',
+            '0000001cb8a91000',
+            '000001c811110000',
+            '00001ba100000000',
+            '0001f98100000000',
+            '001ff41000000000',
+            '01bf410000000000',
+            '01c5100000000000',
+            '0011000000000000',
+            '0000000000000000',
+        )):
+            for x,ink in enumerate(row):
+                if ink!='0':d.point((x,y),fill=int(ink,16))
+    elif name=='FIRE_ROD':
         d.line((4,14,10,5),fill=1,width=4);d.line((4,13,10,5),fill=6,width=2)
-        if name=='PACCI_CANE':
-            d.ellipse((7,1,14,7),fill=1);d.arc((8,2,13,6),180,480,fill=11,width=2);d.point((11,4),fill=15)
-        else:
-            d.polygon([(8,6),(8,3),(11,0),(11,3),(14,4),(13,7),(10,8)],fill=1)
-            d.polygon([(9,5),(11,2),(11,4),(13,5),(11,7)],fill=10);d.line((10,5,11,6),fill=12)
+        d.polygon([(8,6),(8,3),(11,0),(11,3),(14,4),(13,7),(10,8)],fill=1)
+        d.polygon([(9,5),(11,2),(11,4),(13,5),(11,7)],fill=10);d.line((10,5,11,6),fill=12)
     elif name in ('ROCS_CAPE','PEGASUS_BOOTS','MOLE_MITTS','POWER_BRACELETS','GRIP_RING','FLIPPERS'):
         if name=='ROCS_CAPE':
             d.polygon([(5,1),(11,1),(13,5),(11,6),(14,13),(10,14),(7,12),(3,14),(1,12),(4,6),(3,5)],fill=1)
@@ -241,6 +261,13 @@ def icon(name):
         elif name=='HEART_CONTAINER':
             d.line([(2,5),(4,3),(6,3),(8,5),(10,3),(12,3),(14,5)],fill=10)
             d.line([(2,6),(4,10),(8,13),(12,9),(14,6)],fill=11)
+    elif name=='SKILL_FAST_SPLIT':
+        # Quick Flip keeps the skill tablet border and the Spatula's curl.
+        d.rectangle((2,1,13,14),fill=1);d.rectangle((3,2,12,13),fill=11)
+        d.rectangle((4,3,11,12),fill=13)
+        d.arc((5,4,10,10),105,335,fill=12)
+        d.polygon([(8,6),(11,6),(10,9)],fill=10)
+        d.line((6,11,8,11),fill=14)
     elif name.startswith('SKILL_'):
         d.rectangle((2,1,13,14),fill=1);d.rectangle((3,2,12,13),fill=11);d.rectangle((4,3,11,12),fill=6)
         d.line((5,10,10,5),fill=12,width=2);d.line((5,5,10,10),fill=9)
@@ -346,7 +373,17 @@ def tool_fx(kind,phase):
         d.polygon([(2,2),(5,1),(14,10),(12,14),(6,8)],fill=1)
         d.line((3,3,7,5,12,11),fill=10,width=3);d.line((4,3,8,6,12,10),fill=12)
     elif kind==2:
-        d.ellipse((3,3,12,12),fill=1);d.arc((4,4,11,11),20+phase*90,300+phase*90,fill=14,width=2);d.point((8,7),fill=15)
+        # A turning gold curl around a bright spark. The two exposures
+        # read as a half turn whichever direction the shot travels.
+        d.arc((1,1,14,14),100,355,fill=1,width=4)
+        d.arc((2,2,13,13),105,350,fill=9,width=2)
+        d.arc((2,2,13,13),145,322,fill=12)
+        d.polygon([(8,6),(15,4),(13,11)],fill=1)
+        d.polygon([(9,6),(14,5),(13,9)],fill=10)
+        d.line((10,6,13,5),fill=12)
+        d.line((7,5,7,10),fill=12);d.line((5,8,9,8),fill=11)
+        d.point((7,8),fill=12);d.point((10,12),fill=10)
+        if phase:im=im.transpose(Image.Transpose.ROTATE_180)
     elif kind==3:
         d.polygon([(2,10),(5,6),(6,1),(9,5),(12,4),(14,10),(11,14),(6,14)],fill=5)
         d.polygon([(5,10),(7,5),(10,9),(11,12),(7,13)],fill=10);d.line((7,10,8,12),fill=12)

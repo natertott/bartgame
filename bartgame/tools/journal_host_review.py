@@ -140,7 +140,7 @@ int main(void) {
     CHECK(sizeof(JournalRecord)==64&&sizeof(JournalRecordV1)==32);
     memcpy(snapshot,ram,32768);
     journal_note_item(-1);journal_note_item(JI_COUNT);journal_note_enemy(-1);journal_note_enemy(JOURNAL_ENEMY_COUNT);
-    journal_note_legacy_item(-1);journal_note_legacy_item(LI_NONE);journal_note_legacy_item(LI_COUNT);journal_note_gold_half(-1);journal_note_gold_half(4);
+    journal_note_legacy_item(-1);journal_note_legacy_item(LI_NONE);journal_note_legacy_item(LI_COUNT);
     CHECK(!journal_items_found()&&!journal_enemies_found());CHECK(memcmp(snapshot,ram,32768)==0);
     journal_note_item(JI_SWORD);journal_note_enemy(EN_BOSS);
     journal_note_legacy_item(LI_COUNT-1);journal_note_enemy(JOURNAL_ENEMY_COUNT-1);
@@ -238,8 +238,8 @@ int main(void) {
     CHECK(journal_entry(1,LE_BOBOMB_0,&a)&&a.hp==255);
     CHECK(journal_entry(0,JI_LAMP,&a)&&strstr(a.description,"mummy"));
     CHECK(!journal_item_seen(-1)&&!journal_item_seen(JI_COUNT)&&!journal_enemy_seen(-1)&&!journal_enemy_seen(JOURNAL_ENEMY_COUNT));
-    fresh();journal_note_gold_half(3);CHECK(journal_item_seen(JI_GOLD_RIGHT)&&journal_items_found()==1);
-    fresh();gHandoffState.gold_owned=15;journal_note_owned();CHECK(journal_items_found()==4&&journal_item_seen(JI_GOLD_MIDDLE));
+    fresh();write_v2(0,1,JI_GOLD_RIGHT,-1);journal_init();CHECK(journal_item_seen(JI_GOLD_RIGHT)&&!journal_list_found(0));
+    fresh();gHandoffState.gold_owned=15;journal_note_owned();CHECK(!journal_items_found()&&!journal_item_seen(JI_GOLD_MIDDLE));
     fresh();gLegacyInventory.bottles[0]=LI_BOTTLE_WATER;gLegacyInventory.bottles[2]=LI_BOTTLE_HALF_MILK;
     journal_note_owned();
     CHECK(journal_item_seen(JI_LEGACY_BASE+LI_BOTTLE_WATER)&&journal_item_seen(JI_LEGACY_BASE+LI_BOTTLE_HALF_MILK));
@@ -279,18 +279,12 @@ int main(void) {
             hidden++;CHECK(!journal_list_found(0));
         } else CHECK(journal_list_found(0)==1&&journal_page_seen(i)&&journal_page_entry(i,&a));
      }
-     CHECK(merged==37 && retired==27 && hidden==4);
+     CHECK(merged==31 && retired==53 && hidden==1);
     }
-    fresh();journal_note_gold_half(1);
-    CHECK(journal_page_entry(JI_GOLD_FLOW,&a)&&!strcmp(a.name,"Golden Fusion")&&a.frame==119);
-    CHECK(!journal_item_seen(JI_GOLD_FLOW)&&journal_list_found(0)==1);
-    journal_note_legacy_item(LI_WIND_ELEMENT);
-    CHECK(journal_page_entry(JI_LEGACY_BASE+LI_EARTH_ELEMENT,&a)&&!strcmp(a.name,"Four Seals")&&a.frame==LI_WIND_ELEMENT);
-    CHECK(!journal_item_seen(JI_LEGACY_BASE+LI_EARTH_ELEMENT)&&journal_list_found(0)==2);
     fresh();CHECK(journal_list_count(-1)==0&&journal_list_count(2)==0&&journal_list_found(2)==0);
     CHECK(journal_list_id(-1,0)==-1&&journal_list_id(0,-1)==-1&&journal_list_id(1,JOURNAL_ENEMY_COUNT)==-1);
     {int visible=journal_list_count(0),previous=-1;
-     CHECK(visible==80 && journal_list_count(1)==JOURNAL_ENEMY_COUNT);
+     CHECK(visible==63 && journal_list_count(1)==JOURNAL_ENEMY_COUNT);
      for(i=0;i<visible;i++) {
       int raw=journal_list_id(0,i);CHECK(raw>previous&&raw<JI_COUNT);previous=raw;
       CHECK(!sItemPage[raw] && journal_page_entry(raw,&a));

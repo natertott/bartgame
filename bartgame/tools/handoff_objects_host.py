@@ -2,7 +2,7 @@
 """Execute actual mechanism-course C with explicit host physics/input spies.
 
 No emulator or artwork claims: checks cover course bounds, tool reactions,
-exact push distance/cadence, exit reservation, timers and clone occupancy.
+exact push distance/cadence, exit reservation, timers and statue occupancy.
 """
 import argparse,json,re,subprocess
 from pathlib import Path
@@ -47,15 +47,12 @@ bool8 player_sword_box(int*a,int*b,int*c,int*d){(void)a;(void)b;(void)c;(void)d;
 bool8 player_lamp_box(int*a,int*b,int*c,int*d){(void)a;(void)b;(void)c;(void)d;return FALSE;}
 static const u8 handoff_mechanisms_frame_pal[84]={0};
 static s16 sin_table[256];
-static int clones,clone_x,clone_y,removed,healed,hurts,next_tile;
+static int healed,hurts,next_tile;
 static Actor dummy;
 void chamber_inlay(int x,int y,bool8 reward){(void)x;(void)y;(void)reward;}
 
 bool8 textbox_active(void){return FALSE;}
 bool8 legacy_item_owned(int item){(void)item;return TRUE;}
-void legacy_item_remove(int item){removed=item;}
-int legacy_player_clone_count(void){return clones;}
-bool8 legacy_clone_position(int i,int*x,int*y){(void)i;*x=clone_x+i*32;*y=clone_y;return clones>0;}
 void legacy_surface_set(int x,int y,int kind){(void)x;(void)y;(void)kind;}
 Actor* legacy_item_spawn(int i,int x,int y){(void)i;(void)x;(void)y;return &dummy;}
 Actor* enemy_spawn(int t,int x,int y){(void)t;(void)x;(void)y;return &dummy;}
@@ -81,7 +78,7 @@ void dma3_copy32(const void*s,volatile void*d,u32 n){(void)s;(void)d;(void)n;}
 MAIN=r'''
 static int checks;
 #define CHECK(c) do{checks++;if(!(c)){fprintf(stderr,"line%d: %s\n",__LINE__,#c);exit(1);}}while(0)
-static void fresh(int variant){memset(&hero,0,sizeof(hero));memset(&gPl,0,sizeof(gPl));memset(ground,0,sizeof(ground));gKeysDown=gKeysHeld=0;clones=hurts=removed=healed=0;next_tile=32;handoff_objects_build(variant<<8);hero.kind=AK_PLAYER;hero.x=Q16(264);hero.y=Q16(332);}
+static void fresh(int variant){memset(&hero,0,sizeof(hero));memset(&gPl,0,sizeof(gPl));memset(ground,0,sizeof(ground));gKeysDown=gKeysHeld=0;hurts=healed=0;next_tile=32;handoff_objects_build(variant<<8);hero.kind=AK_PLAYER;hero.x=Q16(264);hero.y=Q16(332);}
 static Mechanism* find(int type){for(int i=0;i<sObj.count;i++)if(sObjects[i].type==type)return &sObjects[i];return NULL;}
 int main(void){int i;
  for(i=0;i<4;i++){
@@ -94,8 +91,12 @@ int main(void){int i;
  CHECK(handoff_objects_pre_player());CHECK(sObj.manip_tick==32);
  for(i=0;i<32;i++)CHECK(handoff_objects_pre_player());
  CHECK(m->x==x&&m->y==y-16);CHECK(PX(hero.y)==y+2);
- fresh(0);m=find(HO_SWITCH);clones=1;clone_x=m->x;clone_y=m->y;handoff_objects_update();CHECK(m->state==1);
- fresh(2);m=find(HO_METAL_DOOR);clones=2;clone_x=11*16+8;clone_y=18*16+12;handoff_objects_update();CHECK(!m->state&&m->solid);clones=3;handoff_objects_update();CHECK(m->state&&!m->solid);clones=0;handoff_objects_update();CHECK(m->state&&!m->solid);
+ fresh(0);m=find(HO_SWITCH);hero.x=Q16(m->x);hero.y=Q16(m->y);handoff_objects_update();CHECK(m->state==1);
+ fresh(2);m=find(HO_METAL_DOOR);
+ for(i=0;i<sObj.count;i++)if(sObjects[i].type==HO_STATUE)sObjects[i].y=18*16+12;
+ handoff_objects_update();CHECK(!m->state&&m->solid);
+ hero.x=Q16(13*16+8);hero.y=Q16(18*16+12);handoff_objects_update();CHECK(m->state&&!m->solid);
+ hero.y=Q16(17*16+12);handoff_objects_update();CHECK(m->state&&!m->solid);
  fresh(3);m=find(HO_BIG_ICE);CHECK(m->solid);handoff_objects_tool_box(LE_HIT_FIRE,m->x-4,m->y-4,m->x+4,m->y+4);CHECK(m->state==1&&!m->solid);
  fresh(3);m=find(HO_BIG_ICE);handoff_objects_tool_box(33,m->x-4,m->y-4,m->x+4,m->y+4);CHECK(m->state==0);handoff_objects_tool_box(34,m->x-4,m->y-4,m->x+4,m->y+4);CHECK(m->state==1);
  fresh(3);m=find(HO_FROZEN_FLOWER);handoff_objects_tool_box(LE_HIT_LANTERN,m->x-4,m->y-4,m->x+4,m->y+4);CHECK(m->state==1&&!m->solid);

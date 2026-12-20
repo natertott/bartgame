@@ -46,7 +46,6 @@ void journal_init(void);
 void journal_note_item(int item);
 void journal_note_enemy(int type);
 void journal_note_legacy_item(int legacy_id);
-void journal_note_gold_half(int index);
 void journal_note_owned(void); /* seed only facts recoverable from inventory */
 void journal_note_pickup(int pickup); /* PK_*: visible or collected */
 void journal_note_icon(int icon); /* F_ICON32_*: awarded item */

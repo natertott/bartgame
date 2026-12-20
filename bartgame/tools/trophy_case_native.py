@@ -5,6 +5,8 @@ The hub approaches, interactions, catalogue controls, rewards and settings
 use ordinary game inputs. A private cartridge and seed make the run repeatable.
 The shared card probe shortens travel and selects a loot roll for a real enemy
 defeat. A second core boots with the cartridge-produced SRAM to test retention.
+The optional album pass also seeds private card copies and profile bits to
+exercise saves that predate the four card retirements.
 """
 
 import argparse
@@ -16,13 +18,13 @@ import traceback
 import critical_path as C
 import probe as P
 from release_boundary_review import text_message
-from trading_cards_native import CardReview, SHA, SRAM, loot_roll
+from trading_cards_native import ALBUM_IDS, CARD_COUNT, CardReview, SHA, SRAM, loot_roll
 
 
 PLAY, CASE = 1, 7
 DRAIN, FOREST, CREAM = 0, 1, 3
 MILESTONES, ITEMS, CREATURES, CARDS = range(4)
-BLIGHTSEEDS, PEDDLER_EXCHANGE = 2, 4
+BLIGHTSEEDS, PEDDLER_EXCHANGE, COMPLETE_ALBUM = 2, 4, 9
 
 
 class TrophyReview(CardReview):
@@ -182,8 +184,8 @@ class TrophyReview(CardReview):
         self.check('A on an empty album stays safely at the index', not self.catalogue(c)['Detail'])
         self.set_filter(c, False)
         unknown = self.catalogue(c)
-        self.check('All shows the 16 undiscovered cards without revealing artwork',
-                   unknown['Count'] == 16 and not unknown['Seen'] and not unknown['PreviewTiles'], unknown)
+        self.check('All shows the 12 undiscovered cards without revealing artwork',
+                   unknown['Count'] == len(ALBUM_IDS) and not unknown['Seen'] and not unknown['PreviewTiles'], unknown)
         self.press(c, 'A', 2, 8)
         unknown = self.catalogue(c)
         self.check('inspecting an undiscovered card keeps its artwork concealed',
@@ -340,6 +342,77 @@ class TrophyReview(CardReview):
                    and self.wallet(cold) == money and not P.r16(cold, deaths)
                    and not self.mode(cold), self.state(cold))
 
+    def album(self):
+        # Every retired outcome must still drop a real, same-rarity card.
+        c = self.start('album-drops', seed=self.args.seed)
+        for card in ALBUM_IDS:
+            roll = loot_roll(card, retired_slot=card >= 8)
+            self.loot_card(c, card, roll, {self.forest_boss(c)})
+        self.load_room(c, DRAIN, 0)
+        counts = self.progress(c)['counts']
+        self.check('all twelve live cards are collectible from sword defeats',
+                   [i for i, qty in enumerate(counts) if qty] == list(ALBUM_IDS), counts)
+        self.open_case(c)
+        self.select_entry(c, COMPLETE_ALBUM)
+        self.check('twelve live discoveries complete the album', self.catalogue(c)['Seen'])
+        self.shot(c, 'complete-album')
+        self.press(c, 'B', 2, 12)
+
+        # A legacy save may contain all sixteen copies and profile bits.
+        # Check the physical save and a fresh core before browsing.
+        self.fixtures.append(dict(kind='all legacy card stacks and discoveries'))
+        self.write(c, self.progress_base + self.progress_fields['counts'], bytes([1] * CARD_COUNT))
+        self.w32(c, P.sym('gTrophyProgress'), (1 << CARD_COUNT) - 1)
+        cold = self.start('album-continue', self.trophy_save(c))
+        self.check('legacy copies survive Continue in their original slots',
+                   all(self.progress(cold)['counts'][i] == 1 for i in ALBUM_IDS))
+        self.open_case(cold)
+        self.select_entry(cold, COMPLETE_ALBUM)
+        self.check('old card bits do not block completion', self.catalogue(cold)['Seen'])
+        self.select_page(cold, CARDS)
+        self.set_filter(cold, True)
+        for card in ALBUM_IDS:
+            page = self.catalogue(cold)
+            self.check(f'album entry {card} keeps its artwork frame',
+                       page['Count'] == len(ALBUM_IDS) and page['Entry'] == card
+                       and page['Seen'] and page['PreviewFrame'] == card, page)
+            self.press(cold, 'DOWN', 2, 8)
+        self.shot(cold, 'last-album-page')
+        self.press(cold, 'B', 2, 12)
+
+        self.check('old inventory reaches the live card list', self.open_collection(cold))
+        self.press(cold, 'A', 2, 10)
+        images = set()
+        for card in ALBUM_IDS:
+            self.check(f'inspection shows card {card} in sequence',
+                       self.card_mode(cold) == 2 and self.card_selection(cold) == card)
+            self.shot(cold, f'card-{card:02d}')
+            pixels = cold.bg_video.to_pil().convert('RGB').crop((32, 48, 80, 96))
+            self.check(f'card {card} illustration is populated', len(pixels.getcolors()) >= 4)
+            images.add(SHA(pixels.tobytes()))
+            self.press(cold, 'RIGHT', 2, 10)
+        self.check('only twelve distinct images are available even with retired copies',
+                   len(images) == len(ALBUM_IDS) and self.card_selection(cold) == ALBUM_IDS[-1])
+
+        legacy = self.start('album-retired-only', seed=self.args.seed)
+        retired = [i for i in range(CARD_COUNT) if i not in ALBUM_IDS]
+        self.fixtures.append(dict(kind='retired card inventory and profile bits only', ids=retired))
+        self.write(legacy, self.progress_base + self.progress_fields['counts'],
+                   bytes(int(i in retired) for i in range(CARD_COUNT)))
+        self.w32(legacy, P.sym('gTrophyProgress'), sum(1 << i for i in retired))
+        self.open_case(legacy)
+        self.select_entry(legacy, COMPLETE_ALBUM)
+        self.check('retired discoveries cannot complete the album', not self.catalogue(legacy)['Seen'])
+        self.select_page(legacy, CARDS)
+        self.set_filter(legacy, True)
+        self.check('retired discoveries leave Found Only empty', not self.catalogue(legacy)['Count'])
+        self.press(legacy, 'B', 2, 12)
+        self.check('the pause album suppresses retired stacks',
+                   self.open_collection(legacy) and self.card_selection(legacy) == 255)
+        self.close_collection(legacy)
+        self.check('the Peddler cannot accept an old retired card',
+                   self.start_trade(legacy) and self.card_selection(legacy) == 255)
+
     def run_case(self):
         c = self.start('live-trophy-case', seed=self.args.seed)
         self.browse(c)
@@ -377,12 +450,16 @@ def main():
     parser.add_argument('--seed', type=lambda value: int(value, 0), default=0xb4a7)
     parser.add_argument('--expedition-save', action='store_true',
                         help='Also test the Field Guide Edition Run Options save command')
+    parser.add_argument('--album', action='store_true',
+                        help='Also cover all live drops and a previous 16-card inventory fixture')
     args = parser.parse_args()
     review = TrophyReview(args)
     error = None
     try:
         review.configure(args.bundle)
         review.run_case()
+        if args.album:
+            review.album()
         if args.expedition_save:
             review.save_expedition()
     except Exception:

@@ -3,7 +3,8 @@
 #include "area_tools.h"
 
 /* Menu-only IDs. They must never be passed to the legacy grant/save APIs. */
-enum { MI_GOLD = LI_COUNT, MI_DRAIN_CAP, MI_REGION_FIRST,
+/* Leave the former puzzle group slot unused. */
+enum { MI_DRAIN_CAP = LI_COUNT + 1, MI_REGION_FIRST,
        MI_COUNT = MI_REGION_FIRST + TOOL_SLOT_COUNT * AREA_TOOL_COUNT };
 typedef struct {
     const char *name, *description;

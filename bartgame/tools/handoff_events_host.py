@@ -60,7 +60,8 @@ u32 rng_range(Rng*r,u32 n){return n?rng_next(r)%n:0;}
 void rng_seed(Rng*r,u32 n){r->s=n?n:1;}
 void sfx_play(int id){(void)id;}
 void journal_note_legacy_item(int id){(void)id;}
-void journal_note_gold_half(int id){(void)id;}
+void cream_runtime_claim_trial(int site){(void)site;assert(0);}
+bool8 textbox_active(void){return FALSE;}
 static char fixtureText[320];
 extern char* strstr(const char* haystack,const char* needle);
 void textbox_open(const char*p){snprintf(fixtureText,sizeof(fixtureText),"%s",p);}
@@ -74,10 +75,15 @@ void legacy_item_grant(int id,int amount){if(id>0&&id<LI_COUNT&&amount)owned[id]
 static const int retired[] = {
  LI_BOTTLE_BUTTER, LI_BOTTLE_BLUE_POTION, LI_SKILL_DASH_ATTACK, LI_SKILL_PERIL_BEAM,
  LI_SHELLS30, LI_QST_DOGFOOD, LI_QST_MUSHROOM, LI_PIE, LI_UNUSED_SWORD,
- LI_ORB_GREEN, LI_ORB_BLUE, LI_ORB_RED
+ LI_ORB_GREEN, LI_ORB_BLUE, LI_ORB_RED, LI_FOURSWORD, LI_PEGASUS_BOOTS,
+ LI_MOLE_MITTS, LI_BOTTLE_PICOLYTE_RED, LI_BOTTLE_PICOLYTE_ORANGE,
+ LI_BOTTLE_PICOLYTE_YELLOW, LI_BOTTLE_PICOLYTE_GREEN, LI_BOTTLE_PICOLYTE_BLUE,
+ LI_BOTTLE_PICOLYTE_WHITE, LI_CHARM_NAYRU, LI_CHARM_FARORE, LI_CHARM_DIN,
+ LI_QST_LONLON_KEY, LI_QST_GRAVEYARD_KEY, LI_BIG_KEY, LI_FIRE_ELEMENT,
+ LI_WATER_ELEMENT, LI_WIND_ELEMENT, LI_EARTH_ELEMENT, 0x100,0x101,0x102,0x103
 };
 int main(void){
- int i,j,tests=0,seen[LI_COUNT+4]={0};
+ int i,j,tests=0,seen[LI_COUNT]={0};
  for(i=0;i<HANDOFF_PUZZLE_COUNT;i++){assert(handoff_puzzle_verify(handoff_puzzle(i)));tests++;}
  for(i=0;i<1000;i++){
   HandoffPuzzle p=*handoff_puzzle(hash32(i,77)%HANDOFF_PUZZLE_COUNT);
@@ -109,9 +115,13 @@ int main(void){
  handoff_init();gHandoffState.food_mask=retired_effects;
  assert(!handoff_drop_bias(3)&&handoff_player_knockback(256)==256&&handoff_outgoing_damage(4)==4);tests++;
  restore_rewards();assert(!gHandoffState.food_mask);tests++;
- assert(handoff_apply_item_effect(LI_BOTTLE_PICOLYTE_WHITE,1)&&handoff_drop_bias(3));tests++;
- handoff_init();handoff_apply_item_effect(LI_CHARM_NAYRU,1);handoff_apply_item_effect(LI_CHARM_FARORE,1);handoff_apply_item_effect(LI_CHARM_DIN,1);
- assert(handoff_incoming_damage(24)==3);assert(handoff_outgoing_damage(4)==12);tests+=2;
+ handoff_init();gHandoffState.charm_mask=7;gHandoffState.gold_owned=15;
+ assert(handoff_incoming_damage(24)==24&&handoff_outgoing_damage(4)==4);tests++;
+ gHandoffState.quest.kind=HQ_SCAV;gHandoffState.quest.mode=2;
+ restore_rewards();assert(!gHandoffState.charm_mask&&!gHandoffState.gold_owned&&gHandoffState.quest.mode==0);tests++;
+ assert(!eligible(LI_SKILL_FAST_SPLIT)&&!eligible(LI_DIG_BUTTERFLY));tests++;
+ owned[LI_PACCI_CANE]=1;gHandoffState.quest.mode=2;restore_rewards();
+ assert(eligible(LI_SKILL_FAST_SPLIT)&&eligible(LI_DIG_BUTTERFLY)&&gHandoffState.quest.mode==2);tests++;
  assert(!handoff_apply_item_effect(LI_SHELLS,1)&&!s.invulnerable);tests++;
  give(HANDOFF_FLEET);assert(handoff_incoming_damage(100)==0);assert(s.invulnerable==120);tests+=2;
  handoff_init();for(i=0;i<LI_COUNT;i++)owned[i]=0;
@@ -126,11 +136,11 @@ int main(void){
  }
  owned[LI_BOTTLE1]=owned[LI_RED_SWORD]=owned[LI_BLUE_SWORD]=1;
  for(i=0;i<10000;i++){
-  int item=reward_pick(127,i%3,hash32(i,seed));assert(eligible(item));seen[item<LI_COUNT?item:LI_COUNT+item-HANDOFF_GOLD_FLOW]++;
+  int item=reward_pick(127,i%3,hash32(i,seed));assert(eligible(item));seen[item]++;
  }
  for(i=0;i<ARRAY_COUNT(sRewards);i++){
   const Reward*r=&sRewards[i];assert(!withdrawn_reward(r->item));
-  if(eligible(r->item)&&!(r->cat==LCAT_SKILL&&r->item>=LI_SKILL_FAST_SPIN))assert(seen[r->item<LI_COUNT?r->item:LI_COUNT+r->item-HANDOFF_GOLD_FLOW]);
+  if(eligible(r->item)&&!(r->cat==LCAT_SKILL&&r->item>=LI_SKILL_FAST_SPIN))assert(seen[r->item]);
  }
  plan_fixture();gGame.seed=1;gGame.state=GS_PLAY;gGame.area=AREA_FOREST;gPlayer=&gActors[0];
  /* A region's Astrolabe operates only its own markers. A map alone,
@@ -196,12 +206,14 @@ int main(void){
   assert(gHandoffState.contract_item==live&&gHandoffState.contract_target==38&&gHandoffState.contract_step==2);
   assert(gHandoffState.stock[1]==LI_BOMBS5&&eligible(gHandoffState.stock[3])&&gHandoffState.stock[4]==LI_RED_SWORD);
   assert(gHandoffState.inn_reward==LI_RUPEE50&&handoff_claim_inn_reward()&&owned[LI_RUPEE50]&&!handoff_claim_inn_reward());tests+=3;
-  gHandoffState.contract_item=HANDOFF_GOLD_LEFT;gHandoffState.inn_reward=HANDOFF_FLEET;
+  gHandoffState.contract_item=0x101;gHandoffState.inn_reward=HANDOFF_FLEET;
   handoff_resume_regional(FALSE);
-  assert(gHandoffState.contract_item==HANDOFF_GOLD_LEFT&&gHandoffState.inn_reward==HANDOFF_FLEET);tests++;
+  assert(gHandoffState.contract_item==live&&gHandoffState.inn_reward==HANDOFF_FLEET);tests++;
   gHandoffState.contract_item=LI_OCARINA;handoff_resume_regional(FALSE);
+  handoff_notify(HN_ITEM,AREA_FOREST,7,live);
+  assert(gHandoffState.contract_step==2);tests++;
   handoff_notify(HN_ITEM,AREA_FOREST,6,live);
-  assert(gHandoffState.contract_step==3&&owned[LI_WIND_ELEMENT]);tests++;
+  assert(gHandoffState.contract_step==3&&!owned[LI_WIND_ELEMENT]);tests++;
  }
  gRegionalDiscovery[6].cache=(Spot){0,0};gHandoffState.contract_step=2;contract_next();assert(gHandoffState.contract_kind==HC_WAVE);tests++;
  handoff_init();for(i=0;i<3;i++){gWorld.key_cell[i]=i;gWorld.cells[i].flags=0;gWorld.myst_flags[i]=0;}
@@ -209,9 +221,17 @@ int main(void){
  for(i=0;i<3;i++){gWorld.cells[i].flags=CF_ITEM_TAKEN;gWorld.myst_flags[i]=MF_WON;}
  contract_next();assert(gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_BOSS&&gHandoffState.contract_target==85);tests++;
  gGame.area=AREA_HANDOFF;s.site=85;spawnedGoal=winCalls=0;
- handoff_notify(HN_BOSS,AREA_HANDOFF,85,0);assert(gHandoffState.contract_step==4&&gHandoffState.contract_state==1&&spawnedGoal==1&&winCalls==0);tests++;
- handoff_notify(HN_ITEM,AREA_HANDOFF,85,LI_EARTH_ELEMENT);assert(gHandoffState.contract_state==2&&winCalls==1&&owned[LI_FOURSWORD]);tests++;
- gHandoffState.quest.origin_area=AREA_HANDOFF;gHandoffState.quest.state=2;handoff_resume_regional(TRUE);assert(gHandoffState.contract_step==0&&gHandoffState.contract_target>=82&&gHandoffState.quest.state==0&&owned[LI_FOURSWORD]);tests++;
+ handoff_notify(HN_BOSS,AREA_HANDOFF,85,0);
+ assert(gHandoffState.contract_step==4&&pact_chest(85)&&!pact_chest(86)&&!gHandoffState.contract_item&&!spawnedGoal&&!winCalls);tests++;
+ handoff_notify(HN_ITEM,AREA_HANDOFF,85,LI_EARTH_ELEMENT);
+ assert(!winCalls&&!owned[LI_FOURSWORD]&&!owned[LI_EARTH_ELEMENT]);tests++;
+ /* A pre-patch save after killing the guardian still has a chest to open. */
+ gHandoffState.contract_kind=HC_ITEM;gHandoffState.contract_item=LI_EARTH_ELEMENT;
+ handoff_resume_regional(FALSE);
+ assert(pact_chest(85)&&HBIT(gHandoffState.won,85)&&HBIT(gHandoffState.completed,85)&&!gHandoffState.contract_item);tests++;
+ s.prize=1;claim();claim();
+ assert(gHandoffState.contract_state==2&&winCalls==1&&!owned[LI_FOURSWORD]&&!HBIT(gHandoffState.won,85)&&gHandoffState.score==200);tests++;
+ gHandoffState.quest.origin_area=AREA_HANDOFF;gHandoffState.quest.state=2;handoff_resume_regional(TRUE);assert(gHandoffState.contract_step==0&&gHandoffState.contract_target>=82&&gHandoffState.quest.state==0&&!owned[LI_FOURSWORD]);tests++;
  fixtureReach[3]=0;fixturePlan[5].event_kind=HS_MINIBOSS;fixturePlan[5].stage=1;
  gHandoffState.contract_step=3;gWorld.cells[1].flags=0;
  contract_next();assert(!gHandoffState.contract_state);tests++;

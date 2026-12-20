@@ -8,7 +8,7 @@ The authoritative roster/stat ledger is `docs/newgame/04_ENTITIES_ENEMIES_OBJECT
 
 Source special health255 means a lifecycle, not128 sword hits. Bobomb arms, can be stunned/carried, and explodes; Bombarossa is a bobbing floating mine knocked into a surface. Rollobite curls, can be lifted and thrown, and resolves when plugging a pit. Wisp is dispersed by its counters and suppresses item use for 600 frames. Spark takes only a boomerang, then spawns an actual bottle-catchable fairy. Madderpillar uses a32 HP tail and armored head/body; tail damage starts a120-frame protected rage.
 
-Mechanics retain deliberate tells and committed directions. Rope warns30 frames before its416Q8 charge (gold640); Octorok uses 30/60/60/90 walks and24–80 rest, with the golden three-shot sequence. Golden Tektite prepares6 frames and has576Q8 movement. Blue Tektite chains three hops. Spiked Beetle is shield/Pacci-flipped for 150 frames. Helmasaur and Puffstool require60 small gust contacts to strip their protection. Peahat is grounded by gust or boomerang. Lakitu loses its cloud to Pacci. Eyegore requires a front-facing open eye and3 arrow hits, or a beam. Darknut blocks the front, commits to its visible cut, and exposes its rear/recovery; forms keep12/12/20/26 HP.
+Mechanics retain deliberate tells and committed directions. Rope warns30 frames before its416Q8 charge (gold640); Octorok uses 30/60/60/90 walks and24–80 rest, with the golden three-shot sequence. Golden Tektite prepares6 frames and has576Q8 movement. Blue Tektite chains three hops. The shield or a Spatula shot can overturn a Spiked Beetle for 150 frames. Helmasaur and Puffstool require60 small gust contacts to strip their protection. Peahat is grounded by gust or boomerang. A Spatula shot strips Lakitu of its cloud. Eyegore requires a front-facing open eye and3 arrow hits, or a beam. Darknut blocks the front, commits to its visible cut, and exposes its rear/recovery; forms keep12/12/20/26 HP.
 
 Like Like captures95 frames and returns a stolen shield on defeat. Rupee Like captures60 frames and returns stolen gilt. Takkuri carries stolen currency visibly until defeated. Gibdo's fire transition replaces its wrapped form with a real Stalfos in the same actor slot and invalidates the streamed frame. Pesto can lift minish Bloom; ENEMY_50 creates three independently hit-tested decoys and captures Bloom. ENEMY_4D is the separate anchored extending/retracting ball-chain enemy, not a renamed basic pursuer. Acro Bandit builds an actual six-actor stack which collapses into individually hittable members.
 
@@ -20,7 +20,7 @@ The giant ChuChu's gelatin is a48-unit peel meter:1 small-gust contact,12big-gus
 
 Big Octorok retains the source phase health sequence3,1,3,1,3,1,3,0,150 frame transitions and24 frame contact spacing. Reflected stones work; the frozen odd phases show an entirely separate frozen art strip, and a lantern/fire hit from the tail consumes that phase. The original handoff's QuickStart ordinary-weapon fallback also remains. It does not become an arbitrary health sponge.
 
-The Cream boss uses a plated head, Pacci flip,210 frame bowed-neck ramp, an elevated back core and fire breath. Its32 HP is new-game balance. The core collider is aligned to the actual local32 × 64 art core at(16,42); the head/body never accept ordinary substitute damage. It is a scripted summit encounter with its own completion callback, separate from the existing Blight Heart.
+The Cream boss breathes fire. Shoot its plated head with the Spatula to lower the neck for 210 frames and reach the elevated core. The core has 32 HP. The core collider is aligned to the actual local32 × 64 art core at(16,42); the head/body never accept ordinary substitute damage. It is a scripted summit encounter with its own completion callback, separate from the existing Blight Heart.
 
 ## Native art and bounded runtime
 
@@ -110,13 +110,16 @@ Speed is sourceQ8.8,256=1 pixel/frame. Family notes in `gLegacyEnemyDefs` and th
 
 ## Satchel and directed Cream atlas
 
-`gear_menu.c/h` adds a separate possession grid and a map of the Cream's fifty traversal components. Existing three pause pages remain available. The Satchel uses the selected UI frame theme, one native 16 × 16 icon per owned possession and the existing A/B/L assignment convention. Twelve current icons borrow only the reserved HUD icon region; the world HUD invalidates and restores them on return. It never loads the complete item sprite sheet into OBJ memory.
+`gear_menu.c/h` adds a separate possession grid and a map of the Cream's 32 traversal components. Existing three pause pages remain available. The Satchel uses the selected UI frame theme, one native 16 × 16 icon per owned possession and the existing A/B/L assignment convention. Twelve current icons borrow only the reserved HUD icon region; the world HUD invalidates and restores them on return. It never loads the complete item sprite sheet into OBJ memory.
 
-The atlas shows twenty-five room rectangles split into upper and lower shelves, with distinct C/F/H/D/T/G/B event marks and full words beside the selected room. Directed arrows and a route list distinguish walking, climbing, dropping and cave links, including destinations on other rows. Press A for a room preview derived from the same profiles, routes and content spots as the live room. Preview generation does not mutate the active room, collision, actors, graphics, or persistent state. Unvisited rooms remain uncharted until a map is owned. A blinking player marker uses the actual position in the current room.
+The atlas shows 16 room rectangles split into upper and lower shelves, with distinct C/F/H/D/T/G/B event marks and full words beside the selected room. Directed arrows and a route list distinguish walking, climbing, dropping and cave links, including destinations on other rows. Press A for a room preview derived from the same profiles, routes and content spots as the live room. Preview generation does not mutate the active room, collision, actors, graphics, or persistent state. The Cream Map reveals unvisited rooms. The Cream Astrolabe marks chests, trials and the peak in known rooms. A blinking player marker uses the actual position in the current room.
 
 BG0 allocation is bounded at 327 tiles within the existing 328-tile text pool; icon uploads are twelve 128-byte frames. The menu explicitly owns BG3's 32 × 32 map and character block while open, then restores the previous configuration. Entering from the older full-screen menu first restores that menu's borrowed world character memory and input hook. This state handoff was checked after an actual mGBA capture exposed incorrect inherited character-bank selection; final native screenshots are recorded by the root integration report.
 
 ## Verification and final mechanic corrections
+
+The earlier integration results below used the old cane. Current runs use
+the Spatula for the same enemy interactions.
 
 A native mGBA review of frozen integration3 passed all 21 Satchel/atlas checks: entry from the original pause, exact native icon bytes, additional-sword assignment, page navigation, overview/zoom, bounded BG0 canvases, unchanged room terrain/collision, return to the original menu and world, restoration of BG3 and HUD icons, and direct access from the Cream map tab. Unedited screenshots and the disclosed inventory/navigation fixtures are in `/workspace/setup/curdled-cream/gear-ui-native3/`. The menu also now queues short button presses during a redraw in VBlank; the next frozen integration repeats that acceptance check with the queue enabled.
 
@@ -124,7 +127,7 @@ The real enemy-module host harness passed 547,662 assertions under AddressSaniti
 
 Native mGBA execution additionally proves the actual held-shield flip, Gust helmet/cap removal, Pacci cloud removal, boomerang Spark kill, lantern Gibdo transition, Slime division, Madderpillar tail damage/rage and giant ChuChu peel/core flow. The room traversal review completed the Cream peak encounter after earning all three real rewards: Pacci struck the visible head, Bloom climbed its bowed ramp to height 16, and sixteen actual two-damage sword hits defeated the 32 HP core and entered the win state. No boss health/state, reward, completion or player-health assignment supplied that result. Report and unedited footage: `/workspace/setup/curdled-cream/runtime-review3/peak-combat.json` and `peak-core-combat.gif`.
 
-A source review also corrected capture damage rather than leaving grabs harmless: Ghini and its mirage counterpart bite for 4, Gibdo has four 8-unit squeezes, a minish Pesto captive takes 2 periodically, Moldworm's natural tail release deals 16, and a shieldless LikeLike timeout deals 1. These callbacks use the existing damage pipeline, including charms, food, bottled fairies and death, while preserving an alive captive's held pose. Early escape stops damage and prevents shield theft. Peahat's natural 60-frame grounded rest keeps a sword-only early wave solvable; its 150-frame tool counter remains stronger. Rejected-hit particles and sounds are throttled to one per six ticks without changing guard or damage timing.
+A source review also corrected capture damage rather than leaving grabs harmless: Ghini and its mirage counterpart bite for 4, Gibdo has four 8-unit squeezes, a minish Pesto captive takes 2 periodically, Moldworm's natural tail release deals 16, and a shieldless LikeLike timeout deals 1. These callbacks use the existing damage pipeline, including food, bottled fairies and death, while preserving an alive captive's held pose. Early escape stops damage and prevents shield theft. Peahat's natural 60-frame grounded rest keeps a sword-only early wave solvable; its 150-frame tool counter remains stronger. Rejected-hit particles and sounds are throttled to one per six ticks without changing guard or damage timing.
 
 ## Native art and registered raised contact
 
@@ -153,7 +156,7 @@ descending jumps land onto that plane and ordinary gravity resumes when
 leaving it. The boss AI never changes the player's height after collision has
 already captured a sword box. Jump takeoff also starts at the supporting
 surface, preserving the original0.5px takeoff in every ordinary room. The
-painted plated head has its own Pacci box and matching fire-breath origin;
+painted plated head has its own Spatula hitbox and matching fire-breath origin;
 ordinary body contact cannot impersonate a head hit.
 
 A150-assertion sanitized host regression extracts the actual player update,

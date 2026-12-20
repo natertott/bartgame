@@ -47,7 +47,7 @@ const LegacyEnemyDef gLegacyEnemyDefs[LEGACY_ENEMY_COUNT] = {
     {{SHEET_LEGACY_CHUCHU_1,4,32,2,HB_MED,AF_HITTABLE|AF_HURTS,0},"Crested Chuchu","Jelly crouches before leaping; elemental coats can be stunned.",0x01,1,3,LF_CHUCHU,1,6,65,0},
     {{SHEET_LEGACY_ROCK_CHUCHU_0,4,64,2,HB_MED,AF_HITTABLE|AF_HURTS,0},"Rock Chuchu","Break the rocky coat to expose the soft jelly.",0x0A,0,3,LF_ROCK_CHUCHU,1,6,64,0},
     {{SHEET_LEGACY_SPINY_CHUCHU_0,4,32,2,HB_MED,AF_HITTABLE|AF_HURTS,0},"Spiny Chuchu","Wait for its spikes to retract, or stun it first.",0x0B,0,3,LF_SPINY_CHUCHU,1,6,64,0},
-    {{SHEET_LEGACY_SPIKED_BEETLE_0,4,96,2,HB_MED,AF_HITTABLE|AF_HURTS,0},"Spiked Beetle","A shield or Pacci shot overturns the armored shell.",0x1E,0,3,LF_SPIKED_BEETLE,1,6,80,4},
+    {{SHEET_LEGACY_SPIKED_BEETLE_0,4,96,2,HB_MED,AF_HITTABLE|AF_HURTS,0},"Spiked Beetle","A shield or Spatula shot overturns the armored shell.",0x1E,0,3,LF_SPIKED_BEETLE,1,6,80,4},
     {{SHEET_LEGACY_PUFFSTOOL_0,1,64,2,HB_SMALL,AF_HITTABLE|AF_HURTS,0},"Puffstool","Vacuum away the mushroom cap before striking the stem.",0x12,0,3,LF_PUFFSTOOL,1,6,65,0},
     {{SHEET_LEGACY_FIREBALL_GUY_0,4,64,2,HB_MED,AF_HITTABLE|AF_HURTS,0},"Fireball Guy","A nonfatal hit divides this hopping flame cluster into two smaller flames.",0x58,0,3,LF_FIREBALL,1,6,4,1},
     {{SHEET_LEGACY_MINI_FIREBALL_GUY_0,1,64,2,HB_SMALL,AF_HITTABLE|AF_HURTS,0},"Mini Fireball Guy","A small hopping flame; fire does not hurt it.",0x59,0,3,LF_MINI_FIREBALL,1,6,5,1},
@@ -77,7 +77,7 @@ const LegacyEnemyDef gLegacyEnemyDefs[LEGACY_ENEMY_COUNT] = {
     {{SHEET_LEGACY_WISP_0,255,128,2,HB_MED,AF_HITTABLE|AF_HURTS|AF_FLYING|AF_PRIO1,2},"Wisp","Contact seals item use for ten seconds; boomerang or arrow dispels it.",0x34,0,5,LF_WISP,1,6,8,3},
     {{SHEET_LEGACY_WISP_1,255,384,2,HB_MED,AF_HITTABLE|AF_HURTS|AF_FLYING|AF_PRIO1,2},"Swift Wisp","Contact seals item use for ten seconds; boomerang or arrow dispels it.",0x34,1,5,LF_WISP,1,6,40,3},
     {{SHEET_LEGACY_SPARK_0,255,256,2,HB_MED,AF_HITTABLE|AF_HURTS,2},"Spark","Follows the boundary clockwise; a boomerang releases a fairy.",0x1C,0,5,LF_SPARK,1,6,32,0},
-    {{SHEET_LEGACY_LAKITU_0,6,128,2,HB_MED,AF_HITTABLE|AF_HURTS|AF_FLYING|AF_PRIO1,2},"Lakitu","Pacci or gust removes its cloud and exposes the fallen rider.",0x47,0,5,LF_LAKITU,1,6,12,0},
+    {{SHEET_LEGACY_LAKITU_0,6,128,2,HB_MED,AF_HITTABLE|AF_HURTS|AF_FLYING|AF_PRIO1,2},"Lakitu","A Spatula shot or gust removes its cloud and exposes the fallen rider.",0x47,0,5,LF_LAKITU,1,6,12,0},
     {{SHEET_LEGACY_DARK_NUT_0,12,96,4,HB_TALL,AF_HITTABLE|AF_HURTS,2},"Dark Nut","Front armor parries; bait its committed sword cut and strike the rear.",0x05,0,6,LF_DARKNUT,2,2,66,0},
     {{SHEET_LEGACY_DARK_NUT_1,12,96,4,HB_TALL,AF_HITTABLE|AF_HURTS,2},"Ward Knight","Front armor parries; bait its committed sword cut and strike the rear.",0x05,1,6,LF_DARKNUT,2,2,66,0},
     {{SHEET_LEGACY_DARK_NUT_2,20,96,4,HB_TALL,AF_HITTABLE|AF_HURTS,2},"Iron Knight","Front armor parries; bait its committed sword cut and strike the rear.",0x05,2,6,LF_DARKNUT,2,2,66,0},
@@ -87,7 +87,7 @@ const LegacyEnemyDef gLegacyEnemyDefs[LEGACY_ENEMY_COUNT] = {
     {{SHEET_LEGACY_GIANT_GREEN,24,128,4,HB_BIG,AF_HITTABLE|AF_HURTS|AF_BOSS,2},"Great Curd Jelly","Peel the gelatin with gusts or repeated weapon strokes; strike the toppled core.",0x13,0,6,LF_GIANT_CHUCHU,12,1,32,0},
     {{SHEET_LEGACY_GIANT_ELECTRIC,32,128,4,HB_BIG,AF_HITTABLE|AF_HURTS|AF_BOSS,2},"Storm Curd Jelly","Its charge must subside before the coat can be peeled; the fallen core is vulnerable.",0x13,4,6,LF_GIANT_CHUCHU,12,1,32,0},
     {{SHEET_LEGACY_BIG_OCTOROK,3,96,4,HB_BIG,AF_HITTABLE|AF_HURTS|AF_BOSS,2},"Great Brine Octorok","Reflect its stones; burn the frozen tail. Weapon hits also advance the original eight-phase fight.",0x39,0,6,LF_BIG_OCTOROK,16,1,32,0},
-    {{SHEET_CREAM_BOSS,32,96,4,HB_BIG,AF_HITTABLE|AF_HURTS|AF_BOSS,2},"Peak Curd Wyrm","Flip the plated head with Pacci, climb its bowed back and strike the exposed purple core.",0x24,0,6,LF_GLEEROK,16,1,32,0},
+    {{SHEET_CREAM_BOSS,32,96,4,HB_BIG,AF_HITTABLE|AF_HURTS|AF_BOSS,2},"Peak Curd Wyrm","Flip the plated head with the Spatula, climb its bowed back and strike the exposed purple core.",0x24,0,6,LF_GLEEROK,16,1,32,0},
 };
 
 /* Actor-local scratch: v0 coat/flip progress, v1 stun, v2 attack phase,
@@ -973,7 +973,7 @@ bool8 legacy_enemy_accept_hit(Actor* e,int kind,int* damage,int from_dir) {
         break;
     case LF_DARKNUT:
         /* A missed cut leaves the sides open, but the breastplate stays
-           forward. A deliberate Pacci stun still drops that protection. */
+           forward. A deliberate Spatula flip still drops that protection. */
         if(front && kind!=LE_HIT_BOMB && !e->v[1]) {
             if(kind==LE_HIT_PACCI) {e->v[1]=24;begin(e,ST_RECOVER,24,LP_RECOVER);return FALSE;}
             return blocked(e);

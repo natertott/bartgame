@@ -155,7 +155,7 @@ void cream_runtime_claim_trial(int site) {
         legacy_item_grant(LI_ROCS_CAPE,1);
         player_auto_equip(EQ_CLOAK);
         legacy_item_grant(LI_PACCI_CANE,1);
-        textbox_open("The Petal Cloak crosses gaps.|Face the peak beast. Hit its head with the Pacci Cane, climb its back and strike the core.|When it rises, dodge its fire. Turn it over again with the cane.");
+        textbox_open("The Petal Cloak crosses gaps.|Equip the Spatula and fire at the peak beast's head. Climb its back and strike the core.|When it rises, dodge its fire. Flip it again with the Spatula.");
     }
 }
 
@@ -391,8 +391,9 @@ bool8 cream_runtime_interact(void) {
             sfx_play(SFX_CHEST);
             return TRUE;
         }
-        int choices[]={LI_BOOMERANG,LI_GUST_JAR,LI_MOLE_MITTS,LI_PEGASUS_BOOTS,LI_FLIPPERS,LI_POWER_BRACELETS,LI_BOW,LI_HEART_PIECE};
+        int choices[]={LI_BOOMERANG,LI_GUST_JAR,LI_BOTTLE1,LI_RUPEE50,LI_FLIPPERS,LI_POWER_BRACELETS,LI_BOW,LI_HEART_PIECE};
         int item=choices[hash32(gCreamProgress.seed,node*19)%8];
+        if(item==LI_BOTTLE1&&legacy_item_owned(LI_BOTTLE4))item=LI_RUPEE50;
         bit_set(gCreamProgress.chests,node);cream_room_set_chest_open(node,TRUE);legacy_item_grant(item,1);
         trading_card_reward(CARD_REWARD_CHEST,AREA_CREAM,node);
         textbox_open(legacy_item_def(item)->description);sfx_play(SFX_CHEST);return TRUE;
@@ -417,7 +418,7 @@ bool8 cream_runtime_interact(void) {
             "Climb the pale seams. A black face without handholds cannot be climbed.|Some drops pass several terraces. Look before you leap.",
 #endif
             "Purple silk closes the path. A flame opens it.|The brightest veins gather near the peak.",
-            "The caves fold the mountain. A door far above may open beside your feet.|Bring the Pacci Cane to the peak. Turn the head; strike the exposed core."
+            "The caves fold the mountain. A door far above may open beside your feet.|Bring the Spatula to the peak. Shoot the head and strike the exposed core."
         };
         textbox_open(words[hash32(gCreamProgress.seed,node)%3]);return TRUE;
     }

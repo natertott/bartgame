@@ -68,7 +68,10 @@ def main():
   mapping=raw(c,static['sItemPage'],item_count)
   visible=[i for i in visible if mapping[i]==0]
   check('every alias points directly to a visible page',all(v in (0,255) or v-1 in visible for v in mapping))
-  page_count,retired=(item_count-68,27) if item_count>146 else (90,15)
+  # Older fixtures predate the removal of Fourfold and the two puzzle sets.
+  if item_count<=146: page_count,retired=90,15
+  elif mapping[24+6]==255: page_count,retired=item_count-85,53
+  else: page_count,retired=item_count-68,27
   check('all known discoveries collapse to %d pages'%page_count,len(visible)==page_count and mapping.count(255)==retired)
   if item_count>146:
    check('each Map and Astrolabe has an independent page',all(i in visible for i in (9,10,*range(146,item_count))))

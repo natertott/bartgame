@@ -59,7 +59,7 @@ static const JournalEntry sItems[JI_BASE_COUNT] = {
     [JI_BOMBS] = ENTRY("Blightseeds", "Tap to drop. Hold two seconds to throw four tiles. Cracks walls. Deals 8 HP to foes and spares you.", SHEET_ICON32,F_ICON32_BOMBS,PAL_OBJ_BLIGHT),
     [JI_LAMP] = ENTRY("Grail Lamp", "Burns webs and thorns; lights censers. Fire strips mummy wrappings and harms susceptible creatures.", SHEET_ICON32,F_ICON32_LAMP,PAL_OBJ_GEAR),
     [JI_CLOAK] = ENTRY("Petal Cloak", "Use while moving to leap a gap. Land on safe ground beyond the hole.", SHEET_ICON32,F_ICON32_CLOAK,PAL_OBJ_BUGS),
-    [JI_GAUNTLET] = ENTRY("Root Gauntlet", "Press R to lift boulders or pull heavy levers. Push heavy blocks without a copy.", SHEET_ICON32,F_ICON32_GAUNTLET,PAL_OBJ_GEAR),
+    [JI_GAUNTLET] = ENTRY("Root Gauntlet", "Press R to lift boulders or pull heavy levers. Push heavy blocks into place.", SHEET_ICON32,F_ICON32_GAUNTLET,PAL_OBJ_GEAR),
     [JI_BOW] = ENTRY("Thorn Bow", "Fires along your facing. Each arrow costs one shot and deals 2 enemy HP.", SHEET_ICON32,F_ICON32_BOW,PAL_OBJ_GEAR),
     [JI_HUBCAP] = ENTRY("Drain Cap", "Equip and use it to return to the Drain. The way home waits beneath your feet.", SHEET_ICON32,F_ICON32_HUBCAP,PAL_OBJ_IRON),
     [JI_MAP] = ENTRY("Forest Map", "Reveals every room of the Blighted Forest. Look for its Astrolabe to see treasures.", SHEET_ICON32,F_ICON32_MAP,PAL_OBJ_GEAR),
@@ -101,6 +101,7 @@ static const JournalEntry sEnemies[JOURNAL_BASE_ENEMY_COUNT] = {
     [EN_PROTO_HELMASAUR] = { "Reliquary Snout", "Its brass front blocks hits. Dodge the committed rush and strike a soft side or rear.", SHEET_PROTO_HELMASAUR,F_PROTO_HELMASAUR_IDLE_S,PAL_OBJ_FX,4,2 },
 };
 
+/* Retained only for inspection of raw, pre-retirement journal IDs. */
 static const JournalEntry sGoldHalves[4] = {
     {"Flow Gold Half","A golden fusion half. Bring it to a Flow seal in a regional chamber to open the gate.",SHEET_HANDOFF_ITEMS,118,PAL_OBJ_GEAR,0,0},
     {"Left Gold Half","The left half of the golden statue seal. Bring left, middle and right halves together at the statue seal.",SHEET_HANDOFF_ITEMS,119,PAL_OBJ_GEAR,0,0},
@@ -251,9 +252,6 @@ void journal_note_legacy_item(int legacy_id) {
     if (legacy_id>LI_NONE && legacy_id<LI_COUNT)
         journal_note_item(JI_LEGACY_BASE+legacy_id);
 }
-void journal_note_gold_half(int index) {
-    if(index>=0&&index<4)journal_note_item(JI_GOLD_FLOW+index);
-}
 void journal_note_enemy(int type) {
     u8 bit;
     if (type<0 || type>=JOURNAL_ENEMY_COUNT) return;
@@ -289,7 +287,6 @@ void journal_note_owned(void) {
         if (contents >= LI_BOTTLE_MILK && contents <= LI_CHARM_DIN && contents != LI_BOTTLE_BLUE_POTION)
             journal_note_legacy_item(contents);
     }
-    for(i=0;i<4;i++)if(gHandoffState.gold_owned&(1u<<i))journal_note_gold_half(i);
 }
 
 void journal_note_pickup(int pickup) {
@@ -384,24 +381,6 @@ bool8 journal_entry(int page,int id,JournalEntry* out) {
     return TRUE;
 }
 
-
-/* Each of these two sets has four consecutive saved IDs. A partial set
-   previews its first discovered piece, never an unearned final seal. */
-static const char* const sItemGroups[2][2] = {
-    {"Four Seals","Earn all four proofs to finish the Four-Seal contract."},
-    {"Golden Fusion","Use Flow at a gate. Bring the other three pieces to the statue seal."}
-};
-
 bool8 journal_page_entry(int id, JournalEntry* out) {
-    if (!item_listed(id)) return FALSE;
-    if (id != JI_LEGACY_BASE + LI_EARTH_ELEMENT && id != JI_GOLD_FLOW)
-        return journal_entry(0, id, out);
-    int group = id == JI_GOLD_FLOW;
-    int piece = id;
-    if (journal_page_seen(id))
-        while (piece < id + 3 && !journal_item_seen(piece)) piece++;
-    if (!journal_entry(0, piece, out)) return FALSE;
-    out->name = sItemGroups[group][0];
-    out->description = sItemGroups[group][1];
-    return TRUE;
+    return item_listed(id) && journal_entry(0, id, out);
 }

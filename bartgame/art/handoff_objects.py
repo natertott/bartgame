@@ -154,8 +154,20 @@ def paint(kind,state):
    d.rectangle((8,15,23,27),fill=10 if kind=='big_door' else 3)
    d.line((8,16,23,16),fill=14 if kind=='big_door' else 6)
    if kind=='big_door':
-    d.ellipse((12,15,19,22),fill=1);d.polygon([(14,20),(17,20),(19,26),(12,26)],fill=1)
-    d.line((12,16,12,19),fill=15)
+    # The matching sword lever opens this door. Repeat its tilted grip
+    # and glint on the shutter so it cannot be mistaken for a keyhole.
+    d.rectangle((8,15,23,27),fill=3)
+    for x in (9,21):d.line((x,17,x,26),fill=5)
+    d.line((12,25,21,25),fill=1,width=3)
+    d.line((13,24,20,24),fill=12)
+    d.line((17,23,13,15),fill=1,width=5)
+    d.line((17,23,13,15),fill=13,width=2)
+    d.ellipse((9,10,17,18),fill=1)
+    d.ellipse((10,11,16,16),fill=12)
+    d.line((10,14,12,12,14,12),fill=14)
+    d.point((12,12),fill=15)
+    d.line((19,14,21,12),fill=15)
+    d.point((21,16),fill=14)
    elif kind=='metal_door':
     for x in (10,15,20):d.line((x,12,x,27),fill=7,width=2)
    elif kind=='light_door':

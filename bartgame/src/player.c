@@ -1237,19 +1237,6 @@ static void draw_ground_shadow(Actor* a) {
                 sShadowTile, 0, 0, prio, PAL_OBJ_HERO);
 }
 
-void player_draw_clone(int px,int py) {
-    Actor clone=*gPlayer;
-    clone.x=Q16(px);clone.y=Q16(py);
-    clone.prio=room_type_px(px,py-1)==TT_FRONT?1:2;
-    clone.prio=room_prop_priority(px,py,PX(clone.z),18,24,clone.prio);
-    /* Only the Four Sword/guard are duplicated; consumable tools still have
-       one owner. Body and blade use the exact main-player phase/geometry. */
-    if(clone.state==PS_ATTACK||gPl.shield_up)draw_action(&clone,FALSE);
-    actor_draw(&clone);
-    if(clone.state==PS_ATTACK||gPl.shield_up)draw_action(&clone,TRUE);
-    draw_ground_shadow(&clone);
-}
-
 #if BART_FOREST_VARIANT >= 6
 int player_recoil_priority(const Actor* a,int priority) {
 #if BART_FOREST_VARIANT >= 11

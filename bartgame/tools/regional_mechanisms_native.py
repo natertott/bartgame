@@ -52,7 +52,7 @@ def abi(bundle,out):
         'mob_chute_done':'__builtin_offsetof(__typeof__(sMob),chute_done)',
         'mob_under_done':'__builtin_offsetof(__typeof__(sMob),under_done)','mob_underx':'__builtin_offsetof(__typeof__(sMob),underx)','mob_undery':'__builtin_offsetof(__typeof__(sMob),undery)',
         'menu_active':'__builtin_offsetof(MenuAbi,active)',
-        'legacy_minish':'__builtin_offsetof(LegacyAbi,minish)','legacy_clones':'__builtin_offsetof(LegacyAbi,clones)','legacy_size':'sizeof(LegacyAbi)',
+        'legacy_minish':'__builtin_offsetof(LegacyAbi,minish)','legacy_size':'sizeof(LegacyAbi)',
         'plan_size':'sizeof(RegionalContentPlan)','spots_door':'__builtin_offsetof(RegionalContentSpots,door)',
         'forest_cells':'CELLS','cream_cells':'CC_ROOMS',
         'spots_has_door':'__builtin_offsetof(RegionalContentSpots,has_door)','spots_traversal':'__builtin_offsetof(RegionalContentSpots,traversal_rect)',
@@ -64,6 +64,8 @@ def abi(bundle,out):
         'room_ground':'__builtin_offsetof(Room,ground)','room_solid':'__builtin_offsetof(Room,solid)','room_stride':'ROOM_MAX_W','player_gilt':'__builtin_offsetof(PlayerState,gilt)',
         'fusion_flags':'__builtin_offsetof(HandoffState,fusion_flags)','fuser_shape':'__builtin_offsetof(HandoffState,fuser_shape)','halves':'__builtin_offsetof(HandoffState,kinstone_shapes)',
     }
+    for name in ('LI_PACCI_CANE','LI_FIRE_ROD','LI_GUST_JAR','LI_BOTTLE1','LI_MIRROR_SHIELD','ITEM2_SHIELD_UPGRADE','EQ_MIRROR_SHIELD'):
+        fields[name]=name
     objsrc=(src/'handoff_objects.c').read_text()
     for name in re.findall(r'\bHO_[A-Z_]+\b',re.search(r'enum\s*\{(.*?)\};',objsrc,re.S).group(1)):
         fields[name]=name
@@ -124,10 +126,14 @@ class Review:
         raise AssertionError('scene/modal did not settle')
     def gear(self):
         p=P.sym('gPl');li=P.sym('gLegacyInventory')
-        for i in range(16):P.w8(self.c,li+i,255)
-        self.w32(li+self.f['inventory_skills'],0x1fff);P.w8(self.c,li+self.f['inventory_level'],4)
-        P.w8(self.c,li+self.f['inventory_bottles'],0x27);P.w8(self.c,p+8,0x7f);P.w8(self.c,p+36,15);P.w8(self.c,p+35,50);P.w8(self.c,p+7,20)
-        self.fixtures.append(dict(kind='loadout: all tool ownership, original item flags,50 arrows,20seeds,one mineralwater bottle; swordlevel4 and learned skills'))
+        for tool in ('LI_PACCI_CANE','LI_FIRE_ROD','LI_GUST_JAR','LI_BOTTLE1','LI_MIRROR_SHIELD','LI_FLIPPERS'):
+            item=self.f[tool]
+            at=li+self.f['inventory_owned']+(item>>3)
+            P.w8(self.c,at,P.r8(self.c,at)|(1<<(item&7)))
+        P.w8(self.c,p+11,self.f['EQ_MIRROR_SHIELD'])
+        P.w16(self.c,li+self.f['inventory_skills'],0);P.w8(self.c,li+self.f['inventory_level'],0)
+        P.w8(self.c,li+self.f['inventory_bottles'],0x27);P.w8(self.c,p+8,0x7f);P.w8(self.c,p+36,15|self.f['ITEM2_SHIELD_UPGRADE']);P.w8(self.c,p+35,50);P.w8(self.c,p+7,20)
+        self.fixtures.append(dict(kind='loadout: Spatula, Fire Rod, Gust Jar, mineral water, Mirror Shield, Flippers, original item flags, 50 arrows, 20 seeds, starter sword without skills'))
     def fresh(self,label,seed=None):
         seed=self.seed if seed is None else seed
         self.qualifying=False;self.c=P.boot(rom=P.ROM,seed=seed);self.boot_count+=1;self.settle();self.gear()
@@ -141,8 +147,8 @@ class Review:
         at=P.sym('gActors');self.w32(at+8,x<<16);self.w32(at+12,y<<16);self.w32(at+16,0);self.w32(at+20,0);P.w8(self.c,at+2,0);P.w8(self.c,at+7,face);P.w8(self.c,at+6,face*8)
         self.fixtures.append(dict(kind='hero navigation/standing/facing',area=C.area(self.c),cell=C.cell(self.c),x=x,y=y,face=face));self.run(2)
     def equip(self,e):
-        p=P.sym('gPl');P.w8(self.c,p+9,e);P.w8(self.c,p+10,1);P.w8(self.c,p+11,5)
-        self.fixtures.append(dict(kind='equipment assignment A/B/L',value=[e,1,5]))
+        p=P.sym('gPl');P.w8(self.c,p+9,e);P.w8(self.c,p+10,1);P.w8(self.c,p+11,self.f['EQ_MIRROR_SHIELD'])
+        self.fixtures.append(dict(kind='equipment assignment A/B/L',value=[e,1,self.f['EQ_MIRROR_SHIELD']]))
     def warp(self,area,cell,terrace=0):
         self.settle();self.c.clear_keys(*range(10))
         for name,v in [('sNextArea',area),('sNextCell',cell),('sNextSide',2),('sTransPhase',0)]:P.w8(self.c,self.syms[name],v)
@@ -248,18 +254,52 @@ class Review:
         ray=self.obj('HO_LIGHT_RAY');self.nav(ray['x'],ray['y']+32);self.run(60,'L',True)
         self.check('real raised Mirror Shield lights receiver and opens gate',self.obj('HO_LIGHT_RECEIVER')['state']==1 and not self.obj('HO_METAL_DOOR')['solid'],self.objects())
         goal=next(o for o in self.objects() if o['goal']==128);self.check('receiver gate permits actual reward walk',self.walk_to(goal['x'],goal['y'],True) and self.complete(),self.status());P.snap(self.c,str(self.out/'mirror-complete.png'));self.movie('mirror')
-    def clones(self,p):
-        if not self.enter(p,'clones'):return
+    def roots(self,p):
+        if not self.enter(p,'roots'):return
         jar=self.obj('HO_JAR_PORTAL');d=self.obj('HO_METAL_DOOR');self.nav(jar['x'],jar['y']);self.run(2,'R');self.run(5)
         self.check('real jar R enters Minish form',P.r8(self.c,self.legacy_state+self.f['legacy_minish'])==1,self.status())
-        self.nav(d['x'],d['y']+28);self.frames=[];self.run(70,'UP',True);self.check('Minish form cannot bypass closed formation gate',P.player_pos(self.c)[1]>d['y']+7 and not self.complete(),self.status())
+        self.nav(d['x'],d['y']+28);self.frames=[];self.run(70,'UP',True);self.check('Minish form cannot bypass closed pressure gate',P.player_pos(self.c)[1]>d['y']+7 and not self.complete(),self.status())
         self.nav(jar['x'],jar['y']);self.run(2,'R');self.run(5);self.check('real jar R returns full size',P.r8(self.c,self.legacy_state+self.f['legacy_minish'])==0,self.status())
-        switches=[o for o in self.objects() if o['type']==self.f['HO_SWITCH']];first=switches[0]['x'];direction='RIGHT' if switches[1]['x']>first else 'LEFT';step=1 if direction=='RIGHT' else -1
-        self.nav(first,19*16+12);self.run(65,'B',True)
-        for target in [first+step*32,first+step*64,first+step*96]:
-            self.run(70,[direction,'B'],True,pred=lambda target=target:abs(P.player_pos(self.c)[0]-target)<=1);self.run(8,'B',True)
-        self.run(1);self.check('held sword on staging plates creates three real copies',P.r8(self.c,self.legacy_state+self.f['legacy_clones'])==3,self.status())
-        self.run(32,'UP',True);self.check('real formation reaches three plates and opens gate',not self.obj('HO_METAL_DOOR')['solid'],self.objects());P.snap(self.c,str(self.out/'clones-formation.png'));self.movie('clones')
+        plates={o['x']:o for o in self.objects() if o['type']==self.f['HO_SWITCH']}
+        middle=plates[d['x']]
+        for statue in [o for o in self.objects() if o['type']==self.f['HO_STATUE']]:
+            plate=plates[statue['x']]
+            self.nav(statue['x'],statue['y']+18)
+            self.run(140,['UP','R'],True,pred=lambda:self.objects()[statue['index']]['y']==plate['y'] and not P.r8(self.c,self.syms['sObj']+self.f['objects_manip']))
+            self.run(2)
+            self.check('statue holds an outer plate while gate stays closed',self.objects()[plate['index']]['state']==1 and self.obj('HO_METAL_DOOR')['solid']==1,self.objects())
+        self.nav(middle['x'],middle['y']+24)
+        self.check('Bloom walking onto third plate latches the gate', self.walk_to(middle['x'],middle['y'],True) and not self.obj('HO_METAL_DOOR')['solid'],self.objects())
+        P.snap(self.c,str(self.out/'roots-three-plates.png'))
+        goal=next(o for o in self.objects() if o['goal']==128)
+        self.check('Bloom leaves third plate to claim reward',self.walk_to(goal['x'],goal['y'],True) and self.complete(),self.status())
+        self.movie('roots')
+    def vaults(self,p):
+        if not self.enter(p,'vaults'):return
+        self.strike_vaults('vault',1)
+    def levers(self,p):
+        if not self.enter(p,'levers'):return
+        for name in ('HO_PULL_LEVER','HO_PUSH_LEVER','HO_BIG_LEVER'):
+            m=self.obj(name)
+            self.nav(m['x'],m['y']+18)
+            self.run(2,'R',True)
+            self.run(6)
+            self.check(name+' moves with R',self.obj(name)['state']==1,self.objects())
+        self.check('three handles open main gate',not self.obj('HO_METAL_DOOR')['solid'],self.objects())
+        self.strike_vaults('lever',2)
+    def strike_vaults(self,label,expected):
+        handles=[o for o in self.objects() if o['type']==self.f['HO_HIT_LEVER']]
+        gates=[o for o in self.objects() if o['type']==self.f['HO_BIG_DOOR']]
+        self.check(label+' side gates start closed',len(handles)==len(gates)==expected and all(g['solid'] for g in gates),self.objects())
+        for i,handle in enumerate(handles):
+            self.nav(handle['x'],handle['y']+18)
+            self.equip(1)
+            self.run(2,'A',True)
+            self.run(30,record=True)
+            rows=self.objects()
+            self.check(label+' sword opens corresponding door',rows[handle['index']]['state']==1 and all(rows[g['index']]['solid']==(j>i) for j,g in enumerate(gates)),rows)
+            P.snap(self.c,str(self.out/(label+'-strike-'+str(i)+'.png')))
+        self.movie(label+'-strike')
     def crypt_tools(self,p):
         if not self.enter(p,'tool-crypt'):return
         self.frames=[]
@@ -268,7 +308,7 @@ class Review:
         m=self.obj('HO_EYE_SWITCH');self.equip(6);self.nav(m['x'],m['y']+44);self.run(2,'A',True);self.run(45,record=True)
         self.check('actual arrow activates eye seal',self.obj('HO_EYE_SWITCH')['state']==1,self.objects());self.check('two tools cannot release three-part seal',self.obj('HO_METAL_DOOR')['solid']==1,self.objects())
         m=self.obj('HO_PACCI_POT');self.equip(14);self.nav(m['x'],m['y']+32);self.run(2,'A',True);self.run(40,record=True)
-        self.check('actual Pacci projectile flips pot and opens final seal',self.obj('HO_PACCI_POT')['state']==1 and not self.obj('HO_METAL_DOOR')['solid'],self.objects())
+        self.check('actual Spatula projectile flips pot and opens final seal',self.obj('HO_PACCI_POT')['state']==1 and not self.obj('HO_METAL_DOOR')['solid'],self.objects())
         self.nav(m['x'],m['y']+18);self.run(2,'R',True);self.check('flipped pot R gives a real bounce',P.actor(self.c,0)['z']>0 or P.actor(self.c,0)['state']==5,self.status());P.snap(self.c,str(self.out/'tool-crypt-open.png'));self.movie('tool-crypt')
     def garden(self,p):
         if not self.enter(p,'garden'):return
@@ -360,7 +400,7 @@ def main():
             if not a.fields_only and (not a.ferry_only or pattern==2):r.case('render pattern '+str(pattern),r.inspect,p,pattern,seed=p['seed'])
         if not a.ferry_only:
             if not a.fields_only:
-                for pattern,fn in [(0,r.pressure),(4,r.garden),(6,r.bridge),(8,r.mirror),(9,r.clones),(10,r.crypt_tools),(11,r.frozen)]:
+                for pattern,fn in [(0,r.pressure),(1,r.vaults),(4,r.garden),(6,r.bridge),(7,r.levers),(8,r.mirror),(9,r.roots),(10,r.crypt_tools),(11,r.frozen)]:
                     if pattern in found:r.case('controller pattern '+str(pattern),fn,found[pattern],seed=found[pattern]['seed'])
                     else:r.check('generated pattern '+str(pattern)+' present',False)
             for p,room in fields.items():r.case('field traversal '+str(p),r.field,room,p,seed=room['seed'])

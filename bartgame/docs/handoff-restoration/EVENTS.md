@@ -19,34 +19,37 @@ A new run starts with Sword, Bark Shield and Drain Cap. The first room
 has no extra gift rounds. Continue retains earned gear and honors a pending
 reward from an older paid stay. A retired inn reward pays 50 gilt.
 The Drain houses the Billious Peddler, the Wizard, and the Trophy
-Case. Run options open from the case. Colored card trades take place with
-regional NPCs, and gold fusion takes place at generated seal chambers.
+Case. Run options open from the case. Regional NPCs exchange cards.
+Twin Locks uses two physical switches in a single chamber.
 
-Four regional seals form an additional win route. Event, next regional wave,
-accepted quest, guardian or item requirements refer to actual generated
-field/interior site IDs. The placer uses live graph reachability, original
-Forest trial facts, inventory, solved facts and known physical cache anchors.
-A paired-memory response is eligible only after learning it; tool mechanisms
-are eligible only when their source-checked prerequisites are held. Already
-exhausted ordinary events become a regional wave or guaranteed item objective.
+## Guardian's Pact
 
-The item objective is a guaranteed key cache on a discovered, reachable field
-anchor. It does not draw progression from chance and does not bypass a green,
-blue or red fusion gate. The final seal waits until all three actual Forest
-trials have been won and claimed, or all three Cream trial rewards earned.
-It then selects a reachable chamber guardian or late elite. If no such
-encounter is reachable, an earlier miniboss can guard that seal after the
-same trial requirement. The compact deal retains one of its two guardian
-encounters on the Forest spine and the other in Cream, with both doors outside
-the card locks. If qualifying guardians were pre-cleared, one can offer a
-new challenge for that final seal.
+The Guardian's Pact gives Bloom a third way to win, alongside the Heart
+and summit routes. Ask the Wizard in the Drain for the current task and
+look for its marker on the regional atlas. Each step records progress
+directly in the expedition save.
 
-The first three seals grant Fire, Water and Wind Elements. The fourth objective
-materializes a real Earth Element pickup at its reward point. Its collection
-calls the distinct chain-win path. A player who leaves it unclaimed can return;
-the saved pending state recreates the goal. The original Heart and summit
-victories continue to work. Objective directions are in guide dialogue,
-Satchel and maps; the user-selected minimal gameplay HUD is retained. One batched reachability snapshot serves each retarget, avoiding the former repeated graph searches. Optional entitlement restrictions cannot be enabled while they would strand an accepted Cream quest, courier delivery or chain objective.
+1. Solve a reachable chamber. A memory puzzle requires a learned sequence
+   and a tool puzzle requires the relevant equipment.
+2. Complete an accepted regional quest or clear a field wave. If a room
+   or quest is unavailable, the game can offer a wave or a cache instead.
+3. Open the marked gift cache. The game picks a reachable anchor outside
+   the card gates. Finding the same item in another room leaves the objective
+   active.
+4. Win all three Forest trials and claim their gifts, or earn the three Cream
+   trial rewards. Defeat the marked guardian, then press A at the chest to
+   finish the expedition and earn 200 points. You can leave and return
+   before opening the chest.
+
+The game checks both regions when picking each target. The Forest spine
+and Cream each have a guardian encounter outside the card gates. A late
+elite can stand in for the boss, followed by an earlier miniboss if necessary.
+A previously defeated guardian can return for a new challenge. Difficulty
+restrictions stay unavailable while they would strand an active Cream task
+or courier delivery.
+
+Old saves keep the same progress. An unclaimed final Earth Element becomes
+the guardian's closed chest. The pact awards no elemental items or sword.
 
 ## Generated event sites
 
@@ -61,7 +64,7 @@ paired pockets visibly remain closed until their fact is earned.
 The event vocabulary includes item caches, minibosses, traders, quota waves,
 hidden pots, fairy wells, a separated Learn/Recall memory pair, three switch
 variants, certified template/maze boards, timed censers, Gust/flame cleanup,
-survival, guardians and gold seals. Twelve coherent mechanism interiors and
+survival, guardians and Twin Locks. Twelve coherent mechanism interiors and
 three traversal interiors are dealt as real regional nodes. Small physical
 mechanisms and traversals can also decorate ordinary fields. These are
 purposeful local routes/rewards, not a menu of demonstration stations.
@@ -107,7 +110,7 @@ the other region's arrival, with a recorded map position, not at Bloom's feet.
 | --- | --- |
 | Pot | Search the seeded marked pots with the sword or interaction; opened pots and chosen prize persist for the active quest. |
 | Hunt | Defeat 7–13 real foes within 30 seconds, with bounded current-component refills. |
-| Scavenger | Catch a moving glint on a dry path, cut its actual cover, or dig the actual eligible earth; predicate search degrades safely when a required surface/tool is absent. |
+| Scavenger | Catch a moving glint on a dry path, cut its cover, or fire a Spatula shot at the glint to flip the soil. Without a suitable surface or tool, the quest switches to an available method. |
 | Stealth | Reach the far seal within 40 seconds while avoiding rotating, wall-occluded sight cones. The giver's immediate space is safe for acceptance. |
 | Carry | Lift the sound pot, survive two real mixed ambushes, and deliver it to the physical receiver. A thrown pot lands recoverably; room travel cannot leave an invisible carried-object lock. The remaining ambush quota persists across exits and refills on return; leaving cannot bypass either fight. |
 | Courier | Carry a parcel between Forest and Cream, retaining it through ordinary borders, caves, the Drain and the other area's ladder. |
@@ -132,7 +135,7 @@ retried at its giver.
 ## One-time purchases and caches
 
 The Stranger charges ten gilt for one Heart Piece. Completing this event
-still awards its card and advances a matching seal, with no chest under
+still awards its card and advances a matching pact task, with no chest under
 the NPC. Loading an older paid room discards its stray pending chest.
 Vault guards use the live enemy count. Defeating one leaves both saved
 side-cache flags and opened doors intact.
@@ -150,24 +153,32 @@ and explain that the receiver waits for the pot. The Forest Hermit, Nun and
 Gardener also report the remaining opponents, target relic room or cold
 censers when asked.
 
-## Regional fusions and natural inventory sources
+## Trading cards, Twin Locks and regional rewards
 
 The Moss Archivist unlocks a one-time field cache. The Brook Locksmith
 opens the generated secret pocket. The Rind Collector releases a golden
 foe and raises a bridge when the region has room for an island.
 Each trade spends one copy of the requested card.
-Gold Flow and the three statue pieces still open their generated seals.
+
+In **Twin Locks**, press A at the two brass stands in either order. Each
+unlocks half the wall and changes its icon. The second reveals a chest
+at tile (16, 11) between them. Open it with A. The save field `gold_fused`
+preserves each switch and accepts partially solved rooms from older saves.
+A completed room still offers any unclaimed chest. The old gold pieces
+no longer appear in rewards or the inventory.
 
 Field prizes, interiors and shops draw from a shared reward pool with
 common, uncommon and rare tiers. Prerequisite checks use current ownership
-and capacity. Fresh Milk, Red Potion, mineral water and the six picolytes
-require an empty vessel. Milk provides two servings. Fourfold Sword can
-appear as a rare reward after Blue Sword and remains a final chain award.
+and capacity. Fresh Milk, Red Potion, mineral water and bottled fairies
+require an empty vessel. Milk provides two servings. Dig Butterfly and
+Quick Flip become eligible once Bloom has the Spatula.
 
 [Retired items](../items/PLAYER_ITEM_CATALOG.md#retired-records) stay out
 of the reward pool. Continue replaces withdrawn shop stock and clears old
-curse and luck effects. A pending contract with a retired prize keeps the
-same step and target while the game selects a valid replacement.
+charm, curse and luck effects. A pending pact with a retired prize keeps
+the same step and target while the game selects a valid replacement.
+If an old scavenger quest calls for the retired mitts, Bloom can flip
+the soil with a Spatula or follow a moving glint when he has no Spatula.
 
 ## State and integration contracts
 
@@ -207,31 +218,24 @@ checks include 1,528 certified boards, 2,000 corrupt-board rejections,
 with explicit admitted-graph/engine spies. Negative controls cover undiscovered
 or fusion-locked item caches, unreachable targets, required regional trials,
 old-contract migration, one reachability batch per retarget, entitlement
-stranding controls and physical-Earth-before-win ordering. The suite checks the
+stranding controls and victory only after a chest claim. The suite checks the
 early guardian fallback after trial completion and confirms that a missing
 trial gift still blocks it. It also exercises the Hunt progress text and the
 courier's Cream map label. This is host logic evidence.
 
-The original published native suites remain recorded with their own source and
-ROM hashes under `evidence/`. Regional native input, complete-chain, quest,
-mechanism, save and performance qualification is published separately for the
-final integrated ROM. Initial diagnostic candidates are not release proofs.
+`tools/regional_pairs_native.py` tests the Moss Archivist and Brook
+Locksmith card gates, Twin Locks, Learn and Recall, the three-wave portal
+and its paired pocket, and the field-wave first reward with a second-clear
+negative control. It compiles private observations from the frozen source
+and runs mGBA with a private ROM and SRAM copy. Its reports list navigation,
+sword upgrades, Cream traversal gear for the portal and trading prerequisites as fixtures. Separate suites cover
+the Rind Collector, regional mechanisms and the complete Guardian's Pact.
+`tools/gold_chest_native.py` tests both switch orders, revisits and migration.
 
-`tools/regional_pairs_native.py` qualifies real green/blue/gold fusion
-consequences, paired Learn/Recall, the three-wave portal and its distinct
-pocket, and the field-wave first reward with a second-clear negative control.
-It compiles private observations from the frozen source, runs a private mGBA
-ROM/SRAM copy and records every input and fixture. Its tool and kinstone
-ownership and room-load navigation are explicit isolation fixtures; no
-completion, enemy health, terrain, clock or framebuffer values are assigned.
-The red bridge and physical mechanism suites have separate native reports.
-Colored half counts are consumed at real fusers. Gold acquisition bits remain
-historical inventory facts; `gold_fused` records which halves have been applied
-to the physical Flow/statue seals. Each stand opens its own half of the wall.
-The final fusion in either order reveals the chest at tile (16, 11) between
-the stands. Press A there for the one-time reward. An older save with all
-four pieces fitted and the prize unclaimed generates the same chest on entry.
-`tools/gold_chest_native.py` exercises both orders, revisits and migration.
+## Historical tests before the card and inventory updates
+
+The earlier suites in `evidence/` have their own source and ROM hashes.
+Their records below refer to retired gold pieces and colored halves.
 
 The final paired-event suite passed **46 of 46 checks** on source
 `51880a55e6ecf86728f3a0923e5547e7bdeed5a0`, ROM SHA-256

@@ -32,7 +32,7 @@ li=P.sym('gLegacyInventory');pl=P.sym('gPl')
 for i in range(16):P.w8(c,li+i,255)
 P.w8(c,pl+8,0x7f);P.w8(c,pl+36,0x1f);P.w8(c,pl+35,40);P.w8(c,pl+7,20)
 fixtures.append(dict(kind='loadout ownership and ammunition only',all118=True,arrows=40,bombs=20))
-for name,eq,kind,damage in [('boomerang',10,0,0),('magic-boomerang',11,1,0),('pacci',14,2,2),('fire-rod',17,3,4),('light-arrow',9,4,4)]:
+for name,eq,kind,damage in [('boomerang',10,0,0),('magic-boomerang',11,1,0),('spatula',14,2,2),('fire-rod',17,3,4),('light-arrow',9,4,4)]:
  equip(c,eq);nav(c);before=P.r8(c,pl+35);P.hold(c,'B',1);P.run(c,2)
  got=[a for a in actors(c,6,23) if a['v'][0]==kind]
  check(name+' input spawns explicit tool actor',len(got)==1,got)
@@ -40,19 +40,53 @@ for name,eq,kind,damage in [('boomerang',10,0,0),('magic-boomerang',11,1,0),('pa
  shot(c,name);P.run(c,180)
  if eq==9:check('Light Arrow consumes one arrow',P.r8(c,pl+35)==before-1)
 equip(c,13);nav(c);P.hold(c,'B',122);P.run(c,2);got=[a for a in actors(c,6,23) if a['v'][0]==6];check('Gust medium charge releases gust',bool(got),got);shot(c,'gust-release');P.run(c,160)
-equip(c,16)
-r=P.sym('gRoom');good=None
-for yy in range(160,340,8):
- for xx in range(64,340,8):
-  if all(P.r8(c,r+4098+(y//8)*64+x//8)==0 for y in range(yy-12,yy+5,4) for x in range(xx-8,xx+100,4)):
-   good=(xx,yy);break
- if good:break
-assert good,'no native boots lane'
-nav(c,*good);start=P.player_pos(c);c.set_keys(P.key(c,'B'));xs=[]
-for i in range(25):c.run_frame();xs.append(P.player_pos(c)[0])
-c.clear_keys(*range(10));P.run(c,5);check('Boots windup then 3px dash',xs[-1]-xs[-2]==3,dict(start=start,x=xs));shot(c,'boots')
+for eq in (15,16):
+ equip(c,eq);nav(c);start=P.player_pos(c);P.hold(c,'B',28)
+ check('Retired button '+str(eq)+' is inert',P.player_pos(c)==start and not P.r8(c,pl+25) and P.actor(c,0)['state']==0)
 equip(c,4);nav(c);P.hold(c,'B',8);a=P.actor(c,0);check('Cape takes actual jump state and height',a['state']==5 and a['z']>0,a);shot(c,'cape');P.run(c,90)
-equip(c,15);nav(c);P.hold(c,'B',18);check('Mitts keeps standard movement state',P.actor(c,0)['state']==0,P.actor(c,0));shot(c,'mitts');P.run(c,60)
+# Spawn a real beetle in the Drain with the debug spawn request. The
+# projectile, enemy's HP/AI, OBJ flip flag and recovery all come from play.
+equip(c,14)
+snapshot=c.save_raw_state()
+nav(c,134,232);P.run(c,40)
+nav(c,272,292)
+P.w16(c,P.sym('gDbgSpawn'),1<<8);P.run(c,2)
+bug,=actors(c,2,0)
+fixtures.append(dict(kind='one test beetle via spawn request',actor=bug['i']))
+nav(c,134,232)
+def overturned():
+    actor=P.sym('gActors')+64*bug['i']
+    frame=P.r8(c,P.sym('gEnemyPresentedFrame')+bug['i'])
+    tile=P.r16(c,actor+44)+frame*B.sheet_metadata(c,P.r8(c,actor+36))['frame_tiles']
+    body=next((o for o in B.oam(c) if o['tile']==tile),None)
+    if body:return bool(P.r16(c,0x07000002+body['index']*8)&0x2000)
+check('Beetle begins upright',overturned() is False)
+shot(c,'spatula-ready')
+P.press(c,'B',1,16)
+shot(c,'spatula-flight')
+check('Spatula projectile travels toward the target',
+      any(a['v'][0]==2 and P.player_pos(c)[0]<a['x']<bug['x'] for a in actors(c,6,23)))
+P.run(c,25)
+shot(c,'spatula-flipped')
+flipped=c.save_raw_state()
+down=P.actor(c,bug['i'])
+check('Spatula flips the beetle without hurting it',
+      overturned() is True and down['hp']==bug['hp'] and not actors(c,6,23),down)
+P.run(c,15)
+check('Flipped beetle stays down',overturned() is True and P.actor(c,bug['i'])==down)
+P.run(c,46)
+check('Beetle rights itself and resumes pursuit',
+      overturned() is False and P.actor(c,bug['i'])['x']<down['x'],P.actor(c,bug['i']))
+if not c.load_raw_state(flipped):raise RuntimeError('Could not restore the flipped beetle')
+before=P.r16(c,pl)
+P.hold(c,'RIGHT',30)
+check('Toppled beetle does no contact damage',
+      overturned() is True and abs(P.player_pos(c)[0]-down['x'])<10 and P.r16(c,pl)==before)
+if not c.load_raw_state(flipped):raise RuntimeError('Could not restore the flipped beetle')
+P.hold(c,'RIGHT',22)
+P.press(c,'A',2,12)
+check('A sword cut can finish the toppled beetle',not actors(c,2,0))
+if not c.load_raw_state(snapshot):raise RuntimeError('Could not restore the Drain')
 # Verify a tap drop next to Bloom. For healing, draw actual hostile bombs
 # from the developer spawn request rather than writing low HP.
 from bomb_throw_native import hostile_blast
@@ -80,6 +114,6 @@ for _ in range(6):
 check('Bottled Fairy rescues a lethal hostile blast',hit['hp_before']==4 and P.r8(c,li+42)==0 and P.r16(c,pl)>0,
       dict(hp=P.r16(c,pl),state=P.actor(c,0)['state']))
 shot(c,'fairy-rescue')
-(out/'report.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,rom_sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),notes='Equipment, navigation, and Bomb Peahat spawn fixtures. No HP/AI/action/completion/geometry/framebuffer writes.'),indent=2))
+(out/'report.json').write_text(json.dumps(dict(checks=checks,fixtures=fixtures,rom_sha256=hashlib.sha256((bundle/'bartgame.gba').read_bytes()).hexdigest(),notes='Equipment, navigation, Beetle and Bomb Peahat spawn fixtures. No HP/AI/action/completion/geometry/framebuffer writes.'),indent=2))
 print('RESULT',sum(x['passed'] for x in checks),'/',len(checks))
 raise SystemExit(int(not all(row["passed"] for row in checks)))

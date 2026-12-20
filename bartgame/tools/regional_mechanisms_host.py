@@ -18,7 +18,7 @@ def digest(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 OBJECT_MAIN=r'''
 static int checks;static unsigned long long families;
 #define CHECK(c) do{checks++;if(!(c)){fprintf(stderr,"line%d: %s\n",__LINE__,#c);exit(1);}}while(0)
-static void base(void){memset(&hero,0,sizeof(hero));memset(&gPl,0,sizeof(gPl));memset(&gHandoffState,0,sizeof(gHandoffState));memset(&gLegacyInventory,0,sizeof(gLegacyInventory));memset(itemOwned,1,sizeof(itemOwned));gRoom.w=32;gRoom.h=24;gGame.area=AREA_FOREST;gGame.cell=7;for(int i=0;i<768;i++){ground[i]=MT_CAVE_FLOOR0;overlay[i]=MT_NONE;}gKeysDown=gKeysHeld=0;clones=hurts=removed=healed=0;next_tile=32;hero.kind=AK_PLAYER;hero.x=Q16(264);hero.y=Q16(334);}
+static void base(void){memset(&hero,0,sizeof(hero));memset(&gPl,0,sizeof(gPl));memset(&gHandoffState,0,sizeof(gHandoffState));memset(&gLegacyInventory,0,sizeof(gLegacyInventory));memset(itemOwned,1,sizeof(itemOwned));gRoom.w=32;gRoom.h=24;gGame.area=AREA_FOREST;gGame.cell=7;for(int i=0;i<768;i++){ground[i]=MT_CAVE_FLOOR0;overlay[i]=MT_NONE;}gKeysDown=gKeysHeld=0;hurts=healed=0;next_tile=32;hero.kind=AK_PLAYER;hero.x=Q16(264);hero.y=Q16(334);}
 static Mechanism* find(int type){for(int i=0;i<sObj.count;i++)if(sObjects[i].type==type)return &sObjects[i];return NULL;}
 static Mechanism* goal(void){for(int i=0;i<sObj.count;i++)if(sObjects[i].type==HO_TARGET&&sObjects[i].goal==128)return &sObjects[i];return NULL;}
 static void stand(Mechanism*m){hero.x=Q16(m->x);hero.y=Q16(m->y);hero.z=0;hero.state=PS_NORMAL;}
@@ -93,17 +93,62 @@ int main(void){
  base();handoff_objects_build_regional(0,8);Mechanism*ray=find(HO_LIGHT_RAY);hero.x=Q16(ray->x);hero.y=Q16(ray->y+32);hero.facing=FACE_N;gPl.shield_up=1;handoff_objects_update();CHECK(find(HO_LIGHT_RECEIVER)->state);CHECK(!find(HO_METAL_DOOR)->solid);
  base();handoff_objects_build_regional(0,10);tool(find(HO_PACCI_POT),LE_HIT_PACCI);tool(find(HO_EYE_SWITCH),LE_HIT_ARROW);tool(find(HO_HIT_LEVER),LE_HIT_THROWN);handoff_objects_update();CHECK((sObj.goals&7)==7&&!find(HO_METAL_DOOR)->solid);CHECK(!sObj.complete);
  base();handoff_objects_build_regional(0,11);tool(find(HO_BIG_ICE),33);CHECK(!find(HO_BIG_ICE)->state);tool(find(HO_BIG_ICE),34);tool(find(HO_FROZEN_FLOWER),LE_HIT_LANTERN);tool(find(HO_BARREL_WEB),LE_HIT_FIRE);handoff_objects_update();CHECK(!find(HO_METAL_DOOR)->solid);
- /* A consumed regional key cannot be lost to a door re-closing on revisit. */
- base();handoff_objects_build_regional(0,1);press(find(HO_BIG_DOOR));CHECK(gHandoffState.remaining[HS_TRAVERSAL]&0x100);CHECK(!find(HO_BIG_DOOR)->solid);handoff_objects_build_regional(0,1);CHECK(!find(HO_BIG_DOOR)->solid);
- base();handoff_objects_build_regional(0,7);Mechanism*keydoor=find(HO_BIG_DOOR);press(keydoor);CHECK(gHandoffState.remaining[HS_TRAVERSAL]&0x200);handoff_objects_build_regional(0,7);CHECK(!find(HO_BIG_DOOR)->solid);
+ /* Both orientations. The three door bits from older runs retain their
+    meaning. A strike must open its linked gate only. */
+ for(int seed=0;seed<2;seed++){
+  for(int pattern=1;pattern<=7;pattern+=6){
+   base();regional_border();memset(itemOwned,0,sizeof(itemOwned));
+   handoff_objects_build_regional(seed,pattern);
+   if(pattern==7){
+    press(find(HO_PULL_LEVER));press(find(HO_PUSH_LEVER));press(find(HO_BIG_LEVER));handoff_objects_update();
+    CHECK(find(HO_METAL_DOOR)->solid);CHECK(strstr(last_text,"Root Gauntlet"));
+    itemOwned[LI_POWER_BRACELETS]=1;press(find(HO_BIG_LEVER));handoff_objects_update();
+    CHECK(!find(HO_METAL_DOOR)->solid);
+   }
+   int hits=0;
+   for(int i=0;i<sObj.count;i++)if(sObjects[i].type==HO_HIT_LEVER){
+    Mechanism* handle=&sObjects[i];
+    CHECK(handle->link<sObj.count);
+    Mechanism* door=&sObjects[handle->link];
+    CHECK(door->type==HO_BIG_DOOR&&door->solid);
+    CHECK(dry_route(handle->x/16,handle->y/16+1));
+    press(door);CHECK(door->solid&&strstr(last_text,"handle"));
+    tool(handle,LE_HIT_ARROW);CHECK(door->solid);
+    tool(handle,LE_HIT_SWORD);handoff_objects_update();
+    CHECK(!door->solid&&handle->state);
+    CHECK(gHandoffState.remaining[HS_TRAVERSAL]&(1u<<(8+door->mode)));
+    CHECK(dry_route(door->x/16,door->y/16-2));
+    hits++;
+   }
+   CHECK(hits==(pattern==1?1:2));
+   handoff_objects_build_regional(seed,pattern);
+   for(int i=0;i<sObj.count;i++)if(sObjects[i].type==HO_BIG_DOOR||sObjects[i].type==HO_HIT_LEVER)
+    CHECK(sObjects[i].state&&!sObjects[i].solid);
+  }
+  base();regional_border();memset(itemOwned,0,sizeof(itemOwned));handoff_objects_build_regional(seed,9);
+  Mechanism* gate=find(HO_METAL_DOOR);
+  stand(goal());handoff_objects_update();CHECK(!sObj.complete);
+  for(int i=0;i<sObj.count;i++)if(sObjects[i].type==HO_STATUE){
+   Mechanism* m=&sObjects[i];
+   hero.x=Q16(m->x);hero.y=Q16(m->y+18);hero.facing=FACE_N;gKeysHeld=KEY_R|KEY_UP;
+   for(int move=0;move<2;move++){
+    CHECK(handoff_objects_pre_player());
+    for(int t=0;t<32;t++)CHECK(handoff_objects_pre_player());
+   }
+   gKeysHeld=0;handoff_objects_update();CHECK(m->y==14*16+12);CHECK(gate->solid);
+  }
+  hero.x=Q16(gate->x);hero.y=Q16(14*16+12);handoff_objects_update();
+  CHECK(!gate->solid&&dry_route(goal()->x/16,goal()->y/16));
+  stand(goal());handoff_objects_update();CHECK(!gate->solid&&sObj.complete);
+ }
  /* Chain eligibility must describe the actual tools needed by each puzzle. */
  memset(itemOwned,0,sizeof(itemOwned));memset(&gLegacyInventory,0,sizeof(gLegacyInventory));
- CHECK(handoff_objects_can_solve(0)&&handoff_objects_can_solve(1)&&handoff_objects_can_solve(2)&&handoff_objects_can_solve(3)&&handoff_objects_can_solve(5)&&handoff_objects_can_solve(6));
- CHECK(!handoff_objects_can_solve(4)&&!handoff_objects_can_solve(7)&&!handoff_objects_can_solve(8)&&!handoff_objects_can_solve(9)&&!handoff_objects_can_solve(10)&&!handoff_objects_can_solve(11));
+ CHECK(handoff_objects_can_solve(0)&&handoff_objects_can_solve(1)&&handoff_objects_can_solve(2)&&handoff_objects_can_solve(3)&&handoff_objects_can_solve(5)&&handoff_objects_can_solve(6)&&handoff_objects_can_solve(9));
+ CHECK(!handoff_objects_can_solve(4)&&!handoff_objects_can_solve(7)&&!handoff_objects_can_solve(8)&&!handoff_objects_can_solve(10)&&!handoff_objects_can_solve(11));
  CHECK(handoff_objects_field_can_solve(0)&&!handoff_objects_field_can_solve(1)&&!handoff_objects_field_can_solve(2)&&!handoff_objects_field_can_solve(3));
  itemOwned[LI_BOTTLE1]=1;CHECK(handoff_objects_can_solve(4)&&handoff_objects_field_can_solve(2));
  itemOwned[LI_LANTERN_OFF]=1;CHECK(handoff_objects_field_can_solve(1));itemOwned[LI_BOTTLE_MINERAL_WATER]=1;CHECK(!handoff_objects_can_solve(11));gLegacyInventory.bottles[0]=LI_BOTTLE_MINERAL_WATER;CHECK(handoff_objects_can_solve(11));
- itemOwned[LI_POWER_BRACELETS]=1;itemOwned[LI_MIRROR_SHIELD]=1;itemOwned[LI_FOURSWORD]=1;itemOwned[LI_PACCI_CANE]=1;itemOwned[LI_BOW]=1;
+ itemOwned[LI_POWER_BRACELETS]=1;itemOwned[LI_MIRROR_SHIELD]=1;itemOwned[LI_PACCI_CANE]=1;itemOwned[LI_BOW]=1;
  CHECK(handoff_objects_can_solve(7)&&handoff_objects_can_solve(8)&&handoff_objects_can_solve(9)&&handoff_objects_can_solve(10)&&handoff_objects_field_can_solve(3));
  handoff_objects_reset();CHECK(!handoff_objects_complete());CHECK(!handoff_objects_box_solid(0,0,512,384));
  printf("{\"checks\":%d,\"patterns\":12,\"object_families\":%d,\"seeds\":64,\"passed\":true}\n",checks,HO_COUNT);return 0;

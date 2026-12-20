@@ -21,7 +21,7 @@ Horizontal mirroring and seeded ferry type vary the layouts. Each room keeps
 its permanent southern return and places a golden reward mark beyond its own
 mechanism. The cave walls and channel banks now meet the perimeter using the
 existing room tiles, closing walkways around sealed doors and channel ends.
-The seven reward marks tied to explicit mechanism state also check that state.
+Interlocked reward marks check their own mechanism states on contact.
 Several rooms contain persistent optional side caches. The whole set covers
 the 42 existing mechanism families across seeds.
 
@@ -29,32 +29,38 @@ Each chamber shows its clue on arrival. Press A by the south entrance to read
 it again. The clue names the local mechanism, its tool or control, and the
 optional route when one affects how the room reads.
 
-| Pattern | Physical puzzle and useful objects |
-| --- | --- |
-| Store room | Push a statue onto a pressure plate. The metal door stays open while a block or copy holds the plate; a brief visit by Bloom does not latch it. Graves, furniture and pullable rocks share its movement vocabulary. |
-| Sealed vaults | A Big Key vault, a light seal and a guardian seal occupy separate enclosures. The key is physically supplied before its optional door when absent. The guardian vault holds the main reward. |
-| Ferry | A broad moving platform carries Bloom across a pit, lava or water channel to the far bank. Its old footprint carries the body before its position changes, preventing edge riders being left behind. |
-| Breathing mine | A whirlwind crosses a short pit while fans, steam, rotating bars and fire chains create timing hazards. |
-| Buried garden | Reveal a loose stair, water a beanstalk and turn the weather vane to release a three-part northern seal. |
-| Linked pockets | Visible paired stairs/holes and violet pads join separated pockets; timed and rotating trapdoors occupy the lower route. |
-| Missing bridge | A handle on the near bank writes a real three-tile-wide bridge over the gap. Its position follows the mirrored room, rather than a hardcoded court coordinate. |
-| Key crypt | Pull, push and heavy handles release the central seal. Farm/Grave keys guard optional side enclosures. Four Sword staging plates permit the copy alternative to strength. |
-| Mirror shrine | A Mirror Shield reflects the emitter into a receiver on the gate's front face. The actual receiver opens the physical northern seal. |
-| Echo roots | Three real copy footprints hold the plates and latch the gate. A jar portal and a four-pixel gap lead to a separate small-form cache. |
-| Tool crypt | Actual Pacci, arrow and sword/thrown-object contacts turn three seals. Suction provides a clod to launch; springs, dig soil, dash stone and a water sprout add optional tool routes. A visible arrow pickup prevents an owned Bow with zero ammunition stranding the puzzle. |
-| Frozen store | Fire or mineral water melts the great ice, flame frees the flower, and flame or suction removes the barrel's silk. Their three states release the northern seal. |
+| Guide | Chamber | Solution |
+| --- | --- | --- |
+| R32 | Storeroom | Hold R and push a statue onto the pressure plate. Leave the weight in place to hold the metal door open. |
+| R33 | Three Vaults | Defeat the two guardians in the courtyard for the main reward. Strike the side handle with the sword for one cache. Light the censer or diamond with the Grail Lamp or Fire Rod for the center cache. |
+| R34 | Ferry | Step onto the broad center of the ferry when it reaches the bank. Ride it over the pit, lava or water and disembark on the far side. |
+| R35 | Wind Gallery | Wait for the steam to clear. Step into the whirlwind to cross the pit, then dodge the rotating fire. |
+| R36 | Dry Garden | Press R facing the loose stair and again at the weather vane. Water the root with bottled water to finish opening the northern seal. |
+| R37 | Paired Stairs | Face a paired stair or violet pad and press R to reach the upper pocket. Return the same way and keep moving over the trapdoors. |
+| R38 | Raised Bridge | Press R at the near-bank handle to raise the three-tile-wide bridge. Walk across to the reward. |
+| R39 | Lever Crypt | Press R at the pull, push and heavy handles. The heavy one requires the Root Gauntlet. Beyond the gate, strike each side handle with the sword to open the corresponding vault. |
+| R40 | Mirror Shrine | Stand south of the light ray, face north and hold the equipped Mirror Shield to reflect the beam into the receiver. |
+| R41 | Echo Roots | Hold R and push the two statues north onto the outer plates. Walk over the center plate to latch the gate open. For the side cache, stand on the jar and press R to shrink, slip through the gap and return to the jar to grow. |
+| R42 | Three Tool Seals | Shoot the pot with the Spatula and the eye with the Bow. Strike the handle with the sword or fire a clod from the Gust Jar. Spare arrows are supplied. Optional soft soil yields to the Spatula and the stone breaks under a sword with Rock Breaker. |
+| R43 | Frozen Cellar | Melt the large ice with the Fire Rod or Mineral Water. Light the flower with the Grail Lamp or Fire Rod and burn the silk or draw it away with the Gust Jar. |
 
-`handoff_objects_can_solve` supplies the chain's capability check. A puzzle
-requiring a bottle, strength/copies, Mirror Shield, Four Sword, Pacci/Bow or
-fire/mineral water is not selected as a live chain objective before those
-capabilities exist. Optional item-gated content may still be seen early.
-The mineral-water check uses actual bottle contents, not a stale inventory
-history bit. Small outdoor variants have their own capability predicate.
+The marked vault handles in Three Vaults and Lever Crypt work with the
+starting sword. Their doors retain their individual open states across
+visits, including doors opened in older saves. Each side cache pays once.
+Echo Roots needs only the two statues in the room and Bloom's own weight.
+The gate stays open when Bloom steps off the middle plate to take the reward.
+
+`handoff_objects_can_solve` checks the capabilities for each chain objective.
+Dry Garden requires a bottle, Lever Crypt the Root Gauntlet, Mirror Shrine
+the Mirror Shield, and Three Tool Seals the Spatula and a Bow. Frozen Cellar
+requires a Fire Rod or a Grail Lamp with bottled Mineral Water. The water
+check reads current bottle contents. Optional side routes may appear before
+Bloom owns the tools for them. Outdoor variants have a separate check.
 
 ## Outdoor mechanisms and the Rind Collector
 
 The four compact field families are a pressure-cache, a frozen-flower/web
-cache, a thirsty root and a Pacci-flipped pot. Their reward mark responds to
+cache, a thirsty root and a pot flipped by the Spatula. Their reward mark responds to
 actual object state. Standing on a pressure plate and leaving it does not
 substitute for retained weight.
 
@@ -100,7 +106,7 @@ the existing regional climbing/drop graph remains authoritative.
 
 `tools/regional_mechanisms_host.py` compiles the actual production C with
 explicit room/input/inventory fixtures and undefined-behavior/bounds checking.
-The current pass has 27,781 checks (19,399 object and 8,382 mobility).
+The current pass has 28,840 checks (20,458 object and 8,382 mobility).
 It covers 64 seeds across 12 puzzles, all 42 object families, 384 field traversal
 builds in both area contexts, protected dry perimeters, real state counters,
 pressure retention, red-fusion floor changes, mounted water support, safe
@@ -113,8 +119,8 @@ Every traversal template also checks the ordinary unassisted south arrival
 and return feet boxes. The cart's channel stops north of that bank; it cannot
 require Flippers simply to enter or leave its chamber.
 
-The previous 1,511 traversal and 277 mechanism checks still pass. These host
-checks do not establish rendering, normal door access or unassisted gameplay.
+The host checks also exercise the three sword-operated vaults, their saved
+door states and Echo Roots with one, two and three plates occupied.
 `tools/regional_mechanisms_native.py` separately surveys actual generated
 regional doors and exercises the controllers in the normal ROM. It compiles
 private-record offsets and regional dimensions with the ARM compiler against
@@ -126,7 +132,15 @@ that reaching it early pays no reward. The physical trade and post-trade bridge
 are exercised by `tools/trading_cards_native.py --red-bridge`. This mode
 defaults to seed 4, which places the bridge beside a censer-room entrance.
 
-The final C4 native qualification has 167 passing checks across five groups
+The inventory review's main native run passed 144 checks. It uses controller
+inputs to strike the vault handles, push both statues onto their plates and
+walk Bloom across the center. It also checks that the gate stays open and
+that the Spatula, Bow and sword operate their seals. These tests use seeded
+navigation and equipment fixtures to reach individual puzzles.
+
+## Archived C4 qualification before the inventory review
+
+The C4 native qualification had 167 passing checks across five groups
 (114 main, 20 field, 5 lily-ferry, 5 lava-ferry and 23 Cream-field checks).
 Every substantive check starts from a fresh seeded core and requires an
 active game with positive player health; the input driver stops on depleted
@@ -136,8 +150,8 @@ health are invalidated and excluded from this qualification.
 
 The native evidence covers all 42 families' ordinary regional access and
 exact sprite uploads; the physical reaction checks cover representative
-push, pressure, Cape/Minish refusal, copy formation, Mirror Shield, bottle,
-weather, sword, arrow, Pacci and fire interactions. It also covers actual
+push, pressure, Cape/Minish refusal, the former copy mechanism, Mirror Shield,
+bottle, weather, sword, arrow, pot flipping and fire interactions. It also covers actual
 outdoor cart/upper-bridge/underpass/parachute routes and their separate
 once-only caches, the matching red half and physical island crossing, and
 a parachute landing specifically in a Cream field. All three traversal

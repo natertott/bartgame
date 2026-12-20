@@ -21,12 +21,8 @@ const TradingCardDef gTradingCards[CARD_COUNT] = {
     [CARD_SPORE_BAT] = {"Quill Moth", "Watch for its wings to fold before it swoops out of the gloom.", CARD_UNCOMMON},
     [CARD_BLIGHTED_TREE] = {"Blighted Tree", "Colour drains from the crown as the blight takes hold of the roots.", CARD_RARE},
     [CARD_PETAL_CLOAK] = {"Petal Cloak", "Its petals catch enough air to carry Bloom over a broken shelf.", CARD_RARE},
-    [CARD_THORN_KNIGHT] = {"Moth Confessor", "A heavy blade and patient footwork make this guard difficult to pass.", CARD_RARE},
-    [CARD_PACCI_CANE] = {"Pacci Cane", "One twist turns a stubborn shell and exposes whatever hides beneath it.", CARD_RARE},
     [CARD_BLIGHT_HEART] = {"Blight Heart", "Deep in the wood, the Heart beats through the roots and keeps the blight alive.", CARD_ULTRA_RARE},
     [CARD_GLEEROK] = {"Summit Guardian", "A plated guardian watches the highest ledge of The Curdled Cream.", CARD_ULTRA_RARE},
-    [CARD_GRIP_BRACELET] = {"Grip Bracelet", "A trusted hold on the marked rock faces of The Curdled Cream.", CARD_ULTRA_RARE},
-    [CARD_GOLDEN_ROPE] = {"Golden Rope", "A flash of gold on the cliffs. The gleam moves faster than you expect.", CARD_ULTRA_RARE},
 };
 _Static_assert(sizeof(trading_card_art) / sizeof(trading_card_art[0]) == CARD_COUNT,
                "Trading card art must cover the catalogue");
@@ -40,20 +36,23 @@ void trading_cards_new_run(void) {
     sNoticeTicks = 0;
 }
 
-/* Old saves kept three shape counts per colour. Preserve each stack in a
-   related rarity while leaving already opened fusion gates intact. */
+/* Restore old coloured halves only where their corresponding card still
+   exists. Earlier exchanges keep their gate flags independently. */
 void trading_cards_import_halves(const u8 shapes[3][3]) {
     for (int rarity = CARD_COMMON; rarity <= CARD_RARE; rarity++)
-        for (int shape = 0; shape < 3; shape++)
-            gTradingCardProgress.counts[rarity * 4 + shape] = MIN(shapes[rarity][shape], CARD_STACK_MAX);
+        for (int shape = 0; shape < 3; shape++) {
+            int id = rarity * 4 + shape;
+            if (trading_card_active(id))
+                gTradingCardProgress.counts[id] = MIN(shapes[rarity][shape], CARD_STACK_MAX);
+        }
 }
 
 int trading_card_count(int id) {
-    return (unsigned)id < CARD_COUNT ? gTradingCardProgress.counts[id] : 0;
+    return trading_card_active(id) ? gTradingCardProgress.counts[id] : 0;
 }
 
 bool8 trading_card_grant(int id) {
-    if ((unsigned)id >= CARD_COUNT || trading_card_count(id) >= CARD_STACK_MAX)
+    if (!trading_card_active(id) || trading_card_count(id) >= CARD_STACK_MAX)
         return FALSE;
     gTradingCardProgress.counts[id]++;
     trophy_note_card(id);
@@ -69,8 +68,8 @@ bool8 trading_card_spend(int id) {
     return TRUE;
 }
 
-/* Thresholds are cumulative percentages. Decide rarity before sampling the
-   four identities in that rarity, with a separate part of the mixed roll. */
+/* Roll rarity first, then pick evenly within it. Rare and ultra-rare
+   each have two remaining prints in the first two slots of their row. */
 static int card_roll(u32 roll, bool8 reward) {
     int roll_rarity = ((roll >> 8) & 0xffff) % 100;
     int rarity;
@@ -82,7 +81,7 @@ static int card_roll(u32 roll, bool8 reward) {
         rarity = CARD_RARE;
     else
         rarity = CARD_ULTRA_RARE;
-    return rarity * 4 + (roll & 3);
+    return rarity * 4 + (roll & (rarity < CARD_RARE ? 3u : 1u));
 }
 
 void trading_card_enemy_drop(int px, int py, u32 roll) {

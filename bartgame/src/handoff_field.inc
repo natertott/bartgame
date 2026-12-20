@@ -126,7 +126,7 @@ static void field_quest_start(void){
  if(kind==HQ_POT)q->wave=s.count=hash32(s.seed,29)%MAX(1,r.point_count);
  if(kind==HQ_SCAV){
   Spot origin={q->cargo_x/16,q->cargo_y/16},start={r.giver.x,r.giver.y},found;
-  if(q->mode==2&&!legacy_item_owned(LI_MOLE_MITTS))q->mode=1;
+  if(q->mode==2&&!legacy_item_owned(LI_PACCI_CANE))q->mode=1;
   if(q->mode&&!world_hidden_find(q->mode==2?WH_DIG:WH_CUT,origin,start,8,&found))q->mode=0;
   else if(q->mode){q->cargo_x=sx(found.x);q->cargo_y=sy(found.y);}
  }
@@ -234,7 +234,7 @@ static bool8 regional_interact(void){
  if(!regional_scene())return FALSE;
  bool8 in_field=field_has(PX(gPlayer->x)/16,PX(gPlayer->y)/16);
  if(in_field&&gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&gHandoffState.contract_target==site&&gRegionalSpots.has_cache&&near(sx(gRegionalSpots.cache.x),sy(gRegionalSpots.cache.y),18)){
-  int item=gHandoffState.contract_item;if(gHandoffState.contract_step==4)materialize_goal();else award(item);sfx_play(SFX_CHEST);return TRUE;
+  award(gHandoffState.contract_item);sfx_play(SFX_CHEST);return TRUE;
  }
  if(in_field&&q->state==2&&q->kind==HQ_COURIER&&q->target_area==gGame.area&&q->target_cell==gGame.cell&&near(sx(r.giver.x),sy(r.giver.y),18)){
   q->state=3;q->cargo_held=0;RegionalContentPlan origin;

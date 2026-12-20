@@ -24,7 +24,7 @@ approaches, carries, rolls and combat.
 | Regional memory, plate and block chambers | Learn the flashing plate sequence, see the actual recalled plate, and reset after a mistake. Plate variants explain latch, adjacent-toggling or ordered behavior. The two board types explain the push input, goal and reset. |
 | Regional waves, cleanup and transport | Clear every spawned foe in a finite wave. Flame stays on the object that reacted and suction pulls silk with a small gust. Read the ferry, bridge, climb or other traverse requirements at the physical course. |
 | Forest and regional NPCs | Hunt, relic, gardener, pot, scavenging, stealth, carry, courier and block tasks state their objective on acceptance and can repeat it. A physically faced Forest NPC takes priority over a nearby annex entry. |
-| Four Seals expedition | Claim the actual trial gifts before the fourth seal. The compact generation retains a reachable guardian option for either region's trial route. A completed contract culminates in physically collecting the Earth Element. |
+| Guardian's Pact | Collect the trial prizes in either region before the final objective. Defeat the guardian, then open its chest to finish the expedition. The pact records progress directly. |
 
 The bottom step of a Forest mystery is a deliberate Down exit. A knockback
 impulse cannot end the attempt. A grounded step gives a plate a click and
@@ -54,7 +54,7 @@ collision, progress and reward claims. Captures are native 240×160 emulator
 frames. The graph certificates cover generated connections and supports,
 while native checks cover the selected rooms and implemented interactions.
 
-## Verified cartridge
+## Historical cartridge verification
 
 The cartridge built from `7206d516` reproduced byte for byte in an
 independent build. Its SHA-256 is

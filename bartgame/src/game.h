@@ -30,7 +30,7 @@ extern u32 gForestReviewClock;
 void game_init(void);
 void game_update(void);
 void game_win(void);
-void game_win_chain(void); /* additional handoff Earth Element ending */
+void game_win_chain(void); /* Guardian's Pact ending */
 void game_legacy_boss_defeated(int type);
 void game_travel_cream(int node,int px,int py,int facing,int drop_rows);
 void game_open_handoff(int site,int kind);

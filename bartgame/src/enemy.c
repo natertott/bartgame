@@ -51,6 +51,10 @@ const EnemyDef* enemy_definition(int type) {
 static u16 sSheetTile[EN_COUNT];
 static u16 sKswordTile;
 u8 gEnemyPresentedFrame[ACTOR_MAX];
+/* A Spatula flip is separate from hit immunity. A sword can strike a
+   toppled enemy immediately. Recycled actor slots start upright. */
+enum { FLIP_TICKS=60 };
+static u8 sFlipTime[ACTOR_MAX] EWRAM_BSS;
 
 #if !BART_ENEMY_LAB
 /* New bodies retain their complete32-pose ROM strips but only one16x16 frame
@@ -238,6 +242,7 @@ static Actor* spawn_enemy(int type, int px, int py, bool8 track) {
     a = actor_new(AK_ENEMY, type, px, py);
     if (!a)
         return NULL;
+    sFlipTime[a-gActors]=0;
     actor_set_sheet(a, d->sheet, sSheetTile[type]);
     a->hp = d->hp;
     a->speed = d->speed;
@@ -347,10 +352,28 @@ void enemy_kill(Actor* e) {
 void enemy_hurt(Actor* e, int damage, int from_dir, int knockback) {
     if (e->iframes || (e->type == EN_BOSS && !(e->flags & AF_HITTABLE)))
         return;
-    if(legacy_enemy_owns(e->type) && !legacy_enemy_accept_hit(e,gLegacyHitKind,&damage,from_dir))
+    if(legacy_enemy_owns(e->type) && !legacy_enemy_accept_hit(e,gLegacyHitKind,&damage,from_dir)) {
+        /* Specialty shell and boss reactions own their poses. Other
+           susceptible creatures can show the flip during their stun. */
+        if(gLegacyHitKind==LE_HIT_PACCI && !(e->flags&AF_BOSS) && e->v[1])
+            sFlipTime[e-gActors]=MIN(FLIP_TICKS,e->v[1]);
         return;
+    }
     if (e->type >= EN_PROTO_ROPE && e->type<EN_EXISTING_COUNT && !enemy_prototypes_accept_hit(e, damage, from_dir))
         return;
+    if(gLegacyHitKind==LE_HIT_PACCI && e->type<EN_EXISTING_COUNT && !(e->flags&AF_BOSS)) {
+        if(!(e->flags&AF_HITTABLE))return;
+        sFlipTime[e-gActors]=FLIP_TICKS;
+        e->kb_timer=0;
+        if((e->type==EN_KNIGHT || e->type==EN_BAT) && (e->state==ES_WINDUP || e->state==ES_SWING)) {
+            e->state=ES_RECOVER;
+            e->timer=30;
+        }
+        fx_spawn(FX_SPARK,PX(e->x),PX(e->y)-8);
+        sfx_play(SFX_BUMP);
+        return;
+    }
+    sFlipTime[e-gActors]=0;
     e->hp -= damage;
     e->iframes = 12;
     e->kb_dir = from_dir;
@@ -747,7 +770,8 @@ void enemies_update(void) {
             continue;
         if (e->iframes)
             e->iframes--;
-        enemy_common(e);
+        if(sFlipTime[i])sFlipTime[i]--;
+        if(!sFlipTime[i] || legacy_enemy_owns(e->type))enemy_common(e);
         if (e->kind != AK_ENEMY || (e->flags & AF_HIDDEN))
             continue;
         /* the sword */
@@ -762,7 +786,7 @@ void enemies_update(void) {
         }
         /* contact: the hero is knocked back, and the biter recoils too
            (TMC: the enemy side of the matrix gets 1.0 px/f) */
-        bool8 contact=(e->flags&(AF_HURTS|AF_SOLID)) && actors_combat_overlap(e,gPlayer,COMBAT_CONTACT_DEPTH);
+        bool8 contact=!sFlipTime[i] && (e->flags&(AF_HURTS|AF_SOLID)) && actors_combat_overlap(e,gPlayer,COMBAT_CONTACT_DEPTH);
         if (contact && (e->flags & AF_HURTS) && player_is_vulnerable()) {
             if(legacy_enemy_owns(e->type) && legacy_enemy_contact(e)) continue;
             player_hurt(e->damage, actor_dir_to(e, gPlayer));
@@ -848,7 +872,19 @@ static void enemy_draw_body(Actor* e) {
         else actor_draw(e);
         /* An actor's presence elsewhere in a generated room is not a sighting.
            Discovery follows a body actually submitted into the viewport. */
-        if(gOamCount>before) journal_note_enemy(e->type);
+        if(gOamCount>before) {
+            int left=sFlipTime[e-gActors];
+            if(left) {
+                /* Brief toss and righting hop, leaving the ground position
+                   and collision layer intact. */
+                OamEntry* body=&gOam[before];
+                int t=FLIP_TICKS-left;
+                int lift=t<12?t*(12-t)/4:left<8?left*(8-left)/4:0;
+                body->attr0=(body->attr0&~255)|ATTR0_Y(body->attr0-lift);
+                if(t>=4 && left>3)body->attr1|=ATTR1_VFLIP;
+            }
+            journal_note_enemy(e->type);
+        }
     }
     e->frame = ai_frame;
     if(legacy_enemy_owns(e->type)) legacy_enemy_extra_draw(e);

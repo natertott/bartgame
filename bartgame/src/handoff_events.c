@@ -45,20 +45,19 @@ u8 gHandoffBoardBlocks[3],gHandoffBoardPlayer,gHandoffBoardSolved;
 static struct {
     u32 seed,clock,clean;
     Rng rng;
-    u16 tile,timer,invulnerable,cadence,picolyte_ticks,sleep_timer;
+    u16 tile,timer,invulnerable,cadence,sleep_timer;
     u8 sleep_choice;
-    u8 picolyte;
     s16 recipient_x,recipient_y;
     u8 site,kind,phase,count,quota,request,exit,plate,last_plate;
     u8 memory_input,memory_show,prize,theme,scene_active,cargo_next;
     u8 switch_mask,stealth_alert,visited_courier,return_kind;
-    u8 cast[5],shares[5],cast_count,flavor,wave_target,board_x,board_y,goal_spawned;
+    u8 cast[5],shares[5],cast_count,flavor,wave_target,board_x,board_y;
 } s __attribute__((section(".ewram_bss.handoff_runtime")));
 /* Loaded field context. Only small topology/anchor records are retained;
    outdoor floors, trees and mandatory routes belong to their normal generator. */
 static struct {
     RegionalContentPlan plan;
-    u8 active,quest_ready,board,point_count,wave_site,cadence,goal_spawned,door_latch,door_frame,door_sheet,door_pal,door_base,scav_dir;
+    u8 active,quest_ready,board,point_count,wave_site,cadence,door_latch,door_frame,door_sheet,door_pal,door_base,scav_dir;
     u8 card_golden_spawned;
     u8 component[96],scav_path[768];
     u8 owned[ACTOR_MAX];
@@ -82,7 +81,6 @@ static void regional_tile(int tx,int ty);
 static bool8 regional_scene(void);
 static bool8 decode_site(int site,RegionalContentPlan* out);
 static bool8 regional_door_solid(int x0,int y0,int x1,int y1);
-static void materialize_goal(void);
 static void refresh_rank(void){u32 score=gHandoffState.score;gHandoffState.rank=score>=2000?4:score>=800?3:score>=250?2:score>=50?1:0;}
 static const s8 sDX[4]={0,1,0,-1},sDY[4]={-1,0,1,0};
 static const s16 sDesk[][2]={{12,8},{17,8},{22,8},{7,14},{12,14},{17,14},{22,14}};
@@ -90,7 +88,7 @@ static const char* const sSiteNames[HS_COUNT]={
  "Annex","Item Cache","Champion","Stranger","Three Waves","Hidden Pot","Fairy Well",
  "Memory: Learn","Memory: Recall","Floor Plates","Block Template","Block Maze","Censers","Clean-up",
  "Survival","Endless Arena","Pot Quest","Hunt Quest","Scavenger Quest","Stealth Quest","Carry Quest",
- "Courier Quest","Block Quest","Portal Trial","Secret Pocket","Boss Trial","Golden Fusion","Traversal Course","Object Workshop"};
+ "Courier Quest","Block Quest","Portal Trial","Secret Pocket","Boss Trial","Twin Locks","Traversal Course","Object Workshop"};
 /* Indices are saved food_mask bits. Holes reserve the withdrawn effects.
    Fleet is granted by the arena, independently of inventory items. */
 static const u8 sFoodItems[HF_FLEET]={
@@ -115,15 +113,12 @@ static void clear_bytes(void* p,int n){u8* out=p;while(n--)*out++=0;}
 static char* cat(char* p,const char* t){while(*t)*p++=*t++;*p=0;return p;}
 static char* num(char* p,int n){char tmp[12];vwf_num(tmp,n,0);return cat(p,tmp);}
 static void give(int item){
- if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT){gHandoffState.gold_owned|=1<<(item-HANDOFF_GOLD_FLOW);journal_note_gold_half(item-HANDOFF_GOLD_FLOW);sfx_play(SFX_KEY);handoff_notify(HN_ITEM,gGame.area,gGame.cell,item);}
- else if(item==HANDOFF_FLEET){gHandoffState.food_mask|=1u<<HF_FLEET;s.invulnerable=120;}
+ if(item==HANDOFF_FLEET){gHandoffState.food_mask|=1u<<HF_FLEET;s.invulnerable=120;}
  else legacy_item_grant(item,1);
 }
 static const char* item_name(int item){
- static const char* const gold[]={"Flow gold half","Left gold half","Middle gold half","Right gold half"};
  const LegacyItemDef* d;
  if(item==HANDOFF_FLEET)return "Golden croissant: Fleet";
- if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT)return gold[item-HANDOFF_GOLD_FLOW];
  d=legacy_item_def(item);return d?d->name:"Fifty gilt";
 }
 /* Grants are committed at the point of victory. Only the receipts wait for
@@ -144,9 +139,7 @@ bool8 handoff_show_reward(void) {
  p=cat(p,item_name(item));
  p=cat(p,INK_BASE "\n");
  const LegacyItemDef* d=legacy_item_def(item);
- if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT)
-  cat(p,"Fit the Flow half and the three statue halves in the Golden Fusion room.");
- else if(d)cat(p,d->description);
+ if(d)cat(p,d->description);
  say(msg);
  return TRUE;
 }
@@ -157,7 +150,6 @@ static void cache_award(int item) {
 static bool8 bottle_empty(void){int i;for(i=0;i<4;i++)if(legacy_item_owned(LI_BOTTLE1+i)&&!gLegacyInventory.bottles[i])return TRUE;return FALSE;}
 static bool8 eligible(int item){
  const LegacyItemDef* d=legacy_item_def(item);int i;
- if(item>=HANDOFF_GOLD_FLOW&&item<=HANDOFF_GOLD_RIGHT)return !(gHandoffState.gold_owned&(1<<(item-HANDOFF_GOLD_FLOW)));
  if(!d||!legacy_item_active(item)||item==LI_MAP||item==LI_COMPASS)return FALSE;
  if(!handoff_item_unlocked(item))return FALSE;
  for(i=0;i<ARRAY_COUNT(sFoodItems);i++)if(sFoodItems[i]==item){if(FOOD(i))return FALSE;return item!=LI_GREEN_SWORD||legacy_item_owned(LI_SKILL_SWORD_BEAM);}
@@ -169,14 +161,12 @@ static bool8 eligible(int item){
  if(item==LI_LIGHT_ARROW||item==LI_ARROW_BUTTERFLY)return legacy_item_owned(LI_BOW);
  if(item==LI_MAGIC_BOOMERANG)return legacy_item_owned(LI_BOOMERANG);
  if(item==LI_BLUE_SWORD)return legacy_item_owned(LI_RED_SWORD);
- if(item==LI_FOURSWORD)return legacy_item_owned(LI_BLUE_SWORD);
  if(item==LI_SKILL_DOWN_THRUST)return legacy_item_owned(LI_ROCS_CAPE);
- if(item==LI_SKILL_FAST_SPLIT)return legacy_item_owned(LI_FOURSWORD)&&legacy_item_owned(LI_SKILL_SPIN_ATTACK);
+ if(item==LI_SKILL_FAST_SPLIT||item==LI_DIG_BUTTERFLY)return legacy_item_owned(LI_PACCI_CANE);
  if(item==LI_SKILL_GREAT_SPIN||item>=LI_SKILL_FAST_SPIN)return legacy_item_owned(LI_SKILL_SPIN_ATTACK);
  if(item==LI_GREEN_SWORD)return legacy_item_owned(LI_SKILL_SWORD_BEAM)&&!FOOD(HF_BEAM_ANY);
- if(item==LI_DIG_BUTTERFLY)return legacy_item_owned(LI_MOLE_MITTS);
  if(item==LI_SWIM_BUTTERFLY)return legacy_item_owned(LI_FLIPPERS);
- if(item>=LI_BOTTLE_MILK&&item<=LI_CHARM_DIN)return bottle_empty();
+ if(item>=LI_BOTTLE_MILK&&item<=LI_BOTTLE_FAIRY)return bottle_empty();
  return TRUE;
 }
 typedef struct{u16 item;u8 cat,tier,repeat;} Reward;
@@ -185,12 +175,6 @@ static const Reward sRewards[]={
  {LI_HEART_PIECE,LCAT_REWARD,0,1},
  {LI_BOTTLE_MILK,LCAT_REWARD,0,1},
  {LI_BOTTLE_MINERAL_WATER,LCAT_REWARD,0,1},
- {LI_BOTTLE_PICOLYTE_RED,LCAT_REWARD|LCAT_CHARM,0,1},
- {LI_BOTTLE_PICOLYTE_ORANGE,LCAT_REWARD|LCAT_CHARM,0,1},
- {LI_BOTTLE_PICOLYTE_YELLOW,LCAT_REWARD|LCAT_CHARM,0,1},
- {LI_BOTTLE_PICOLYTE_GREEN,LCAT_REWARD|LCAT_CHARM,0,1},
- {LI_BOTTLE_PICOLYTE_BLUE,LCAT_REWARD|LCAT_CHARM,0,1},
- {LI_BOTTLE_PICOLYTE_WHITE,LCAT_REWARD|LCAT_CHARM,0,1},
  {LI_BOTTLE1,LCAT_REWARD,0,1},
  {LI_RUPEE100,LCAT_REWARD,1,1},
  {LI_BOTTLE_RED_POTION,LCAT_REWARD,1,1},
@@ -208,13 +192,6 @@ static const Reward sRewards[]={
  {LI_FIRE_ROD,LCAT_WEAPON,1,0},
  {LI_RED_SWORD,LCAT_WEAPON,1,0},
  {LI_BLUE_SWORD,LCAT_WEAPON,2,0},
- {LI_FOURSWORD,LCAT_WEAPON|LCAT_KEY,2,0},
- {LI_QST_LONLON_KEY,LCAT_KEY,1,0},
- {LI_QST_GRAVEYARD_KEY,LCAT_KEY,1,0},
- {HANDOFF_GOLD_FLOW,LCAT_KEY,1,0},
- {HANDOFF_GOLD_LEFT,LCAT_KEY,1,0},
- {HANDOFF_GOLD_MIDDLE,LCAT_KEY,1,0},
- {HANDOFF_GOLD_RIGHT,LCAT_KEY,1,0},
  {LI_MAGIC_BOOMERANG,LCAT_WEAPON,2,0},
  {LI_MIRROR_SHIELD,LCAT_WEAPON,2,0},
  {LI_LIGHT_ARROW,LCAT_WEAPON,2,0},
@@ -230,9 +207,6 @@ static const Reward sRewards[]={
  {LI_ARROW_BUTTERFLY,LCAT_STAT,0,0},
  {LI_DIG_BUTTERFLY,LCAT_STAT,0,0},
  {LI_SWIM_BUTTERFLY,LCAT_STAT,0,0},
- {LI_CHARM_NAYRU,LCAT_STAT,2,1},
- {LI_CHARM_FARORE,LCAT_STAT,2,1},
- {LI_CHARM_DIN,LCAT_STAT,2,1},
  {LI_BRIOCHE,LCAT_CHARM,1,0},
  {LI_CROISSANT,LCAT_CHARM,1,0},
  {LI_CAKE,LCAT_CHARM,1,0},
@@ -245,9 +219,7 @@ static const Reward sRewards[]={
  {LI_QST_BROKEN_SWORD,LCAT_CHARM,1,0},
  {LI_QST_SWORD,LCAT_CHARM,1,0},
  {LI_GREEN_SWORD,LCAT_CHARM,1,0},
- {LI_PEGASUS_BOOTS,LCAT_KEY,1,0},
  {LI_ROCS_CAPE,LCAT_KEY,1,0},
- {LI_MOLE_MITTS,LCAT_KEY,1,0},
  {LI_FLIPPERS,LCAT_KEY,1,0},
  {LI_LANTERN_OFF,LCAT_KEY,1,0},
  {LI_PACCI_CANE,LCAT_KEY,2,0},
@@ -308,8 +280,6 @@ void handoff_on_death(void){quest_fail();gHandoffState.deaths++;if(gHandoffState
 bool8 handoff_apply_item_effect(int item,int amount){
  int i;
  if(item<=LI_NONE||amount<=0)return FALSE;
- if(item>=LI_BOTTLE_PICOLYTE_RED&&item<=LI_BOTTLE_PICOLYTE_WHITE){s.picolyte=item-LI_BOTTLE_PICOLYTE_RED+1;s.picolyte_ticks=1800;return TRUE;}
- if(item>=LI_CHARM_NAYRU&&item<=LI_CHARM_DIN){gHandoffState.charm_mask|=1<<(item-LI_CHARM_NAYRU);return TRUE;}
  for(i=0;i<ARRAY_COUNT(sFoodItems);i++)if(sFoodItems[i]==item){
   if(item==LI_GREEN_SWORD&&!legacy_item_owned(LI_SKILL_SWORD_BEAM))return FALSE;
   gHandoffState.food_mask|=1u<<i;
@@ -317,8 +287,8 @@ bool8 handoff_apply_item_effect(int item,int amount){
  }
  return FALSE;
 }
-int handoff_outgoing_damage(int d){if(d<=0)return 0;d+=FOOD(HF_SWORD_EDGE);if(gHandoffState.charm_mask&HC_FARORE)d=d*3/2;if(gHandoffState.charm_mask&HC_DIN)d*=2;return MAX(1,d);}
-int handoff_incoming_damage(int d){if(d<=0)return 0;if(s.invulnerable)return 0;if(gHandoffState.charm_mask&HC_NAYRU)d/=4;if(gHandoffState.charm_mask&HC_FARORE)d/=2;return MAX(1,d);}
+int handoff_outgoing_damage(int d){return d<=0?0:d+FOOD(HF_SWORD_EDGE);}
+int handoff_incoming_damage(int d){return d<=0||s.invulnerable?0:d;}
 int handoff_walk_speed(int v){return FOOD(HF_WALK_SPEED)?v*3/2:v;}
 int handoff_player_knockback(int v){return FOOD(HF_STEADFAST)?0:v;}
 int handoff_sword_knockback(int v){return FOOD(HF_SWORD_KNOCKBACK)?v*2:v;}
@@ -326,9 +296,7 @@ int handoff_immunities(void){return (FOOD(HF_IMMUNE_FIRE)?1:0)|(FOOD(HF_IMMUNE_I
 bool8 handoff_beam_any_health(void){return FOOD(HF_BEAM_ANY);}
 int handoff_shop_price(int p){return FOOD(HF_CHEAP_SHOP) && p > 0 ? CLAMP(p * 3 / 4, 1, 50) : p;}
 int handoff_drop_bias(int k){
- int base=k==0?FOOD(HF_DROP_GILT):k==1?FOOD(HF_DROP_KINSTONES):k==2?FOOD(HF_DROP_HEARTS):0;
- int p=s.picolyte_ticks?s.picolyte:0;
- return base||(p==4)||(k==0&&(p==2||p==3))||(k==1&&p==5)||(k==2&&(p==1||p==2))||(k==3&&p==6);
+ return k==0?FOOD(HF_DROP_GILT):k==1?FOOD(HF_DROP_KINSTONES):k==2?FOOD(HF_DROP_HEARTS):FALSE;
 }
 /* Handoff difficulty table, including genuinely empty easy bands. */
 static const u8 sTierWeights[13][6]={
@@ -468,9 +436,19 @@ static void finish(void){
  s.phase=9;s.prize=1;room_change_overlay(NODE_X,NODE_Y,MT_MYST_CHEST);sfx_play(SFX_SECRET);fx_spawn(FX_SPARK,sx(NODE_X),sy(NODE_Y));
  handoff_notify(s.kind==HS_WAVES||s.kind==HS_ARENA?HN_WAVE:(s.kind==HS_BOSS||(s.kind==HS_MINIBOSS&&gHandoffState.contract_kind==HC_BOSS&&gHandoffState.contract_target==s.site))?HN_BOSS:HN_EVENT,AREA_HANDOFF,s.site,0);
 }
+/* Progress lives in the pact, not the inventory. This is the ordinary
+   chest opened by the boss encounter, including on a later visit. */
+static bool8 pact_chest(int site){
+ return gHandoffState.contract_state==1&&gHandoffState.contract_step==4&&gHandoffState.contract_target==site;
+}
 static void claim(void){
  int item;if(!s.prize||!HBIT(gHandoffState.won,s.site))return;
  s.prize=0;room_change_overlay(NODE_X,NODE_Y,MT_MYST_CHEST_OPEN);gHandoffState.won[s.site>>3]&=~(1<<(s.site&7));
+ if(pact_chest(s.site)){
+  gHandoffState.contract_state=2;gHandoffState.contract_target=0;
+  gHandoffState.score+=200;refresh_rank();sfx_play(SFX_CHEST);game_win_chain();
+  return;
+ }
  if(s.site>=CREAM_TRIAL_FIRST&&s.site<CREAM_TRIAL_FIRST+CREAM_TRIAL_COUNT) {
   cream_runtime_claim_trial(s.site);sfx_play(SFX_CHEST);return;
  }
@@ -586,7 +564,7 @@ static void quest_guidance(const HandoffQuest* q,bool8 repeat){
    p=cat(p," seconds. Stay in this clearing.");
    break;
   case HQ_SCAV:
-   if(q->mode==2)p=cat(p,"Equip the Mole Mitts. Hold their button at the soil marked by the gold glint.");
+   if(q->mode==2)p=cat(p,"Aim the Spatula at the gold glint. Fire a shot to flip the soil.");
    else if(q->mode==1)p=cat(p,"Cut the brush marked by the glint with your sword.");
    else p=cat(p,"Follow the moving glint and touch it before time runs out.");
    break;
@@ -631,7 +609,7 @@ static void quest_start(int kind){
  q->target_area=AREA_FOREST;q->target_cell=gWorld.entry;
  q->cargo_x=sx(8);q->cargo_y=sy(17);q->receiver_x=sx(24);q->receiver_y=sy(5);q->cargo_ground=1;
  q->mode=rng_range(&s.rng,3);
- if(kind==HQ_SCAV&&q->mode==2&&!legacy_item_owned(LI_MOLE_MITTS))q->mode=1;
+ if(kind==HQ_SCAV&&q->mode==2&&!legacy_item_owned(LI_PACCI_CANE))q->mode=1;
  if(kind==HQ_SCAV&&q->mode){
   Spot found,origin={23,8},start={16,20};
   if(q->mode==1)room_change(23,8,MT_CAVE_FLOOR_LIFT);
@@ -649,9 +627,9 @@ static void quest_start(int kind){
 /* Keep the surviving menu IDs stable for saves and native inspection. */
 enum { HM_NONE,HM_INN=2,HM_SHOP,HM_FUSE,HM_TROPHY,HM_HINT,HM_CHALLENGE,HM_CONTRACT,HM_DIFFICULTY,HM_RUN_OPTIONS };
 static struct{u16 display,bg3,blend,alpha,brightness; s16 x,y;u8 active,cursor,top,repeat,old_anim;} m __attribute__((section(".ewram_bss.handoff_menu")));
-static int menu_count(void){return m.active==HM_INN?3:m.active==HM_SHOP?6:m.active==HM_FUSE?5:m.active==HM_TROPHY?3:m.active==HM_CHALLENGE?HS_COUNT+2:m.active==HM_CONTRACT?3:m.active==HM_DIFFICULTY?13:m.active==HM_RUN_OPTIONS?3:1;}
+static int menu_count(void){return m.active==HM_INN?3:m.active==HM_SHOP?6:m.active==HM_FUSE?4:m.active==HM_TROPHY?3:m.active==HM_CHALLENGE?HS_COUNT+2:m.active==HM_CONTRACT?3:m.active==HM_DIFFICULTY?13:m.active==HM_RUN_OPTIONS?3:1;}
 static const char* menu_title(void){
- return m.active==HM_INN?"The Three Beds":m.active==HM_SHOP?"Peddler Exchange":m.active==HM_FUSE?"Card & Seal Broker":m.active==HM_TROPHY?"Trophy & Entitlements":m.active==HM_HINT?"A Quiet Hint":m.active==HM_CHALLENGE?"Optional Challenges":m.active==HM_DIFFICULTY?"Difficulty 0 to 12":m.active==HM_RUN_OPTIONS?"Run Options":"Four-step Contract";
+ return m.active==HM_INN?"The Three Beds":m.active==HM_SHOP?"Peddler Exchange":m.active==HM_FUSE?"Traders & Twin Locks":m.active==HM_TROPHY?"Trophy & Entitlements":m.active==HM_HINT?"A Quiet Hint":m.active==HM_CHALLENGE?"Optional Challenges":m.active==HM_DIFFICULTY?"Difficulty 0 to 12":m.active==HM_RUN_OPTIONS?"Run Options":"Guardian's Pact";
 }
 static void menu_close(void){
  gAnimTiles=m.old_anim;bg0_clear();gBg3Dirty=0;REG_BG3CNT=m.bg3;gBgScroll[3][0]=m.x;gBgScroll[3][1]=m.y;
@@ -671,7 +649,6 @@ static bool8 event_completable(int kind){
  if(kind==HS_CLEANUP)return legacy_item_owned(LI_LANTERN_OFF)||legacy_item_owned(LI_FIRE_ROD)||legacy_item_owned(LI_GUST_JAR);
  if(kind==HS_NPC)return gPl.gilt>=10;
  if(kind==HS_MEMORY_INPUT)return gHandoffState.memory_known!=0;
- if(kind==HS_GOLD_GATE)return (gHandoffState.gold_owned&15)==15;
  if(kind==HS_BOSS)return TRUE; /* all three original boss adaptations have ordinary-weapon fallbacks */
  return kind!=HS_MEMORY_SHOW&&kind!=HS_WAVES&&kind!=HS_ARENA;
 }
@@ -685,7 +662,7 @@ static void contract_next(void){
  u32 reachable[2],roll=hash32(gGame.seed,0xC4A100u+step);
  gHandoffState.contract_state=1;
  if(step==3&&!regional_trials_ready()){gHandoffState.contract_state=0;gHandoffState.contract_kind=HC_BOSS;gHandoffState.contract_target=0;return;}
- if(step>=4){gHandoffState.contract_kind=HC_ITEM;gHandoffState.contract_item=LI_EARTH_ELEMENT;materialize_goal();return;}
+ if(step>=4){gHandoffState.contract_kind=HC_BOSS;gHandoffState.contract_item=LI_NONE;return;}
  /* Each next objective is dealt against live traversal facts. The item step
     is a guaranteed cache in a reachable field, never a lucky reward draw. */
  if(step==2)kind=HC_ITEM;
@@ -723,14 +700,18 @@ static bool8 entitlement_would_strand_cream(void){
  if((q->state==1||q->state==2)&&(q->origin_area==AREA_CREAM||(q->kind==HQ_COURIER&&q->target_area==AREA_CREAM)))return TRUE;
  return gHandoffState.contract_state==1&&decode_site(gHandoffState.contract_target,&p)&&p.area==AREA_CREAM;
 }
-/* The old key pool included a second return tool. Keep the promised room
-   and step and replace just the withdrawn prize, without consuming RNG.
-   Gold puzzle pieces and Fleet live outside the legacy item ID space. */
+/* Keep pending objectives at their saved site. Replace withdrawn prizes
+   without consuming RNG, including the four retired gold piece codes. */
 static bool8 withdrawn_reward(int item){
- return item>LI_NONE&&item<HANDOFF_GOLD_FLOW&&
-        (!legacy_item_active(item)||item==LI_MAP||item==LI_COMPASS);
+ return item>LI_NONE&&item!=HANDOFF_FLEET&&
+        (item>=LI_COUNT||!legacy_item_active(item)||item==LI_MAP||item==LI_COMPASS);
 }
 static void restore_rewards(void){
+ gHandoffState.charm_mask=0;
+ gHandoffState.gold_owned=0;
+ /* A saved soil hunt can continue as a moving glint without the Spatula. */
+ HandoffQuest* q=&gHandoffState.quest;
+ if(q->kind==HQ_SCAV&&q->mode==2&&!legacy_item_owned(LI_PACCI_CANE))q->mode=0;
  /* Earlier runs may have active curses or the Lucky Shells blessing.
     Discard those effects while retaining all current buffs and Fleet. */
  for(int i=0;i<ARRAY_COUNT(sFoodItems);i++)if(!sFoodItems[i])gHandoffState.food_mask&=~(1u<<i);
@@ -739,9 +720,22 @@ static void restore_rewards(void){
   static const u8 supplies[]={LI_HEART_PIECE,LI_BOMBS5,LI_ARROWS10};
   gHandoffState.stock[i]=i<3?supplies[i]:reward_pick(LCAT_REWARD|LCAT_WEAPON|LCAT_SKILL|LCAT_STAT,i<5?1:2,hash32(gGame.seed,i));
  }
- if(gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&withdrawn_reward(gHandoffState.contract_item)){
+ if(gHandoffState.contract_step==4){
+  /* Older runs spawned an Earth pickup above the boss chest. Restore
+     the claim only when the pact is still awaiting its final action. */
+  int site=gHandoffState.contract_target;
+  gHandoffState.contract_item=LI_NONE;
+  if(pact_chest(site)){
+   if(site>=RC_INTERIOR_BASE&&handoff_chain_target_valid(site)){
+    gHandoffState.contract_kind=HC_BOSS;
+    HSET(gHandoffState.completed,site);HSET(gHandoffState.won,site);
+   }else{
+    gHandoffState.contract_state=0;gHandoffState.contract_step=3;
+   }
+  }
+ }else if(gHandoffState.contract_state==1&&gHandoffState.contract_kind==HC_ITEM&&withdrawn_reward(gHandoffState.contract_item)){
   u32 roll=hash32(gGame.seed,0xC4A100u+gHandoffState.contract_step);
-  gHandoffState.contract_item=gHandoffState.contract_step==4?LI_EARTH_ELEMENT:reward_pick(LCAT_KEY,1,hash32(roll,17));
+  gHandoffState.contract_item=reward_pick(LCAT_KEY,1,hash32(roll,17));
  }
 }
 void handoff_resume_regional(bool8 legacy){
@@ -764,12 +758,12 @@ bool8 handoff_chain_location(int* area,int* cell,int* tx,int* ty){
 void handoff_chain_text(char* out,int capacity){
  char text[160],*p=text;int area,cell;const char* action;
  if(capacity<1)return;
- if(gHandoffState.contract_step==3&&gHandoffState.contract_state==0){const char*message=regional_trials_ready()?"Final seal: explore the regions to reach a guardian's chamber.":"Final seal awaits three earned Forest or Cream trials. Finish their tasks and claim their tools.";for(int i=0;i<capacity-1;i++){out[i]=message[i];if(!message[i])return;}out[capacity-1]=0;return;}
- if(gHandoffState.contract_state==1&&gHandoffState.contract_step==4){const char*message="Final seal: collect the Earth Element at the marked reward.";for(int i=0;i<capacity-1;i++){out[i]=message[i];if(!message[i])return;}out[capacity-1]=0;return;}
- if(!handoff_chain_location(&area,&cell,NULL,NULL)){p=cat(p,gHandoffState.contract_state==2?"Four regional seals complete.":"Explore a region to discover the next seal.");}
+ if(gHandoffState.contract_step==3&&gHandoffState.contract_state==0){const char*message=regional_trials_ready()?"Guardian's Pact 4/4. Explore the regions to find a guardian.":"Guardian's Pact 4/4. Win all three trials in the Forest or Cream and claim their tools.";for(int i=0;i<capacity-1;i++){out[i]=message[i];if(!message[i])return;}out[capacity-1]=0;return;}
+ if(!handoff_chain_location(&area,&cell,NULL,NULL)){p=cat(p,gHandoffState.contract_state==2?"Guardian's Pact complete.":"Explore a region to learn your next task.");}
  else{
-  action=gHandoffState.contract_kind==HC_EVENT?"Solve the marked chamber":gHandoffState.contract_kind==HC_WAVE?"Clear the next field wave":gHandoffState.contract_kind==HC_BOSS?"Defeat the chamber guardian":gHandoffState.contract_kind==HC_QUEST?"Complete the local quest":"Open the marked gift cache";
-  p=cat(p,"Seal ");p=num(p,gHandoffState.contract_step+1);p=cat(p,"/4: ");p=cat(p,action);p=cat(p," in ");p=cat(p,area==AREA_FOREST?"Forest ":"Cream ");p=num(p,cell%(area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);p=cat(p,",");p=num(p,cell/(area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);cat(p,".");
+  bool8 last=gHandoffState.contract_step==4;
+  action=last?"Open the guardian's chest":gHandoffState.contract_kind==HC_EVENT?"Solve the marked chamber":gHandoffState.contract_kind==HC_WAVE?"Clear the next field wave":gHandoffState.contract_kind==HC_BOSS?"Defeat the chamber guardian":gHandoffState.contract_kind==HC_QUEST?"Complete the local quest":"Open the marked gift cache";
+  p=cat(p,"Guardian's Pact ");p=num(p,last?4:gHandoffState.contract_step+1);p=cat(p,"/4. ");p=cat(p,action);p=cat(p," in ");p=cat(p,area==AREA_FOREST?"Forest ":"Cream ");p=num(p,cell%(area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);p=cat(p,",");p=num(p,cell/(area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);cat(p,".");
  }
  for(int i=0;i<capacity-1;i++){out[i]=text[i];if(!text[i])return;}out[capacity-1]=0;
 }
@@ -793,7 +787,7 @@ static void menu_row(int index,char* out){
  switch(m.active){
  case HM_INN:p=cat(p,index==0?"Plain bed / 50 gilt":index==1?"Soft bed + common / 200 gilt":"Canopy bed + uncommon / 500 gilt");break;
  case HM_SHOP:{int cost=gHandoffState.prices[index]+(index==0?25*gHandoffState.heart_purchases:0);p=cat(p,gHandoffState.shop_bought&(1<<index)?"SOLD":item_name(gHandoffState.stock[index]));p=cat(p," / ");p=num(p,handoff_shop_price(MIN(999,cost)));break;}
- case HM_FUSE:{static const char*const names[]={"Locate Moss Archivist","Locate Brook Locksmith","Locate Rind Collector","Locate Flow gold seal","Locate three gold statues"};p=cat(p,names[index]);break;}
+ case HM_FUSE:{static const char*const names[]={"Locate Moss Archivist","Locate Brook Locksmith","Locate Rind Collector","Locate Twin Locks"};p=cat(p,names[index]);break;}
  case HM_TROPHY:p=cat(p,index==0?"View rank and record":index==1?"Toggle optional entitlement challenge":"Choose run difficulty");break;
  case HM_RUN_OPTIONS:
   if(index==0)p=cat(p,gHandoffState.entitlement_mode?"Optional challenge mode / On":"Optional challenge mode / Off");
@@ -802,7 +796,7 @@ static void menu_row(int index,char* out){
   break;
  case HM_CHALLENGE:p=cat(p,index+1<HS_COUNT?sSiteNames[index+1]:index==HS_COUNT-1?"Moving Crossing Workshop":index==HS_COUNT?"Secrets & Weather Workshop":"Tool Targets Workshop");break;
  case HM_DIFFICULTY:p=cat(p,"Difficulty ");p=num(p,index);p=cat(p,index==gHandoffState.difficulty?" / current":"");break;
- case HM_CONTRACT:p=cat(p,index==0?"Inspect current regional seal":index==1?"Read route directions":"Set aside regional seals");break;
+ case HM_CONTRACT:p=cat(p,index==0?"Check current task":index==1?"Read route directions":"Set aside the pact");break;
  default:p=cat(p,"Follow the small gilt lanterns.");break;
  }
  (void)p;
@@ -810,10 +804,10 @@ static void menu_row(int index,char* out){
 static const char* menu_note(void){
  if(m.active==HM_INN)return m.cursor==0?"Restore 25% max health; at least one heart.":m.cursor==1?"Restore 50%; at least two hearts. Common chest.":"Restore all health. Uncommon chest; never rare.";
  if(m.active==HM_SHOP){const LegacyItemDef*d=legacy_item_def(gHandoffState.stock[m.cursor]);return d?d->description:"A practical supply.";}
- if(m.active==HM_FUSE)return "Find a trader and press Select when a card floats above their head.";
+ if(m.active==HM_FUSE)return m.cursor==3?"Press A at both brass stands in the chamber.":"Find a trader and press Select when a card floats above their head.";
  if(m.active==HM_CHALLENGE)return "Optional annex rooms preserve every existing Forest trial. Exit south whenever safe.";
  if(m.active==HM_HINT)return "Paths tell one story. Lanterns can tell another. A keyhole, cracked rock, web or gap each asks for its tool.";
- if(m.active==HM_CONTRACT)return "Four adaptive steps: event, waves/quest, key item, boss. Current regions and boss wins are unchanged.";
+ if(m.active==HM_CONTRACT)return "Solve a challenge, clear a wave or quest, find a cache and defeat the guardian.";
  if(m.active==HM_RUN_OPTIONS && m.cursor==2)return "Keep your gear and route. Continue wakes Bloom in the Drain.";
  if(m.active==HM_RUN_OPTIONS)return m.cursor==0?"Earn access to harder difficulties through wins and score.":"Set regional wave odds and stakes for future quests.";
  if(m.active==HM_DIFFICULTY)return "Higher difficulty changes regional wave odds and announced quest stakes. Zero is a gentle first run.";
@@ -854,26 +848,22 @@ bool8 handoff_claim_inn_reward(void){
  gHandoffState.inn_reward=0;award(item);sfx_play(SFX_CHEST);return TRUE;
 }
 bool8 handoff_menu_active(void){return m.active!=0;}
-/* A seal owns one half of the gate. The last one reveals a normal
-   claimable chest, including when the statues were fitted first. */
-static void fuse_gold(bool8 flow){
- int mask=flow?1:14, left=flow?11:16;
+/* Use both brass stands. The saved masks preserve either half of a gate
+   already opened on an earlier visit, independent of retired items. */
+static void turn_lock(bool8 left){
+ int mask=left?1:14, first=left?11:16;
  if((gHandoffState.gold_fused&mask)==mask){
-  say(finished()?(s.prize?"The chest awaits between the stands.":"The chest is empty."):"This seal is already fitted.");
-  return;
- }
- if((gHandoffState.gold_owned&mask)!=mask){
-  say(flow?"The Flow seal needs its gold half.":"Bring the left, middle and right statue halves.");
+  say(finished()?(s.prize?"The chest awaits between the stands.":"The chest is empty."):"This lock is open. Press A at the other stand.");
   return;
  }
  gHandoffState.gold_fused|=mask;
- for(int i=left;i<left+5;i++)room_change(i,8,MT_CAVE_FLOOR0);
+ for(int i=first;i<first+5;i++)room_change(i,8,MT_CAVE_FLOOR0);
  if((gHandoffState.gold_fused&15)==15){
   finish();
-  say("All four seals shine. Press A at the chest between the stands.");
+  say("Both locks open. Press A at the chest between the stands.");
  }else{
   sfx_play(SFX_SECRET);
-  say(flow?"The Flow seal opens. Fit the three statues on the right.":"Three statues awaken. Fit the Flow seal on the left.");
+  say(left?"Left lock open. Turn the right lock.":"Right lock open. Turn the left lock.");
  }
 }
 static void fusion_hint(int index){
@@ -883,14 +873,14 @@ static void fusion_hint(int index){
  else found=regional_content_find(HS_GOLD_GATE,-1,FALSE,&p);
  if(!found){say("No one sent word from that part of the region yet. Explore and return.");return;}
  if(index<3){out=cat(out,card_traders_name(CARD_TRADER_GREEN+index));out=cat(out," waits in ");}
- else out=cat(out,index==3?"Bring the Flow gold half to the sealed chamber in ":"Bring left, middle and right gold halves to the statues in ");
+ else out=cat(out,"Find Twin Locks in ");
  out=cat(out,p.area==AREA_FOREST?"Forest ":"Cream ");out=num(out,p.cell%(p.area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);out=cat(out,",");out=num(out,p.cell/(p.area==AREA_FOREST?MAZE_W:CC_WIDTH)+1);out=cat(out,".");
  if(index<3){out=cat(out," Requests ");out=cat(out,gTradingCards[card_traders_request(CARD_TRADER_GREEN+index)].name);cat(out,".");}
  say(message);
 }
 static void toggle_entitlement_mode(void){
  if(entitlement_would_strand_cream()){
-  say("Finish your current Cream quest or seal before enabling this restriction. Its accepted task stays available.");
+  say("Finish your current Cream quest or pact task before enabling this restriction. Its accepted task stays available.");
   return;
  }
  gHandoffState.entitlement_mode^=1;
@@ -945,7 +935,7 @@ void handoff_menu_update(void){
    if((choice+1==HS_CLEANUP)&&!legacy_item_owned(LI_LANTERN_OFF)&&!legacy_item_owned(LI_FIRE_ROD)&&!legacy_item_owned(LI_GUST_JAR)){say("Clean-up needs a lantern or Gust Jar. Find either, then return.");return;}
    s.request=choice+1;return;
   case HM_CONTRACT:
-   if(choice==2){gHandoffState.contract_state=0;say("The seals are set aside. The Heart and summit routes remain open.");return;}
+   if(choice==2){gHandoffState.contract_state=0;say("The pact is set aside. The Heart and summit routes remain open.");return;}
    if(!gHandoffState.contract_state){if(gHandoffState.contract_step!=3)gHandoffState.contract_step=0;contract_next();}
    {char msg[160];handoff_chain_text(msg,sizeof(msg));say(msg);}return;
   default:{char message[240];regional_hint(message,sizeof(message));say(message);}return;
@@ -1024,7 +1014,7 @@ static const char* chamber_clue(void) {
  case HS_SURVIVE: return "Stay alive until the siege ends. Roll past attackers and keep moving. The south stairs allow retreat.";
  case HS_MINIBOSS: return "Draw the guard's swing, step aside, and strike its back during recovery.";
  case HS_BOSS: return "Watch the guardian's attacks and strike its exposed face as it recovers.";
- case HS_GOLD_GATE: return "Bring four gold seals. Press A at each brass seal stand to fit them. Claim the chest between them when all four shine.";
+ case HS_GOLD_GATE: return "Press A at both brass stands to open the twin locks. The chest appears between them.";
  default: return NULL;
  }
 }
@@ -1038,7 +1028,7 @@ void handoff_build(int site,int kind,u32 seed){
  if(site>=HANDOFF_CONTRACT_BASE&&site<HANDOFF_CONTRACT_BASE+4)kind=gHandoffState.contract_state==1?gHandoffState.contract_target:HS_ITEM;
  if(site>=HANDOFF_OBJECT_SITE1&&site<=HANDOFF_OBJECT_SITE3){kind=HS_OBJECT_COURSE;seed=(seed&~0x300u)|((site-HANDOFF_OBJECT_SITE1+1)<<8);}
  else if(kind==HS_OBJECT_COURSE)seed&=~0x300u;
- s.board_x=7;s.board_y=8;s.site=CLAMP(site,0,255);s.kind=CLAMP(kind,0,HS_COUNT-1);s.seed=seed;s.clock=0;s.phase=0;s.count=0;s.quota=0;s.timer=0;s.plate=255;s.last_plate=255;s.memory_input=0;s.memory_show=255;s.exit=0;s.request=255;s.clean=0;s.switch_mask=0;s.cast_count=0;s.goal_spawned=0;s.prize=HBIT(gHandoffState.won,s.site);s.recipient_x=s.recipient_y=-1;
+ s.board_x=7;s.board_y=8;s.site=CLAMP(site,0,255);s.kind=CLAMP(kind,0,HS_COUNT-1);s.seed=seed;s.clock=0;s.phase=0;s.count=0;s.quota=0;s.timer=0;s.plate=255;s.last_plate=255;s.memory_input=0;s.memory_show=255;s.exit=0;s.request=255;s.clean=0;s.switch_mask=0;s.cast_count=0;s.prize=HBIT(gHandoffState.won,s.site);s.recipient_x=s.recipient_y=-1;
  rng_seed(&s.rng,hash32(seed,site+kind*257));
  /* Previous builds saved a second, hidden chest under the Stranger.
     Its heart piece was already credited when the player paid. */
@@ -1108,7 +1098,7 @@ void handoff_enter(void){
  if(FOOD(HF_FLEET))s.invulnerable=MAX(s.invulnerable,120);
  /* Older saves could have both seals fitted without a visible chest. */
  if(s.kind==HS_GOLD_GATE&&(gHandoffState.gold_fused&15)==15&&!finished())finish();
- if(finished()){s.phase=9;materialize_goal();return;}
+ if(finished()){s.phase=9;return;}
  if(cream_trial_index()>=0){cream_trial_hint();return;}
  if(board_kind()&&chamber_clue()){say(chamber_clue());return;}
  switch(s.kind){
@@ -1165,14 +1155,6 @@ int handoff_map_mark(int area,int cell){
  if(gHandoffState.quest.kind==HQ_COURIER&&gHandoffState.quest.state==2&&gHandoffState.quest.target_area==area&&gHandoffState.quest.target_cell==cell)return 2;
  return 0;
 }
-static void materialize_goal(void){
- int x,y;u8* spawned;
- if(gGame.state!=GS_PLAY||gHandoffState.contract_state!=1||gHandoffState.contract_step!=4||gHandoffState.contract_item!=LI_EARTH_ELEMENT)return;
- if(gGame.area==AREA_HANDOFF&&s.site==gHandoffState.contract_target){x=sx(NODE_X);y=sy(NODE_Y);spawned=&s.goal_spawned;}
- else if(regional_scene()&&r.plan.field_site==gHandoffState.contract_target){x=sx(gRegionalSpots.cache.x);y=sy(gRegionalSpots.cache.y);spawned=&r.goal_spawned;}
- else return;
- if(!*spawned&&legacy_item_spawn(LI_EARTH_ELEMENT,x,y)){*spawned=1;if(gGame.area==AREA_HANDOFF){s.prize=0;room_change_overlay(NODE_X,NODE_Y,MT_MYST_CHEST_OPEN);}sfx_play(SFX_SECRET);}
-}
 void handoff_notify(int kind,int area,int cell,int item){
  int match=0,site=255,c=gHandoffState.contract_kind;
  if(kind==HN_QUEST)trading_card_reward(CARD_REWARD_QUEST,area,cell);
@@ -1181,13 +1163,10 @@ void handoff_notify(int kind,int area,int cell,int item){
          (kind==HN_EVENT&&(area!=AREA_HANDOFF||s.kind<HS_QUEST_POT||s.kind>HS_QUEST_BLOCKS)))
   trading_card_reward(CARD_REWARD_EVENT,area,cell);
  if(gHandoffState.contract_state!=1)return;
- if(gHandoffState.contract_step==4){
-  if(kind==HN_ITEM&&item==LI_EARTH_ELEMENT){gHandoffState.contract_state=2;gHandoffState.contract_target=0;gHandoffState.score+=200;refresh_rank();give(LI_FOURSWORD);game_win_chain();}
-  return;
- }
+ if(gHandoffState.contract_step==4)return;
  if(area==AREA_HANDOFF)site=s.site;
  else{RegionalContentPlan p;if(regional_content_get(area,cell,&p))site=p.field_site;}
- if(c==HC_ITEM)match=kind==HN_ITEM&&item==gHandoffState.contract_item;
+ if(c==HC_ITEM)match=site==gHandoffState.contract_target&&kind==HN_ITEM&&item==gHandoffState.contract_item;
  else if(site==gHandoffState.contract_target){
   if(c==HC_EVENT)match=kind==HN_EVENT;
   else if(c==HC_WAVE)match=kind==HN_WAVE;
@@ -1195,9 +1174,8 @@ void handoff_notify(int kind,int area,int cell,int item){
   else if(c==HC_QUEST)match=kind==HN_QUEST;
  }
  if(match){
-  int step=gHandoffState.contract_step;gHandoffState.contract_step++;sfx_play(SFX_SECRET);
-  if(step<3){give(LI_FIRE_ELEMENT+step);contract_next();}
-  else{gHandoffState.contract_kind=HC_ITEM;gHandoffState.contract_item=LI_EARTH_ELEMENT;materialize_goal();}
+  gHandoffState.contract_step++;gHandoffState.contract_item=LI_NONE;sfx_play(SFX_SECRET);
+  contract_next();
  }
 }
 void handoff_on_enemy_killed(int type,int px,int py){
@@ -1431,7 +1409,7 @@ bool8 handoff_try_interact(void){
  }
  if(!board_kind()&&near(sx(16),sy(18),20)){
   const char* clue=chamber_clue();
-  if(clue){say(s.prize?"The trial is won. Press A at the chest to claim its gift.":clue);return TRUE;}
+  if(clue){say(pact_chest(s.site)?"Open the guardian's chest to complete the pact and end your expedition.":s.prize?"The trial is won. Press A at the chest to claim its gift.":clue);return TRUE;}
  }
  if(s.kind==HS_HUB){
   if(gHandoffState.inn_reward&&near(sx(12),sy(10),22)){int item=gHandoffState.inn_reward;gHandoffState.inn_reward=0;room_change_overlay(12,10,MT_MYST_CHEST_OPEN);cache_award(item);sfx_play(SFX_CHEST);return TRUE;}
@@ -1477,8 +1455,8 @@ bool8 handoff_try_interact(void){
  }
  if(s.kind==HS_POCKET&&finished()&&near(sx(16),sy(19),24)){if(s.site>=RC_INTERIOR_BASE&&s.site<128)s.exit=1;else s.request=HS_HUB;return TRUE;}
  if(s.kind==HS_GOLD_GATE){
-  if(near(sx(12),sy(10),24)){fuse_gold(TRUE);return TRUE;}
-  if(near(sx(19),sy(10),24)){fuse_gold(FALSE);return TRUE;}
+  if(near(sx(12),sy(10),24)){turn_lock(TRUE);return TRUE;}
+  if(near(sx(19),sy(10),24)){turn_lock(FALSE);return TRUE;}
  }
  if(q->state==2&&q->kind==HQ_CARRY&&q->origin_cell==s.site){
   if(q->cargo_ground&&near(q->cargo_x,q->cargo_y,22)&&!gPl.carry){
@@ -1518,8 +1496,7 @@ void handoff_update(void){
   if(q->state==2&&q->timer&&!--q->timer)quest_fail();
  }
  if(!gHandoffState.contract_state&&gHandoffState.contract_step==3&&(gFrame&31)==0)contract_next();
- materialize_goal();
- s.clock++;if(s.invulnerable)s.invulnerable--;if(s.picolyte_ticks)s.picolyte_ticks--;
+ s.clock++;if(s.invulnerable)s.invulnerable--;
  if(s.sleep_timer){
   s.sleep_timer--;
   if(s.sleep_timer==90){player_heal(s.sleep_choice==0?MAX(8,gPl.hp_max/4):s.sleep_choice==1?MAX(16,gPl.hp_max/2):gPl.hp_max);if(s.sleep_choice){gHandoffState.inn_reward=random_reward(s.sleep_choice-1);if(inside_hand())room_change_overlay(12,10,MT_MYST_CHEST);}}
@@ -1601,7 +1578,10 @@ void handoff_draw(void){
  if(s.kind==HS_TORCHES)for(i=0;i<3;i++)draw_prop(s.clean&(1u<<i)?HA_TORCH_OFF:HA_TORCH_LIT,sx(CENSER_X(i)),sy(CENSER_Y),1);
  if(s.kind==HS_CLEANUP)for(i=0;i<s.quota;i++)if(s.clean&(1u<<i))draw_prop(i<6&&s.theme!=1?HA_WEB:HA_DUST,sx(7+(i%4)*6),sy(7+(i/4)*5),2);
  if(s.kind==HS_PORTAL||s.kind==HS_POCKET)draw_prop(s.kind==HS_PORTAL&&!finished()?HA_GOAL:HA_PORTAL,sx(16),sy(s.kind==HS_PORTAL?11:19),1);
- if(s.kind==HS_GOLD_GATE){draw_prop(HA_GOLD,sx(12),sy(10),1);draw_prop(HA_GOLD,sx(19),sy(10),1);}
+ if(s.kind==HS_GOLD_GATE){
+  draw_prop(gHandoffState.gold_fused&1?HA_TOKEN:HA_GOLD,sx(12),sy(10),1);
+  draw_prop((gHandoffState.gold_fused&14)==14?HA_TOKEN:HA_GOLD,sx(19),sy(10),1);
+ }
  if(s.kind==HS_NPC)draw_prop(HA_FUSER,sx(NODE_X),sy(NODE_Y),1);
  if(s.kind==HS_ITEM&&!finished())draw_prop(HA_TOKEN,sx(NODE_X),sy(NODE_Y),1);
  if(q->state==2&&q->origin_cell==s.site){

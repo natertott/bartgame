@@ -2,7 +2,12 @@
 
 The current regional integration is described in [Regional mechanisms](REGIONAL_MECHANISMS.md). The court descriptions below document the retained compatibility layouts; normal content is placed by the Forest/Cream generator.
 
-## Current regional qualification
+Echo Roots now uses two movable statues and three pressure plates. In
+Three Vaults and Lever Crypt, sword-operated handles replace the old
+inventory locks. The Spatula flips pots and soft soil. Rock Breaker
+allows a sword cut to clear weakened stone.
+
+## Earlier regional qualification
 
 C4 source `51880a55e6ecf86728f3a0923e5547e7bdeed5a0` passes 23,487 regional
 host checks across both modules, including 15,105 object checks, plus the
@@ -36,11 +41,10 @@ collision and completion hooks. Every moving item is a live world object;
 source artwork sheets are not evidence of runtime behavior.
 
 The mechanical court offers movable statues, graves, furniture and rocks,
-pressure switches, pull/push/hit/heavy levers, and Big Key, Farm Key,
-Graveyard Key, metal, light and battle doors. R plus direction moves props
-at0.5px/update; the south exit footprint is forbidden to moved furniture.
-A real two-foe guardian pair controls the battle door. Trained clones can
-press the same physical pressure plates as Bloom and movable blocks.
+pressure switches, pull/push/hit/heavy levers, and lever, metal, light
+and battle doors. R plus a direction moves props at 0.5 pixels per update.
+Furniture cannot block the south exit. Two guardians control the battle
+door. Bloom and movable objects can press the same pressure plates.
 
 The crossing court offers floating rafts, lava platforms, lily pads,
 steam vents, fans, a launch whirlwind and circling bars/fire. Platforms
@@ -54,12 +58,12 @@ The hidden court offers an inspectable hidden ladder, a watered beanstalk,
 paired warps, delayed trapdoors, a rotating trapdoor, a lever-appearing bridge
 and a three-phase weather vane. Weather adds physical wind or native rain;
 its draw pass allocates no effects. A physically enclosed Minish pocket has
-a4px gap and visible portal; three separate clone plates provide room to
-stage the Four Sword formation.
+a 4-pixel gap and a visible portal. Push the statues onto the two outer
+plates and stand on the middle one.
 
-The tool court offers a Pacci-flippable pot, a suction-load that launches
+The tool court offers a pot that the Spatula flips, a clod to launch
 through the existing thrown-object physics, timed torches, eye/light/hit
-switches, a jar-shaped Minish portal, soft earth/dig walls, dash walls,
+switches, a jar-shaped Minish portal, soft soil, weakened stone,
 spring holes, ice and a water sprout. A32px ice block melts under fire or
 mineral water; a frozen flower thaws and offers a single healing use;
 a barrel's web burns or vacuums away. A narrow directional light ray hurts
@@ -82,8 +86,8 @@ integrated mGBA review distinguish code-connected behavior from actions
 observed in the emulator.
 
 `python tools/handoff_objects_host.py --out OUT` executes the actual course C
-against explicit room/input spies. Its277checks cover all four course bounds,
-exact32-update/16px pushing, exit reservation, clone pressure, fire/mineral
+against explicit room/input spies. Its checks cover all four course bounds,
+exact 32-update/16px pushing, exit reservation, pressure plates, fire/mineral
 versus ordinary water on ice, thawing and suction,180/240update timers, the
 actual three-row appearing bridge, reflected-ray receiver contact and inert
 hooks after reset. The fixture does not establish rendering quality or GBA

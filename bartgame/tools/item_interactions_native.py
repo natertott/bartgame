@@ -3,7 +3,7 @@
 
 Run python3 tools/item_interactions_native.py after make. Uses a private copy
 of the ROM, prepared equipment, skill bits, positions, HP and cleared Forest rooms.
-The bomb and dash trials use a 40 HP test beetle. The dig trial supplies soil.
+The bomb and retired boots trials use a 40 HP test beetle. The dig trial supplies soil.
 No damage outcomes, pickup actors, fairy rescues or input timers are forced.
 """
 from pathlib import Path
@@ -18,8 +18,8 @@ import probe as P
 EQUIP_B, EQUIP_L, COOLDOWN, ARROWS, ITEMS2 = 10, 11, 25, 35, 36
 SKILLS, BOTTLE, DIG_UPGRADE = 32, 42, 49
 DAMAGE, TOOL = 47, 48
-BOW, LIGHT, BOOM, MAGIC, MITTS, BOOTS, BOTTLE1 = 6, 9, 10, 11, 15, 16, 19
-BUTTER, MILK, HALF_MILK, BLUE_POTION, FAIRY, FARORE, DIN = 33, 34, 35, 37, 40, 48, 49
+BOW, LIGHT, BOOM, MAGIC, SPATULA, BOOTS, BOTTLE1 = 6, 9, 10, 11, 14, 16, 19
+BUTTER, MILK, HALF_MILK, BLUE_POTION, FAIRY, NAYRU, FARORE, DIN = 33, 34, 35, 37, 40, 47, 48, 49
 GILT, BIG_GILT = 1, 3
 
 
@@ -51,14 +51,14 @@ def check_build(rom):
         byte = inv + item // 8
         P.w8(c, byte, P.r8(c, byte) | (1 << (item % 8)))
 
-    def drink(contents):
+    def attempt_retired_drink(contents):
         P.w8(c, inv+BOTTLE, contents)
         P.w8(c, pl+EQUIP_B, BOTTLE1)
         P.press(c, 'B', 1, 35)
-        check(f'Consume bottle {contents}', P.r8(c, inv+BOTTLE), 0)
+        check(f'Retired charm {contents} gives no activation', P.r8(c, inv+BOTTLE), contents)
 
-    # Thorn Bow, Light Arrow, boomerangs, Mitts, bottles 1/2, Arrow Butterfly.
-    for item in (9, 10, 11, 12, 19, 28, 29, 112):
+    # Thorn Bow, Light Arrow, boomerangs, Spatula, bottles 1/2, Arrow Butterfly.
+    for item in (9, 10, 11, 12, 18, 28, 29, 112):
         own(item)
     P.w8(c, pl+ITEMS2, P.r8(c, pl+ITEMS2) | 1)
     P.w8(c, pl+ARROWS, 40)
@@ -66,11 +66,11 @@ def check_build(rom):
     P.w8(c, hero+P.A_DIR, 8)
     fresh = c.save_raw_state()
 
-    for charm, bow, light, blast in [(None, 2, 4, 8), (FARORE, 3, 6, 12), (DIN, 4, 8, 16)]:
+    for charm in (None, NAYRU, FARORE, DIN):
         restore(fresh)
         if charm:
-            drink(charm)
-        for eq, actor, damage in [(BOW, (3, 3), bow), (LIGHT, (6, 23), light)]:
+            attempt_retired_drink(charm)
+        for eq, actor, damage in [(BOW, (3, 3), 2), (LIGHT, (6, 23), 4)]:
             P.w8(c, pl+EQUIP_B, eq)
             ammo = P.r8(c, pl+ARROWS)
             P.press(c, 'B', 1, 2)
@@ -93,11 +93,11 @@ def check_build(rom):
         P.w16(c, target+P.A_HP, 40)
         P.run(c, 11)
         check(f'Bomb, charm {charm} hits the beetle and spares Bloom',
-              (40-P.r16(c, target+P.A_HP), hp-P.r16(c, pl)), (blast, 0))
+              (40-P.r16(c, target+P.A_HP), hp-P.r16(c, pl)), (8, 0))
 
     # Stale IDs must not grant healing, even if inserted after normal save
     # conversion. A migrated potion has one ordinary serving of milk.
-    for retired in (BUTTER, BLUE_POTION):
+    for retired in (BUTTER, BLUE_POTION, *range(41, DIN+1)):
         restore(fresh)
         P.w16(c, pl, 2)
         P.w8(c, inv+BOTTLE, retired)
@@ -127,8 +127,7 @@ def check_build(rom):
             P.run(c, 1)
         check(f'Sword Beam at full health {full}, skills {skills}', beam, expected)
 
-    # A former Dash Attack owner must dash normally without damaging the
-    # beetle ahead of the player. Observe before body contact interrupts it.
+    # An old boots binding and Dash Attack bit must both be inert.
     for skills in (0, 4):
         restore(fresh)
         own(21)  # Pegasus Boots
@@ -143,8 +142,8 @@ def check_build(rom):
         P.w16(c, target+P.A_Y+2, y)
         P.w16(c, target+P.A_HP, 40)
         P.hold(c, 'B', 5)
-        check(f'Boots dash without attack, skills {skills}',
-              (P.player_pos(c)[0] > x, P.r16(c, target+P.A_HP)), (True, 40))
+        check(f'Retired boots cannot dash or attack, skills {skills}',
+              (P.player_pos(c)[0] > x, P.r16(c, target+P.A_HP)), (False, 40))
 
     for eq in (BOOM, MAGIC):
         restore(fresh)
@@ -166,19 +165,26 @@ def check_build(rom):
             if upgraded:
                 own(113)
                 P.w8(c, inv+DIG_UPGRADE, 1)
-            P.w8(c, pl+EQUIP_B, MITTS)
+            P.w8(c, pl+EQUIP_B, SPATULA)
             C.teleport(c, x*16-5, y*16+12)
             tile = P.sym('gRoom') + 2 + (32*y+x)*2
             P.w16(c, tile, C.mt('LH_DIG'))
-            # Game updates can span two video frames. Observe the first
-            # nonzero cooldown before any later update decrements it.
-            for _ in range(4):
-                P.hold(c, 'B', 1)
-                if P.r8(c, pl+COOLDOWN):
-                    break
-            check(f'Dig at {(x, y)}, upgrade {upgraded}',
-                  ([P.r8(c, a+1) for a in actors(4)], P.r8(c, pl+COOLDOWN)),
-                  (bonus, 6) if upgraded else (base, 12))
+            P.press(c, 'B', 1, 5)
+            check(f'Spatula lifts soil at {(x, y)}, Dig Butterfly {upgraded}',
+                  (P.r16(c, tile) != C.mt('LH_DIG'), [P.r8(c, a+1) for a in actors(4)]),
+                  (True, bonus if upgraded else base))
+
+    for quick in (False, True):
+        restore(fresh)
+        P.w8(c, pl+EQUIP_B, SPATULA)
+        if quick:
+            own(116)
+            P.w16(c, inv+SKILLS, 1024)
+        for _ in range(4):
+            P.hold(c, 'B', 1)
+            if P.r8(c, pl+COOLDOWN):
+                break
+        check(f'Spatula recovery with Quick Flip {quick}', P.r8(c, pl+COOLDOWN), 8 if quick else 16)
 
     restore(fresh)
     P.enter_forest(c)

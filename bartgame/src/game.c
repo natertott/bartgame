@@ -902,9 +902,9 @@ static void update_win(void) {
     if (sWinTimer == 40) {
         static Canvas plate, body, stats, press;
         int secs = gGame.run_frames / 60, i, x;
-        const char* heading=sWinKind==TROPHY_VICTORY_SEALS?"The four seals shine":sWinKind==TROPHY_VICTORY_SUMMIT?"The summit is stilled":"The Heart is cut";
-        const char* line1=sWinKind==TROPHY_VICTORY_SEALS?"Earth answers the wandering root.":sWinKind==TROPHY_VICTORY_SUMMIT?"The mountain exhales, slowly.":"The wood breathes again, slowly.";
-        const char* line2=sWinKind==TROPHY_VICTORY_SEALS?"Gilt and rot share a final light.":sWinKind==TROPHY_VICTORY_SUMMIT?"A violet flame sleeps in the curd.":"Somewhere a king stops dreaming.";
+        const char* heading=sWinKind==TROPHY_VICTORY_SEALS?"The pact is fulfilled":sWinKind==TROPHY_VICTORY_SUMMIT?"The summit is stilled":"The Heart is cut";
+        const char* line1=sWinKind==TROPHY_VICTORY_SEALS?"The guardian lowers its guard.":sWinKind==TROPHY_VICTORY_SUMMIT?"The mountain exhales, slowly.":"The wood breathes again, slowly.";
+        const char* line2=sWinKind==TROPHY_VICTORY_SEALS?"A green shoot splits the stone.":sWinKind==TROPHY_VICTORY_SUMMIT?"A violet flame sleeps in the curd.":"Somewhere a king stops dreaming.";
         char buf[12];
         u16* m;
         actors_clear();

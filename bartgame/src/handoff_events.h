@@ -21,7 +21,6 @@ enum { HF_SWORD_KNOCKBACK, HF_WALK_SPEED, HF_STEADFAST, HF_CURSE_KNOCKBACK,
        HF_IMMUNE_SHOCK, HF_DROP_GILT, HF_DROP_KINSTONES, HF_DROP_HEARTS,
        HF_CHEAP_SHOP, HF_RARE_LUCK, HF_CURSE_ROT, HF_CURSE_BLUR, HF_CURSE_DIM,
        HF_SWORD_EDGE, HF_CURSE_BLUNT, HF_BEAM_ANY, HF_FLEET, HF_COUNT };
-enum { HC_NAYRU=1, HC_FARORE=2, HC_DIN=4 };
 enum { HDRAFT_NONE, HDRAFT_RUNNING, HDRAFT_DONE };
 enum HandoffEntitlement { HENT_FIELD, HENT_POTS, HENT_FAIRY, HENT_ADVANCED };
 #define HTOOL_DIG 32
@@ -33,10 +32,6 @@ enum HandoffEntitlement { HENT_FIELD, HENT_POTS, HENT_FAIRY, HENT_ADVANCED };
 #define HANDOFF_OBJECT_SITE1 29
 #define HANDOFF_OBJECT_SITE2 30
 #define HANDOFF_OBJECT_SITE3 31
-#define HANDOFF_GOLD_FLOW 0x100
-#define HANDOFF_GOLD_LEFT 0x101
-#define HANDOFF_GOLD_MIDDLE 0x102
-#define HANDOFF_GOLD_RIGHT 0x103
 
 typedef struct {
     u8 kind, state, stake, difficulty;
@@ -53,7 +48,8 @@ typedef struct {
     u16 wins, deaths, runs;
     u8 difficulty, highest_difficulty, entitlement_mode, rank;
     u32 food_mask;
-    /* Retain the retired gift fields at their original save offsets. */
+    /* Retain retired charms, gift offers and gold pieces at their save
+       offsets. gold_fused now records the two Twin Locks switches. */
     u8 charm_mask, draft_round, draft_state, gold_owned;
     u8 gold_fused, fusion_flags, heart_purchases, contract_step;
     u8 contract_kind, contract_state, contract_target;

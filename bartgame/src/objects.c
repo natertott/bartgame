@@ -268,7 +268,7 @@ Actor* pickup_spawn(int type, int px, int py) {
 }
 
 Actor* pickup_spawn_trading_card(int card, int px, int py) {
-    if ((unsigned)card >= CARD_COUNT)
+    if (!trading_card_active(card))
         return NULL;
     u16 tile = trading_cards_world_tile();
     if (!tile)
@@ -352,7 +352,7 @@ void drop_roll(int px, int py, u32 roll) {
     /* with the bow, the dead drop arrows: one often, five sometimes, ten rarely */
     else if (r >= 12 && (gPl.items2 & ITEM2_BOW))
         pickup_spawn(r < 14 ? PK_ARROW1 : r < 15 ? PK_ARROW5 : PK_ARROW10, px, py);
-    /* Food/picolyte bonuses add to the selected drop; unbuffed drops retain
+    /* Food bonuses add to the selected drop; unbuffed drops retain
        their original exact roll and allocation order. */
     if(handoff_drop_bias(0)&&((roll>>4)&3)==0)pickup_spawn(PK_GILT,px-5,py);
     if(handoff_drop_bias(2)&&((roll>>8)&3)==0)pickup_spawn(PK_HEART,px,py+5);

@@ -19,7 +19,7 @@ enum {
     CC_CONTENT_HEAL=8, CC_CONTENT_CACHE=16, CC_CONTENT_MISSION=32,
     CC_CONTENT_BOSS=64, CC_CONTENT_ENTRY=128
 };
-/* Capability proofs: Bombs, Lamp, then Cape AND Pacci. Inventory ownership
+/* Capability proofs: Bombs, Lamp, then Cloak AND Spatula. Inventory ownership
    lives in the main game; this compact graph never mutates the forest World. */
 enum { CC_TOKEN_BOMB=1, CC_TOKEN_LAMP=2, CC_TOKEN_CAPE_PACCI=4 };
 

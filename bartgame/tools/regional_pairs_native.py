@@ -2,8 +2,8 @@
 """Native paired-event and fusion consequence checks on a frozen ROM.
 
 Fixtures are fresh private SRAM, deterministic title seed, hero navigation,
-ordinary regional room-load requests, and explicitly logged tool/kinstone
-ownership. All fusions, gates, chamber completion, waves and rewards use actual
+ordinary regional room-load requests, and explicitly logged tool/card
+ownership and trader eligibility. All fusions, gates, chamber completion, waves and rewards use actual
 mGBA input. No completion, enemy, terrain, clock, video or outcome is assigned.
 This isolates mechanics; it is not an unassisted traversal or a source-art render.
 """
@@ -19,12 +19,17 @@ class Pairs(Journey):
         directory=self.out/'private-abi'
         fields={name:'offsetof(HandoffState,'+name+')' for name in
                 ('memory_known','memory_code','memory_length','fusion_flags',
-                 'kinstone_shapes','fuser_shape','gold_owned','gold_fused','food_mask')}
+                 'gold_owned','gold_fused','food_mask')}
         fields.update({'fleet_bit':'HF_FLEET', 's_memory_input':'offsetof(__typeof__(s),memory_input)',
                        's_memory_show':'offsetof(__typeof__(s),memory_show)',
                        'r_door_frame':'offsetof(__typeof__(r),door_frame)',
                        'inventory_level':'offsetof(LegacyInventory,sword_level)',
-                       'inventory_kinstones':'offsetof(LegacyInventory,kinstones)'})
+                       'bombs':'LI_BOMBS','lamp':'LI_LANTERN_OFF','cape':'LI_ROCS_CAPE',
+                       'spatula':'LI_PACCI_CANE','travel':'ITEM_BOMBS|ITEM_LAMP|ITEM_CLOAK',
+                       'card_moth':'CARD_SPORE_BAT','card_tree':'CARD_BLIGHTED_TREE',
+                       'card_counts':'offsetof(TradingCardProgress,counts)',
+                       'card_visits':'offsetof(TradingCardProgress,visits)',
+                       'kills':'offsetof(GameState,kills)'})
         unit=directory/'pairs-observe.c'
         unit.write_text((directory/'handoff-observe.c').read_text()+
             '\n__attribute__((used,section(".qa_pairs"))) const unsigned pairs_abi[]={'+','.join(fields.values())+'};\n')
@@ -40,17 +45,13 @@ class Pairs(Journey):
         (self.out/'review-pairs-harness.py').write_bytes(Path(__file__).read_bytes())
 
     def byte(self,field):return P.r8(self.c,P.sym('gHandoffState')+self.pair_abi[field])
-    def give_fixture(self,field,value,index=0):
-        address=P.sym('gHandoffState')+self.pair_abi[field]+index
-        before=P.r8(self.c,address);P.w8(self.c,address,value)
-        self.run.fixtures.append(dict(kind='kinstone inventory ownership',field=field,index=index,before=before,value=value))
-
     def tools(self):
         address=P.sym('gLegacyInventory')+self.run.abi['inventory_owned']
-        for i in range(16):P.w8(self.c,address+i,255)
-        P.w8(self.c,P.sym('gLegacyInventory')+self.pair_abi['inventory_level'],4)
-        P.w8(self.c,P.sym('gPl')+self.run.abi['player_items'],0x7f)
-        self.run.fixtures.append(dict(kind='all legacy tool ownership, original tool flags0x7f and sword level4 for isolated input tests; health/enemy state unchanged'))
+        # Use the strongest retained blade, with its predecessor, without
+        # seeding unrelated archive flags or locking out the reward pool.
+        P.w8(self.c,address,P.r8(self.c,address)|(1<<3)|(1<<4))
+        P.w8(self.c,P.sym('gLegacyInventory')+self.pair_abi['inventory_level'],3)
+        self.run.fixtures.append(dict(kind='Red and Blue Sword ownership, level 3. Health and enemy state unchanged.'))
 
     def go_plan(self,plan):
         self.request_room(plan['area'],plan['cell'],plan['cell']*2+plan['terrace'])
@@ -61,21 +62,38 @@ class Pairs(Journey):
         self.run.tap('A',8);self.run.dismiss();self.run.keys([],4)
         if label:self.run.image(label+'-after')
 
-    def half(self,color):
-        shape=P.r8(self.c,P.sym('gHandoffState')+self.pair_abi['fuser_shape']+color)
-        self.give_fixture('kinstone_shapes',1,color*3+shape)
-        return shape
+    def trade(self, color, point):
+        # Isolate chamber gating from card RNG. Only the copies and the
+        # pre-trade eligibility are fixtures. Select and A commit the trade.
+        card=self.pair_abi['card_moth' if color==0 else 'card_tree']
+        active=P.sym('gTradingCardProgress')
+        copies=active+self.pair_abi['card_counts']+card
+        P.w8(self.c,copies,1)
+        if color==0:
+            P.w16(self.c,P.sym('gGame')+self.pair_abi['kills'],4)
+        else:
+            P.w8(self.c,active+self.pair_abi['card_visits']+2,3)
+        self.run.fixtures.append(dict(kind='one requested card and trader eligibility',card=card,eligible='four kills' if color==0 else 'third visit'))
+        self.wait_normal();self.nav(point[0]*16+8,point[1]*16+31,0)
+        self.run.tap('SELECT',8)
+        self.check('Select opens the correct trade',P.r8(self.c,P.sym('gCardUiMode'))==3 and P.r8(self.c,P.sym('gCardUiRequest'))==card)
+        self.run.image('trade-'+str(color))
+        self.run.tap('A',12)
+        for _ in range(60):
+            if self.byte('fusion_flags')&(1<<color):break
+            self.run.keys([],1)
+        self.check('trade consumes exactly one requested card',P.r8(self.c,copies)==0 and self.byte('fusion_flags')&(1<<color))
+        self.run.dismiss();self.wait_normal()
 
     def green(self):
         plan=next(p for p in self.plans() if p['fusion_color']==0);self.go_plan(plan)
         view=self.run.snapshot();self.check('green real giver and cache physically placed',view['spots']['flags']['npc'] and view['spots']['flags']['cache'],view)
         site=plan['field_site'];before=self.run.u16('gHandoffState',self.run.abi['handoff_remaining']+site*2)
         self.point_action(view['spots']['cache'],'green-locked-cache')
-        self.check('green cache refuses claim before fusion',self.run.u16('gHandoffState',self.run.abi['handoff_remaining']+site*2)==before and not(self.byte('fusion_flags')&1))
+        self.check('green cache refuses claim before trading',self.run.u16('gHandoffState',self.run.abi['handoff_remaining']+site*2)==before and not(self.byte('fusion_flags')&1))
         self.point_action(view['spots']['npc'])
-        self.check('green fuser refuses absent half',not(self.byte('fusion_flags')&1))
-        shape=self.half(0);self.point_action(view['spots']['npc'],'green-fuse')
-        self.check('green real NPC consumes matching half and unlocks cache',self.byte('fusion_flags')&1 and P.r8(self.c,P.sym('gHandoffState')+self.pair_abi['kinstone_shapes']+shape)==0)
+        self.check('green trader keeps cache closed before exchange',not(self.byte('fusion_flags')&1))
+        self.trade(0,view['spots']['npc'])
         gilt=self.run.snapshot()['gilt'];self.point_action(view['spots']['cache'],'green-claim')
         first=self.run.snapshot()['gilt'];claimed=self.run.u16('gHandoffState',self.run.abi['handoff_remaining']+site*2)
         self.check('green cache grants actual100gilt once',first==min(999,gilt+100) and claimed&0x4000,dict(before=gilt,after=first,claimed=claimed))
@@ -86,30 +104,32 @@ class Pairs(Journey):
         plan=next(p for p in self.plans() if p['fusion_color']==1);self.go_plan(plan);view=self.run.snapshot()
         frame_before=P.r8(self.c,self.r_addr+self.pair_abi['r_door_frame'])
         self.point_action(view['spots']['door'],'blue-closed-door')
-        self.check('blue physical pocket refuses entry before fusion',self.area()==plan['area'] and self.cell()==plan['cell'] and not(self.byte('fusion_flags')&2),self.run.snapshot())
-        shape=self.half(1);self.point_action(view['spots']['npc'],'blue-fuse')
+        self.check('blue physical pocket refuses entry before trading',self.area()==plan['area'] and self.cell()==plan['cell'] and not(self.byte('fusion_flags')&2),self.run.snapshot())
+        self.trade(1,view['spots']['npc'])
         frame_after=P.r8(self.c,self.r_addr+self.pair_abi['r_door_frame'])
-        self.check('blue NPC consumes matching half and changes actual door frame',self.byte('fusion_flags')&2 and P.r8(self.c,P.sym('gHandoffState')+self.pair_abi['kinstone_shapes']+3+shape)==0 and frame_after!=frame_before,dict(before=frame_before,after=frame_after))
-        self.enter_interior(plan);self.check('blue fusion opens its own actual pocket',self.area()==4 and self.private('s_site')==plan['interior_site'],self.run.snapshot())
+        self.check('blue trade changes actual door frame',self.byte('fusion_flags')&2 and frame_after!=frame_before,dict(before=frame_before,after=frame_after))
+        self.enter_interior(plan);self.check('blue trade opens its own actual pocket',self.area()==4 and self.private('s_site')==plan['interior_site'],self.run.snapshot())
         self.run.image('blue-open-pocket-inside');self.leave_interior()
         self.check('blue pocket exit returns to real regional origin',self.area()==plan['area'] and self.cell()==plan['cell'],self.run.snapshot())
 
     def gold(self):
         plan=next(p for p in self.plans() if p['event_kind']==26);self.enter_interior(plan)
         def barrier(xs):return [self.tile_type(x,8) for x in xs]
-        sealed=barrier(range(11,21));self.point_action((12,10),'gold-missing-flow')
-        self.check('gold Flow seal refuses absent half',not(self.byte('gold_fused')&1) and barrier(range(11,21))==sealed)
-        self.give_fixture('gold_owned',self.byte('gold_owned')|1);self.point_action((12,10),'gold-flow-opens')
-        flow=barrier(range(11,21));self.check('gold Flow fusion opens only its actual first barrier',self.byte('gold_fused')&1 and all(t==0 for t in flow[:5]) and flow[5:]==sealed[5:],dict(sealed=sealed,opened=flow))
-        self.point_action((19,10));self.check('gold statues refuse missing three pieces',self.byte('gold_fused')==1)
-        self.give_fixture('gold_owned',15);self.point_action((19,10),'gold-statues-open')
-        self.check('all3gold statue halves open remaining real wall',self.byte('gold_fused')==15 and all(t==0 for t in barrier(range(11,21))))
-        self.check('gold final seal reveals a closed chest',self.completed(plan['interior_site']) and
+        sealed=barrier(range(11,21))
+        self.check('Twin Locks starts sealed with no pieces',not self.byte('gold_owned') and not self.byte('gold_fused') and all(sealed))
+        self.point_action((12,10),'locks-left')
+        left=barrier(range(11,21))
+        self.check('left lock opens only its own wall',self.byte('gold_fused')==1 and not any(left[:5]) and left[5:]==sealed[5:],dict(sealed=sealed,opened=left))
+        self.point_action((12,10))
+        self.check('the same switch cannot open both locks',self.byte('gold_fused')==1 and barrier(range(11,21))==left)
+        self.point_action((19,10),'locks-right')
+        self.check('right lock opens remaining wall',self.byte('gold_fused')==15 and not any(barrier(range(11,21))) and not self.byte('gold_owned'))
+        self.check('second lock reveals a closed chest',self.completed(plan['interior_site']) and
                    (16,11) in self.tiles_mt('MT_MYST_CHEST',True))
         self.point_action((16,11),'gold-final-cache')
-        self.check('gold final chest opens on interaction',(16,11) in self.tiles_mt('MT_MYST_CHEST_OPEN',True))
+        self.check('Twin Locks chest opens on interaction',(16,11) in self.tiles_mt('MT_MYST_CHEST_OPEN',True))
         self.leave_interior();self.enter_interior(plan)
-        self.check('gold opened seals and chest persist on revisit',self.byte('gold_fused')==15 and
+        self.check('opened locks and chest persist on revisit',self.byte('gold_fused')==15 and
                    all(t==0 for t in barrier(range(11,21))) and (16,11) in self.tiles_mt('MT_MYST_CHEST_OPEN',True))
         self.leave_interior()
 
@@ -175,6 +195,15 @@ class Pairs(Journey):
         self.leave_interior();self.enter_interior(recall);self.check('Recall completion survives actual exit and revisit',self.completed(recall['interior_site']));self.leave_interior()
 
     def portal(self):
+        # The nested exit is offered only if its remote door is reachable.
+        # Supply Cream traversal gear, leaving both chamber locks untouched.
+        items=P.sym('gPl')+self.run.abi['player_items']
+        P.w8(self.c,items,P.r8(self.c,items)|self.pair_abi['travel'])
+        for key in ('bombs','lamp','cape','spatula'):
+            item=self.pair_abi[key]
+            addr=P.sym('gLegacyInventory')+self.run.abi['inventory_owned']+item//8
+            P.w8(self.c,addr,P.r8(self.c,addr)|(1<<(item%8)))
+        self.run.fixtures.append(dict(kind='Cream route access with bombs, lamp, cape and Spatula'))
         plan=next((p for p in self.plans() if p['event_kind']==23),None)
         if not self.check('seed contains normal three-wave paired portal',plan is not None,self.plans()):return
         pocket=next(p for p in self.plans() if p['event_kind']==24 and p['fusion_color']!=1)
@@ -205,14 +234,13 @@ class Pairs(Journey):
                     prizes.append(actor|dict(item=P.r8(self.c,P.sym('gActors')+i*64+48)))
             return prizes
         self.check('real field wave uses regional persistent identity',site==132)
-        gold_before=self.byte('gold_owned')
+        before_seen=list(self.read(P.sym('gLegacyInventory')+self.run.abi['inventory_seen'],16))
         self.fight(lambda:self.completed(site),limit=2400,owned=True)
         self.run.keys([],8);first_prizes=anchored_prizes()
         self.check('first actual field wave grants persistent first-clear',self.completed(site),self.run.snapshot());self.run.image('field-wave-first-clear')
-        gold_after=self.byte('gold_owned')
-        self.check('first field prize goes directly into inventory',not first_prizes and
-                   (gold_before!=gold_after or self.run.snapshot()['text']),
-                   dict(anchor=anchor,prizes=first_prizes,gold_before=gold_before,gold_after=gold_after))
+        after_seen=list(self.read(P.sym('gLegacyInventory')+self.run.abi['inventory_seen'],16))
+        self.check('first field prize goes directly into inventory',not first_prizes and not self.byte('gold_owned') and after_seen!=before_seen and self.run.snapshot()['text'],
+                   dict(anchor=anchor,prizes=first_prizes,seen_before=before_seen,seen_after=after_seen))
         self.run.dismiss();self.run.keys([],3);self.run.dismiss()
         self.stage_log.append(dict(kind='field first-clear source fact',site=site,first_clear=self.completed(site),wave=self.run.u16('gHandoffState',self.run.abi['handoff_wave']+site*2),prizes=first_prizes))
         self.go_plan(plan);self.wait_normal();v=self.run.snapshot();p=v['spots']['npc'];self.nav(p[0]*16+8,p[1]*16+14)
@@ -220,7 +248,9 @@ class Pairs(Journey):
         self.fight(lambda:self.run.u16('gHandoffState',self.run.abi['handoff_wave']+site*2)>before,limit=2400,owned=True)
         after=self.run.u16('gHandoffState',self.run.abi['handoff_wave']+site*2)
         self.check('field endless waves resume and escalate on revisit',after>before and self.completed(site),dict(before=before,after=after))
-        self.run.keys([],8);self.check('second field wave cannot repeat first-clear reward',not anchored_prizes() and self.byte('gold_owned')==gold_after,dict(anchor=anchor,prizes=anchored_prizes(),gold_before=gold_after,gold_after=self.byte('gold_owned')))
+        self.run.keys([],8)
+        self.check('second field wave cannot repeat first-clear reward',not anchored_prizes() and not self.byte('gold_owned') and not self.run.snapshot()['text'],
+                   dict(anchor=anchor,prizes=anchored_prizes(),state=self.run.snapshot()))
 
         def fleet():
             return bool(P.r32(self.c,P.sym('gHandoffState')+self.pair_abi['food_mask']) &
@@ -240,7 +270,7 @@ class Pairs(Journey):
     def save(self):
         super().save()
         path=self.out/'report.json';report=json.loads(path.read_text())
-        report.update(method=__doc__,input_method='Actual mGBA controls produce effects. Listed title seed, navigation, ordinary room-load requests and tool/kinstone ownership are fixtures; no completion, enemy, terrain, clock or video assignments.',private_pair_abi=self.pair_abi)
+        report.update(method=__doc__,input_method='Actual mGBA controls produce effects. Listed title seed, navigation, ordinary room-load requests and tool/card ownership and trader eligibility are fixtures; no completion, enemy, terrain, clock or video assignments.',private_pair_abi=self.pair_abi)
         path.write_text(json.dumps(report,indent=2)+'\n')
 
 
